@@ -25,6 +25,7 @@ import { SlackModule } from './slack/slack.module';
 import { FeedbackModule } from './feedback/feedback.module';
 import { HealthController } from './health/health.controller';
 import { AiModule } from './ai/ai.module';
+import { PreferenceApiModule } from './preference/preference-api.module';
 
 @Module({
   imports: [
@@ -80,6 +81,7 @@ import { AiModule } from './ai/ai.module';
     MealModule,
     IngredientModule,
     PlanModule,
+    PreferenceApiModule,
     LogModule,
     AuthModule,
     FeedbackModule, // Slack webhook-based feedback (no DB)

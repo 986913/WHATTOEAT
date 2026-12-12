@@ -1,0 +1,112 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
+import * as request from 'supertest';
+import { PreferenceController } from '../src/preference/preference.controller';
+import { PreferenceService } from '../src/preference/preference.service';
+import { PreferenceSyncService } from '../src/preference/preference-sync.service';
+import { JwtAuthenticationGuard } from '../src/guards/jwt.guard';
+
+const mockPrefs = { getOptions: jest.fn(), getMine: jest.fn() };
+const mockSync = {
+  update: jest.fn(),
+  hide: jest.fn(),
+  unhide: jest.fn(),
+  previewCount: jest.fn(),
+};
+const mockJwtGuard = {
+  canActivate: jest.fn((context) => {
+    const req = context.switchToHttp().getRequest();
+    req.user = { userID: 7, userNAME: 'testuser', roles: [], isAdmin: false };
+    return true;
+  }),
+};
+
+const body = {
+  dietType: 'vegan',
+  avoidTags: ['pork'],
+  avoidIngredientIds: [1],
+};
+
+describe('PreferenceController (e2e)', () => {
+  let app: INestApplication;
+
+  beforeAll(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      controllers: [PreferenceController],
+      providers: [
+        { provide: PreferenceService, useValue: mockPrefs },
+        { provide: PreferenceSyncService, useValue: mockSync },
+      ],
+    })
+      .overrideGuard(JwtAuthenticationGuard)
+      .useValue(mockJwtGuard)
+      .compile();
+    app = module.createNestApplication();
+    app.setGlobalPrefix('api/v1');
+    app.useGlobalPipes(new ValidationPipe({ whitelist: true }));
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  beforeEach(() => jest.clearAllMocks());
+
+  it('GET options', async () => {
+    mockPrefs.getOptions.mockReturnValue({ enabled: true });
+    await request(app.getHttpServer())
+      .get('/api/v1/preferences/options')
+      .expect(200, { enabled: true });
+  });
+
+  it('GET me uses the user id', async () => {
+    mockPrefs.getMine.mockResolvedValue({ dietType: 'none' });
+    await request(app.getHttpServer())
+      .get('/api/v1/preferences/me')
+      .expect(200);
+    expect(mockPrefs.getMine).toHaveBeenCalledWith(7);
+  });
+
+  it('PUT me calls update', async () => {
+    mockSync.update.mockResolvedValue({ preferences: {}, sync: {} });
+    await request(app.getHttpServer())
+      .put('/api/v1/preferences/me')
+      .send(body)
+      .expect(200);
+    expect(mockSync.update).toHaveBeenCalledWith(7, body);
+  });
+
+  it('PUT me rejects unknown tags with 400', async () => {
+    await request(app.getHttpServer())
+      .put('/api/v1/preferences/me')
+      .send({ ...body, avoidTags: ['bacon'] })
+      .expect(400);
+    expect(mockSync.update).not.toHaveBeenCalled();
+  });
+
+  it('POST hide', async () => {
+    mockSync.hide.mockResolvedValue({ preferences: {}, sync: {} });
+    await request(app.getHttpServer())
+      .post('/api/v1/preferences/me/hidden-meals/5')
+      .expect(201);
+    expect(mockSync.hide).toHaveBeenCalledWith(7, 5);
+  });
+
+  it('DELETE unhide', async () => {
+    mockSync.unhide.mockResolvedValue({ preferences: {} });
+    await request(app.getHttpServer())
+      .delete('/api/v1/preferences/me/hidden-meals/5')
+      .expect(200);
+    expect(mockSync.unhide).toHaveBeenCalledWith(7, 5);
+  });
+
+  it('POST preview-count', async () => {
+    mockSync.previewCount.mockResolvedValue({ total: 3, byType: {} });
+    await request(app.getHttpServer())
+      .post('/api/v1/preferences/preview-count')
+      .send(body)
+      .expect(201);
+    expect(mockSync.previewCount).toHaveBeenCalledWith(7, body);
+  });
+});
