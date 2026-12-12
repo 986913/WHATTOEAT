@@ -28,8 +28,15 @@ const toView = (i: IngredientEntity): IngredientView => ({
   reviewedAt: i.reviewedAt ?? null,
 });
 
-const toLinks = (tags: FoodTag[]): IngredientTagEntity[] =>
-  [...new Set(tags)].map((tag) => ({ tag }) as IngredientTagEntity);
+// ingredientId (when known) completes the composite PK so TypeORM matches
+// retained tags to existing rows instead of insert + orphan-delete churn
+const toLinks = (
+  tags: FoodTag[],
+  ingredientId?: number,
+): IngredientTagEntity[] =>
+  [...new Set(tags)].map(
+    (tag) => ({ tag, ingredientId }) as IngredientTagEntity,
+  );
 
 @Injectable()
 export class IngredientService {
@@ -85,7 +92,7 @@ export class IngredientService {
     if (!ingredient) throw new Error('Ingredient not found');
 
     ingredient.name = dto.name.trim();
-    if (dto.tags) ingredient.tagLinks = toLinks(dto.tags);
+    if (dto.tags) ingredient.tagLinks = toLinks(dto.tags, id);
     ingredient.reviewedAt = new Date();
     return toView(await this.ingredientRepo.save(ingredient));
   }

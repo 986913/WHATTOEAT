@@ -92,6 +92,11 @@ describe('IngredientService', () => {
     expect(res.name).toBe('Peanut');
     expect(res.tags).toEqual(['nuts', 'gluten']);
     expect(res.reviewedAt).toBeInstanceOf(Date);
+    const saved = repo.save.mock.calls[0][0];
+    expect(saved.tagLinks).toEqual([
+      { ingredientId: 3, tag: 'nuts' },
+      { ingredientId: 3, tag: 'gluten' },
+    ]);
   });
 
   it('findAll maps tagLinks to tags', async () => {
