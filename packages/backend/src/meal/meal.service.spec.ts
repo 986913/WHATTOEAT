@@ -37,6 +37,7 @@ describe('MealService', () => {
   let ingredientRepo: Record<string, jest.Mock>;
   let userRepo: Record<string, jest.Mock>;
   let cacheManager: Record<string, jest.Mock>;
+  let slackNotify: jest.Mock;
 
   beforeEach(async () => {
     mealRepo = {
@@ -54,10 +55,14 @@ describe('MealService', () => {
     ingredientRepo = {
       findBy: jest.fn(),
       find: jest.fn(),
+      findOne: jest.fn(),
+      create: jest.fn((dto) => dto),
+      save: jest.fn((entity) => Promise.resolve({ id: 99, ...entity })),
     };
     userRepo = {
       findOne: jest.fn(),
     };
+    slackNotify = jest.fn();
     cacheManager = {
       get: jest.fn().mockResolvedValue(null), // cache miss by default
       set: jest.fn().mockResolvedValue(undefined),
@@ -76,7 +81,7 @@ describe('MealService', () => {
         },
         { provide: getRepositoryToken(UserEntity), useValue: userRepo },
         { provide: CACHE_MANAGER, useValue: cacheManager },
-        { provide: SlackService, useValue: { notify: jest.fn() } },
+        { provide: SlackService, useValue: { notify: slackNotify } },
         { provide: ConfigService, useValue: { get: jest.fn().mockReturnValue('') } },
       ],
     }).compile();
@@ -343,6 +348,27 @@ describe('MealService', () => {
   // ─────────────────────────────────────────────────
   // Caching behavior
   // ─────────────────────────────────────────────────
+  describe('saveAiSuggestion', () => {
+    it('creates unknown ingredients unreviewed and notifies Slack once per new ingredient', async () => {
+      userRepo.findOne.mockResolvedValue({ id: 4, username: 'alice' });
+      typeRepo.findOne = jest.fn().mockResolvedValue({ id: 1 });
+      ingredientRepo.findOne.mockImplementation(({ where }) =>
+        Promise.resolve(
+          where.name === 'Rice' ? { id: 1, name: 'Rice' } : null,
+        ),
+      );
+
+      await service.saveAiSuggestion(4, 1, 'Bacon Rice', ['Rice', 'Bacon']);
+
+      expect(ingredientRepo.create).toHaveBeenCalledTimes(1);
+      expect(ingredientRepo.create).toHaveBeenCalledWith({ name: 'Bacon' });
+      expect(slackNotify).toHaveBeenCalledTimes(1);
+      expect(slackNotify).toHaveBeenCalledWith(
+        'New ingredient needs review: "Bacon" (by alice)',
+      );
+    });
+  });
+
   describe('caching', () => {
     it('findOptionsByType should return cached data on cache hit', async () => {
       const cachedOptions = [{ id: 1, name: 'Option' }];

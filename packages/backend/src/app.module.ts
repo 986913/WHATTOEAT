@@ -15,6 +15,7 @@ import { MealEntity } from './meal/entities/meal.entity';
 import { TypeEntity } from './type/entities/type.entity';
 import { IngredientEntity } from './ingredient/entities/ingredient.entity';
 import { PlanEntity } from './plan/entities/plan.entity';
+import { IngredientTagEntity } from './ingredient/entities/ingredient-tag.entity';
 import { IngredientModule } from './ingredient/ingredient.module';
 import { AuthModule } from './auth/auth.module';
 import { RedisCacheModule } from './cache/redis-cache.module';
@@ -62,6 +63,7 @@ import { AiModule } from './ai/ai.module';
             MealEntity,
             TypeEntity,
             IngredientEntity,
+            IngredientTagEntity,
             PlanEntity,
           ],
           logging: false, //关闭typeorm日志

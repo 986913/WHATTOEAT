@@ -311,9 +311,14 @@ export class MealService {
           where: { name: n },
         });
         if (existing) return existing;
-        return this.ingredientRepo.save(
+        // New ingredients stay unreviewed (reviewedAt null) until an admin tags them
+        const created = await this.ingredientRepo.save(
           this.ingredientRepo.create({ name: n }),
         );
+        this.slackService.notify(
+          `New ingredient needs review: "${n}" (by ${user.username})`,
+        );
+        return created;
       }),
     );
 

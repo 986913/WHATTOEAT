@@ -4,8 +4,10 @@ import {
   Column,
   ManyToMany,
   JoinTable,
+  OneToMany,
 } from 'typeorm';
 import { MealEntity } from 'src/meal/entities/meal.entity';
+import { IngredientTagEntity } from './ingredient-tag.entity';
 
 //@Entity(ingredients)装饰器告诉 TypeORM：这是一个数据库的表, 表名为ingredients
 @Entity('ingredients') // 表名为复数
@@ -24,4 +26,11 @@ export class IngredientEntity {
   @ManyToMany(() => MealEntity, (meal) => meal.ingredients)
   @JoinTable({ name: 'meals_ingredients' }) // 👈 在多对多关系中, 需要在其中一张表中使用@JoinTable装饰器来指定关联表的名称
   meals: MealEntity[];
+
+  @OneToMany(() => IngredientTagEntity, (l) => l.ingredient, { cascade: true })
+  tagLinks: IngredientTagEntity[];
+
+  // null = unreviewed (added by a non-admin); set when an admin creates/edits it
+  @Column({ type: 'datetime', nullable: true })
+  reviewedAt: Date | null;
 }
