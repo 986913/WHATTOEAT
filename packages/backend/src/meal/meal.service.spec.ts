@@ -229,6 +229,72 @@ describe('MealService', () => {
         typeName: MealType.BREAKFAST,
       });
     });
+
+    it('should add a LIKE condition on name when keyword is provided', async () => {
+      const qb = createMockQueryBuilder([]);
+      mealRepo.createQueryBuilder.mockReturnValue(qb);
+
+      await service.findAllMatch({ page: 1, keyword: 'chicken' });
+
+      expect(qb.andWhere).toHaveBeenCalledWith('mealsTable.name LIKE :kw', {
+        kw: '%chicken%',
+      });
+    });
+
+    it('should escape LIKE wildcards in keyword', async () => {
+      const qb = createMockQueryBuilder([]);
+      mealRepo.createQueryBuilder.mockReturnValue(qb);
+
+      await service.findAllMatch({ page: 1, keyword: '50%_off' });
+
+      expect(qb.andWhere).toHaveBeenCalledWith('mealsTable.name LIKE :kw', {
+        kw: '%50\\%\\_off%',
+      });
+    });
+
+    it('should trim keyword before matching', async () => {
+      const qb = createMockQueryBuilder([]);
+      mealRepo.createQueryBuilder.mockReturnValue(qb);
+
+      await service.findAllMatch({ page: 1, keyword: '  egg  ' });
+
+      expect(qb.andWhere).toHaveBeenCalledWith('mealsTable.name LIKE :kw', {
+        kw: '%egg%',
+      });
+    });
+
+    it.each([undefined, '', '   '])(
+      'should not add a LIKE condition when keyword is %p',
+      async (keyword) => {
+        const qb = createMockQueryBuilder([]);
+        mealRepo.createQueryBuilder.mockReturnValue(qb);
+
+        await service.findAllMatch({ page: 1, keyword });
+
+        expect(qb.andWhere).not.toHaveBeenCalledWith(
+          'mealsTable.name LIKE :kw',
+          expect.anything(),
+        );
+      },
+    );
+
+    it('should combine keyword and type filters', async () => {
+      const qb = createMockQueryBuilder([]);
+      mealRepo.createQueryBuilder.mockReturnValue(qb);
+
+      await service.findAllMatch({
+        page: 1,
+        type: MealType.LUNCH,
+        keyword: 'rice',
+      });
+
+      expect(qb.andWhere).toHaveBeenCalledWith('types.name = :typeName', {
+        typeName: MealType.LUNCH,
+      });
+      expect(qb.andWhere).toHaveBeenCalledWith('mealsTable.name LIKE :kw', {
+        kw: '%rice%',
+      });
+    });
   });
 
   // ─────────────────────────────────────────────────

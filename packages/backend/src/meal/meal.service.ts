@@ -19,6 +19,7 @@ import { CreateMealDTO } from './dto/create-meal.dto';
 import { UpdateMealDTO } from './dto/update-meal.dto';
 import { ConfigEnum } from 'src/enum/config.enum';
 import { fetchFoodImage } from 'src/utils/unsplash';
+import { escapeLike } from 'src/utils/escape-like';
 
 @Injectable()
 export class MealService {
@@ -75,7 +76,7 @@ export class MealService {
   }
 
   async findAllMatch(query: GetMealsDTO): Promise<any> {
-    const { page = 1, limit = 10, type } = query;
+    const { page = 1, limit = 10, type, keyword } = query;
 
     const queryBuilder = this.mealRepo
       .createQueryBuilder('mealsTable')
@@ -86,6 +87,14 @@ export class MealService {
     // 后面的.where会替换前面的.where, 所以要用.andWhere
     if (type) {
       queryBuilder.andWhere('types.name = :typeName', { typeName: type });
+    }
+    // 防御性 trim: findAllMatch 也可能绕过 ValidationPipe 被直接调用 (单测/其他调用方)
+    const kw = keyword?.trim();
+    if (kw) {
+      // escape 后作为绑定参数传入: 用户输入的 % _ \ 按字面匹配, 且无 SQL 注入风险
+      queryBuilder.andWhere('mealsTable.name LIKE :kw', {
+        kw: `%${escapeLike(kw)}%`,
+      });
     }
 
     const [data, total] = await queryBuilder
@@ -193,6 +202,7 @@ export class MealService {
 
   /** Find only the user's own created meals with pagination */
   async findMyMeals(userId: number, query: GetMealsDTO) {
+    // 与 GetMealsDTO 共用, 但有意忽略 keyword (不在本次功能范围内)
     const { page = 1, limit = 10, type } = query;
 
     const qb = this.mealRepo

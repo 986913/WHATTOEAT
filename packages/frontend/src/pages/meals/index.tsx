@@ -18,6 +18,10 @@ export default function Meals() {
 
   // ================= Filters =================
   const [typeInputVal, setTypeInputVal] = useState<string | undefined>();
+  // keywordInputVal = 输入框里正在打的字; appliedKeyword = 最近一次点 Search/回车 提交的关键字
+  // 翻页/刷新用 appliedKeyword, 避免没提交的半截关键字在翻页时被偷偷带上
+  const [keywordInputVal, setKeywordInputVal] = useState('');
+  const [appliedKeyword, setAppliedKeyword] = useState('');
 
   // ================= Data =================
   const [meals, setMeals] = useState<any[]>([]);
@@ -28,7 +32,10 @@ export default function Meals() {
   const [limit] = useState(DEFAULT_LIMIT);
 
   const totalPages = Math.ceil(totalCount / limit);
-  const isFilterDirty = Boolean(typeInputVal);
+  const isFilterDirty =
+    Boolean(typeInputVal) ||
+    keywordInputVal.trim() !== '' ||
+    appliedKeyword !== '';
 
   // ================= Ingredient Options =================
   const [ingredientOptions, setIngredientOptions] = useState<any[]>([]);
@@ -75,9 +82,11 @@ export default function Meals() {
   /* ===================================================== */
   /* ================= Fetch Meals ======================== */
   /* ===================================================== */
-  const fetchMeals = async (page: number, type?: string) => {
+  const fetchMeals = async (page: number, type?: string, keyword?: string) => {
     const params: any = { page, limit };
     if (type) params.type = type;
+    const kw = keyword?.trim();
+    if (kw) params.keyword = kw;
 
     try {
       const res = await axios.get('/meals', { params });
@@ -119,13 +128,24 @@ export default function Meals() {
   };
 
   useEffect(() => {
-    fetchMeals(currentPage, typeInputVal);
+    fetchMeals(currentPage, typeInputVal, appliedKeyword);
     // eslint-disable-next-line
   }, [currentPage]);
 
   useEffect(() => {
     fetchIngredients();
   }, []);
+
+  /* ===================================================== */
+  /* ================= Search ============================= */
+  /* ===================================================== */
+  const handleSearch = () => {
+    const kw = keywordInputVal.trim();
+    setAppliedKeyword(kw);
+    setCurrentPage(1);
+    // 显式调用: 若已在第 1 页, setCurrentPage(1) 不会触发 effect
+    fetchMeals(1, typeInputVal, kw);
+  };
 
   /* ===================================================== */
   /* ================= Create Ingredient ================== */
@@ -182,7 +202,7 @@ export default function Meals() {
       setSelectedTypes([]);
       setSelectedIngredientIds([]);
       setIngredientSearch('');
-      fetchMeals(1);
+      fetchMeals(1, typeInputVal, appliedKeyword);
     } catch (err: any) {
       console.error(err);
       const msg =
@@ -220,7 +240,7 @@ export default function Meals() {
       });
       setShowEditModal(false);
       success('Meal updated successfully ✏️');
-      fetchMeals(currentPage);
+      fetchMeals(currentPage, typeInputVal, appliedKeyword);
     } catch (err: any) {
       const msg =
         err.response?.data?.mysqlErrMsg || err?.response?.data?.errorMessage;
@@ -246,7 +266,7 @@ export default function Meals() {
       await axios.delete(`/meals/${selectedMeal.id}`);
       setShowDeleteModal(false);
       success('Meal deleted successfully 🗑️');
-      fetchMeals(currentPage);
+      fetchMeals(currentPage, typeInputVal, appliedKeyword);
     } catch (err: any) {
       const msg =
         err.response?.data?.mysqlErrMsg || err?.response?.data?.errorMessage;
@@ -276,6 +296,21 @@ export default function Meals() {
       {/* ================= Filters ================= */}
       <div className='filters-bar'>
         <div className='filters-left'>
+          <input
+            type='text'
+            className='filter-input'
+            placeholder='Search meal name…'
+            aria-label='Search meal name'
+            maxLength={50}
+            value={keywordInputVal}
+            onChange={(e) => setKeywordInputVal(e.target.value)}
+            onKeyDown={(e) => {
+              // isComposing: 中文输入法选词时按回车不应触发搜索
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                handleSearch();
+              }
+            }}
+          />
           <select
             className='filter-select'
             value={typeInputVal ?? ''}
@@ -296,7 +331,7 @@ export default function Meals() {
           <button
             className={`btn-search ${isFilterDirty ? 'active' : 'disabled'}`}
             disabled={!isFilterDirty}
-            onClick={() => fetchMeals(1, typeInputVal)}
+            onClick={handleSearch}
           >
             Search
           </button>
@@ -307,6 +342,8 @@ export default function Meals() {
           disabled={!isFilterDirty}
           onClick={() => {
             setTypeInputVal(undefined);
+            setKeywordInputVal('');
+            setAppliedKeyword('');
             setCurrentPage(1);
             fetchMeals(1);
           }}
@@ -330,6 +367,15 @@ export default function Meals() {
         </thead>
 
         <tbody>
+          {meals.length === 0 && (
+            <tr>
+              <td colSpan={7} className='text-center text-muted'>
+                {typeInputVal || appliedKeyword
+                  ? 'No meals match your search'
+                  : 'No meals yet'}
+              </td>
+            </tr>
+          )}
           {meals.map((meal, index) => (
             <tr key={meal.id}>
               <td>{(currentPage - 1) * limit + index + 1}</td>
