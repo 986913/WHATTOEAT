@@ -4,6 +4,8 @@ import axios from '../utils/axios';
 import SidebarNav from '../components/SidebarNav';
 import HeaderNav from '../components/HeaderNav';
 import { useCurrentUserStore } from '../store/useCurrentUserStore';
+import { usePreferencesStore } from '../store/usePreferencesStore';
+import { needsOnboarding } from '../utils/preferences';
 
 export default function DefaultLayout() {
   const navigate = useNavigate();
@@ -27,8 +29,18 @@ export default function DefaultLayout() {
 
     axios
       .get('/auth/me')
-      .then((res) => {
+      .then(async (res) => {
         setCurrentUser(res.data);
+        try {
+          await usePreferencesStore.getState().load();
+          const { options, prefs } = usePreferencesStore.getState();
+          if (options && prefs && needsOnboarding(options, prefs)) {
+            navigate('/onboarding', { replace: true });
+          }
+        } catch (e) {
+          // Never block or log out because preferences failed to load
+          console.warn('Skipping onboarding gate: failed to load preferences', e);
+        }
       })
       .catch(() => {
         handleLogout();

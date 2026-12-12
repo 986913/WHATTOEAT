@@ -1,0 +1,21 @@
+.pref-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pref-tile { border: 1.5px solid #eee; border-radius: 12px; padding: 11px 12px; display: flex; gap: 10px; align-items: flex-start; background: #fff; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.pref-tile.sel { border-color: #EE6A3A; background: #FFF4EE; }
+.pref-tile-em { font-size: 20px; line-height: 1; }
+.pref-tile b { font-size: 13.5px; display: block; }
+.pref-tile small { font-size: 11px; color: #8a8a8a; display: block; }
+
+.pref-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.pref-seg-item { border: 1.5px solid #eee; border-radius: 9px; padding: 6px 10px; font-size: 12px; background: #fff; cursor: pointer; color: inherit; }
+.pref-seg-item.sel { border-color: #EE6A3A; background: #FFF4EE; color: #C94E20; font-weight: 600; }
+
+.pref-label { font-size: 12px; font-weight: 700; color: #555; margin: 4px 0 8px; }
+.pref-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.pref-chip { border: 1.5px solid #e6e6e6; border-radius: 999px; padding: 6px 12px; font-size: 13px; background: #fff; cursor: pointer; color: inherit; }
+.pref-chip.sel { border-color: #EE6A3A; background: #FFF4EE; color: #C94E20; font-weight: 600; }
+.pref-search { width: 100%; border: 1.5px solid #e6e6e6; border-radius: 10px; padding: 9px 12px; font-size: 13px; margin-bottom: 8px; outline: none; }
+.pref-search:focus { border-color: #EE6A3A; }
+.pref-results { border: 1.5px solid #e6e6e6; border-radius: 10px; margin-bottom: 8px; overflow: hidden; }
+.pref-result { display: block; width: 100%; text-align: left; border: 0; background: #fff; padding: 8px 12px; font-size: 13px; cursor: pointer; }
+.pref-result:hover { background: #FFF4EE; }
+.pref-noresult { font-size: 12px; color: #999; margin-bottom: 8px; }

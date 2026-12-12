@@ -18,6 +18,7 @@ import Profile from './pages/profile';
 import Feedback from './pages/feedback';
 import MyMeals from './pages/mymeals';
 import Today from './pages/today';
+import Onboarding from './pages/onboarding';
 import './styles/base.css';
 
 function App() {
@@ -30,6 +31,9 @@ function App() {
         <Route path='/forgot-password' element={<ForgotPassword />} />
         <Route path='/reset-password' element={<ResetPassword />} />
         <Route path='/auth/google/callback' element={<GoogleCallback />} />
+
+        {/* 首次引导（不在布局内） */}
+        <Route path='/onboarding' element={<Onboarding />} />
 
         {/* 布局路由 */}
         <Route path='/home' element={<DefaultLayout />}>
