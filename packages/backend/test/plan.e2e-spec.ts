@@ -18,6 +18,7 @@ const mockPlanService = {
   generateWeeklyPreview: jest.fn(),
   getRandomReplacementMeal: jest.fn(),
   commitWeeklyPlans: jest.fn(),
+  upsertSlot: jest.fn(),
 };
 
 // ── mock guards ──────────────────────────────────────────
@@ -186,6 +187,34 @@ describe('PlanController (e2e)', () => {
         .send({
           plans: [{ date: 'not-a-date', typeId: 'abc', mealId: -1 }],
         })
+        .expect(400);
+    });
+  });
+
+  // ─────────────────────────────────────────────────
+  // PUT /api/v1/plans/me/slot
+  // ─────────────────────────────────────────────────
+  describe('PUT /api/v1/plans/me/slot', () => {
+    it('passes userID and the DTO to the service', async () => {
+      const slot = { date: '2026-03-16', typeId: 1, mealId: 5, mealName: 'Toast' };
+      mockPlanService.upsertSlot.mockResolvedValue(slot);
+
+      const res = await request(app.getHttpServer())
+        .put('/api/v1/plans/me/slot')
+        .send({ date: '2026-03-16', typeId: 1, mealId: 5 })
+        .expect(200);
+
+      expect(res.body).toEqual(slot);
+      expect(mockPlanService.upsertSlot).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ date: '2026-03-16', typeId: 1, mealId: 5 }),
+      );
+    });
+
+    it('returns 400 for an invalid body', async () => {
+      await request(app.getHttpServer())
+        .put('/api/v1/plans/me/slot')
+        .send({ date: 'nope', typeId: 'x' })
         .expect(400);
     });
   });

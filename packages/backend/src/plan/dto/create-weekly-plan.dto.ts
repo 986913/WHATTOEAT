@@ -76,3 +76,18 @@ export class WeeklyPlanItemDTO {
   @Min(1)
   userId?: number;
 }
+
+export class UpsertSlotDTO {
+  @IsDateString({}, { message: 'date must be a valid ISO date string' })
+  date: string;
+
+  @Type(() => Number)
+  @IsInt({ message: 'typeId must be an integer' })
+  @Min(1)
+  typeId: number;
+
+  @Type(() => Number)
+  @IsInt({ message: 'mealId must be an integer' })
+  @Min(1)
+  mealId: number;
+}

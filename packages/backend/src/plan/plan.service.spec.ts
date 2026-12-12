@@ -13,6 +13,8 @@ import { MealEntity } from 'src/meal/entities/meal.entity';
 import { TypeEntity } from 'src/type/entities/type.entity';
 import { UserEntity } from 'src/user/entities/user.entity';
 import { MealType } from 'src/type/entities/type.entity';
+import { PreferenceService } from 'src/preference/preference.service';
+import { EMPTY_EXCLUSIONS } from 'src/preference/preference.rules';
 
 // ── helpers ──────────────────────────────────────────────
 function makeMeal(overrides: Partial<MealEntity> = {}): MealEntity {
@@ -87,6 +89,7 @@ describe('PlanService', () => {
   let userRepo: Record<string, jest.Mock>;
   let dataSource: Record<string, jest.Mock>;
   let cacheManager: Record<string, jest.Mock>;
+  let preferenceService: Record<string, jest.Mock>;
 
   beforeEach(async () => {
     planRepo = {
@@ -116,6 +119,10 @@ describe('PlanService', () => {
       del: jest.fn().mockResolvedValue(undefined),
     };
 
+    preferenceService = {
+      resolveExclusions: jest.fn().mockResolvedValue(EMPTY_EXCLUSIONS),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         PlanService,
@@ -125,6 +132,7 @@ describe('PlanService', () => {
         { provide: getRepositoryToken(UserEntity), useValue: userRepo },
         { provide: DataSource, useValue: dataSource },
         { provide: CACHE_MANAGER, useValue: cacheManager },
+        { provide: PreferenceService, useValue: preferenceService },
       ],
     }).compile();
 
@@ -170,14 +178,45 @@ describe('PlanService', () => {
       );
     });
 
-    it('should throw BadRequestException if no meals available for a type', async () => {
+    it('should return noMatch slots for every date when a type has no meals', async () => {
       userRepo.findOne.mockResolvedValue(makeUser());
-      const qb = createMockQueryBuilder([]);
-      mealRepo.createQueryBuilder.mockReturnValue(qb);
+      mealRepo.createQueryBuilder.mockReturnValue(createMockQueryBuilder([]));
 
-      await expect(
-        service.generateWeeklyPreview(1, '2026-03-16'),
-      ).rejects.toThrow(BadRequestException);
+      const result = await service.generateWeeklyPreview(1, '2026-03-16');
+
+      expect(result.draftPlans).toHaveLength(21);
+      expect(result.draftPlans.every((p) => p.noMatch === true && p.mealId === null)).toBe(true);
+    });
+
+    it('returns noMatch slots for a fully filtered type and real meals for others', async () => {
+      userRepo.findOne.mockResolvedValue(makeUser());
+      preferenceService.resolveExclusions.mockResolvedValue({
+        excludedIngredientIds: new Set<number>(),
+        hiddenMealIds: new Set<number>([1]),
+      });
+      mealRepo.createQueryBuilder.mockImplementation(() => {
+        const qb = createMockQueryBuilder([]);
+        qb.where.mockImplementation((_sql: string, params: { typeId: number }) => {
+          qb.getMany.mockResolvedValue(
+            params.typeId === 1
+              ? [makeMeal({ id: 1 })]
+              : [makeMeal({ id: 10 + params.typeId })],
+          );
+          return qb;
+        });
+        return qb;
+      });
+
+      const result = await service.generateWeeklyPreview(1, '2026-03-16');
+
+      const breakfast = result.draftPlans.filter((p) => p.typeId === 1);
+      expect(breakfast).toHaveLength(7);
+      expect(breakfast.every((p) => p.noMatch === true && p.mealId === null)).toBe(true);
+      const others = result.draftPlans.filter((p) => p.typeId !== 1);
+      expect(others).toHaveLength(14);
+      expect(others.every((p) => typeof p.mealId === 'number' && !p.noMatch)).toBe(true);
+      expect(preferenceService.resolveExclusions).toHaveBeenCalledTimes(1);
+      expect(preferenceService.resolveExclusions).toHaveBeenCalledWith(1);
     });
 
     it('should mark isOwnMeal=true when meal has a creator', async () => {
@@ -262,12 +301,36 @@ describe('PlanService', () => {
       );
     });
 
-    it('should throw BadRequestException when no meals available', async () => {
+    it('returns noMatch instead of throwing when nothing is eligible', async () => {
       mealRepo.createQueryBuilder.mockReturnValue(createMockQueryBuilder([]));
 
-      await expect(service.getRandomReplacementMeal(1)).rejects.toThrow(
-        BadRequestException,
+      const result = await service.getRandomReplacementMeal(1, undefined, 1);
+
+      expect(result).toEqual({ typeId: 1, mealId: null, noMatch: true });
+    });
+
+    it('returns noMatch when the only eligible meal is the excluded one', async () => {
+      mealRepo.createQueryBuilder.mockReturnValue(
+        createMockQueryBuilder([makeMeal({ id: 5 })]),
       );
+
+      const result = await service.getRandomReplacementMeal(1, 5, 1);
+
+      expect(result).toEqual({ typeId: 1, mealId: null, noMatch: true });
+    });
+
+    it('does not suggest hidden meals', async () => {
+      preferenceService.resolveExclusions.mockResolvedValue({
+        excludedIngredientIds: new Set<number>(),
+        hiddenMealIds: new Set<number>([5]),
+      });
+      mealRepo.createQueryBuilder.mockReturnValue(
+        createMockQueryBuilder([makeMeal({ id: 5 }), makeMeal({ id: 6 })]),
+      );
+
+      const result = await service.getRandomReplacementMeal(1, undefined, 1);
+
+      expect(result.mealId).toBe(6);
     });
 
     it('should not have a date field in the result', async () => {
@@ -279,6 +342,131 @@ describe('PlanService', () => {
       expect(result).not.toHaveProperty('date');
       expect(result).toHaveProperty('typeId');
       expect(result).toHaveProperty('mealId');
+    });
+  });
+
+  // ─────────────────────────────────────────────────
+  // getEligibleMealsByType
+  // ─────────────────────────────────────────────────
+  describe('getEligibleMealsByType', () => {
+    it('filters hidden meals and excluded ingredients from the cached pool', async () => {
+      const pool = [
+        makeMeal({ id: 1 }),
+        makeMeal({ id: 2, ingredients: [{ id: 7, name: 'Pork' }] as any }),
+        makeMeal({ id: 3, ingredients: [{ id: 8, name: 'Rice' }] as any }),
+      ];
+      cacheManager.get.mockResolvedValue(pool);
+
+      const result = await service.getEligibleMealsByType(1, 1, {
+        excludedIngredientIds: new Set([7]),
+        hiddenMealIds: new Set([1]),
+      });
+
+      expect(result.map((m) => m.id)).toEqual([3]);
+      expect(cacheManager.get).toHaveBeenCalledWith('meals:byType:1:user:1');
+      expect(preferenceService.resolveExclusions).not.toHaveBeenCalled();
+    });
+
+    it('resolves exclusions itself when none are passed', async () => {
+      cacheManager.get.mockResolvedValue([makeMeal({ id: 1 }), makeMeal({ id: 2 })]);
+      preferenceService.resolveExclusions.mockResolvedValue({
+        excludedIngredientIds: new Set<number>(),
+        hiddenMealIds: new Set([2]),
+      });
+
+      const result = await service.getEligibleMealsByType(1, 9);
+
+      expect(preferenceService.resolveExclusions).toHaveBeenCalledWith(9);
+      expect(result.map((m) => m.id)).toEqual([1]);
+    });
+  });
+
+  // ─────────────────────────────────────────────────
+  // upsertSlot
+  // ─────────────────────────────────────────────────
+  describe('upsertSlot', () => {
+    const breakfast = makeType({ id: 1, name: MealType.BREAKFAST });
+    const dto = { date: '2026-03-16', typeId: 1, mealId: 5 };
+
+    beforeEach(() => {
+      typeRepo.findOne.mockResolvedValue(breakfast);
+    });
+
+    it('updates the existing row for (user,date,type)', async () => {
+      const meal = makeMeal({
+        id: 5,
+        name: 'Toast',
+        types: [breakfast],
+        ingredients: [{ id: 2, name: 'Bread' }] as any,
+      });
+      mealRepo.findOne.mockResolvedValue(meal);
+      const existing = { id: 77, date: dto.date, meal: makeMeal({ id: 4 }) };
+      planRepo.findOne.mockResolvedValue(existing);
+
+      const result = await service.upsertSlot(1, dto);
+
+      expect(planRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 77, meal }),
+      );
+      expect(planRepo.create).not.toHaveBeenCalled();
+      expect(result).toEqual(
+        expect.objectContaining({
+          date: dto.date,
+          typeId: 1,
+          mealId: 5,
+          mealName: 'Toast',
+          mealIngredients: [{ id: 2, name: 'Bread' }],
+          isOwnMeal: false,
+        }),
+      );
+    });
+
+    it('creates a row when absent', async () => {
+      const meal = makeMeal({ id: 5, types: [breakfast] });
+      mealRepo.findOne.mockResolvedValue(meal);
+      planRepo.findOne.mockResolvedValue(null);
+
+      await service.upsertSlot(1, dto);
+
+      expect(planRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          date: dto.date,
+          type: breakfast,
+          meal,
+          user: { id: 1 },
+        }),
+      );
+      expect(planRepo.save).toHaveBeenCalledTimes(1);
+    });
+
+    it("404s for another user's private meal", async () => {
+      mealRepo.findOne.mockResolvedValue(
+        makeMeal({ id: 5, types: [breakfast], creator: makeUser({ id: 2 }) }),
+      );
+
+      await expect(service.upsertSlot(1, dto)).rejects.toThrow(NotFoundException);
+      expect(planRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('404s when the meal does not exist', async () => {
+      mealRepo.findOne.mockResolvedValue(null);
+
+      await expect(service.upsertSlot(1, dto)).rejects.toThrow(NotFoundException);
+    });
+
+    it('400s when the meal is not allowed for the type', async () => {
+      mealRepo.findOne.mockResolvedValue(
+        makeMeal({
+          id: 5,
+          name: 'Steak',
+          types: [makeType({ id: 3, name: MealType.DINNER })],
+        }),
+      );
+
+      await expect(service.upsertSlot(1, dto)).rejects.toThrow(
+        `Meal "Steak" not allowed for type "${MealType.BREAKFAST}"`,
+      );
+      expect(planRepo.save).not.toHaveBeenCalled();
     });
   });
 

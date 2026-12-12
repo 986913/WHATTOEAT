@@ -1,7 +1,9 @@
 export type DraftPlan = {
   date: string;
   typeId: number;
-  mealId: number;
+  mealId: number | null;
+  /** true when no meal fits the user's preferences for this slot (no meal fields set) */
+  noMatch?: boolean;
   mealName?: string;
   mealVideoUrl?: string;
   mealImageUrl?: string;

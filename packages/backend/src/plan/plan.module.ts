@@ -7,6 +7,7 @@ import { UserEntity } from 'src/user/entities/user.entity';
 import { IngredientEntity } from 'src/ingredient/entities/ingredient.entity';
 import { PlanController } from './plan.controller';
 import { PlanService } from './plan.service';
+import { PreferenceModule } from 'src/preference/preference.module';
 
 @Module({
   //请 TypeORM 帮我在当前模块中注册PlanEntity实体的repository，否则我在PlanService里就没法用@InjectRepository(PlanEntity)
@@ -18,6 +19,7 @@ import { PlanService } from './plan.service';
       UserEntity,
       IngredientEntity,
     ]),
+    PreferenceModule,
   ],
   controllers: [PlanController],
   providers: [PlanService],

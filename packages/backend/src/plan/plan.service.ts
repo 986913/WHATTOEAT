@@ -15,7 +15,9 @@ import { TypeEntity } from 'src/type/entities/type.entity';
 import { UserEntity } from 'src/user/entities/user.entity';
 import { CreatePlanDTO } from './dto/create-plan.dto';
 import { DraftPlan } from './model/draft-plan.type';
-import { WeeklyCommitDTO } from './dto/create-weekly-plan.dto';
+import { WeeklyCommitDTO, UpsertSlotDTO } from './dto/create-weekly-plan.dto';
+import { PreferenceService } from 'src/preference/preference.service';
+import { MealExclusions, filterEligible } from 'src/preference/preference.rules';
 import * as dayjs from 'dayjs';
 
 @Injectable()
@@ -32,6 +34,7 @@ export class PlanService {
     private dataSource: DataSource,
     @Inject(CACHE_MANAGER)
     private cacheManager: Cache,
+    private preferenceService: PreferenceService,
   ) {}
 
   // ================================
@@ -78,6 +81,36 @@ export class PlanService {
       await this.cacheManager.set(cacheKey, meals, this.cacheTtl);
     }
     return meals;
+  }
+
+  /** Cached per-type pool, narrowed to meals that fit the user's preferences */
+  public async getEligibleMealsByType(
+    typeId: number,
+    userId: number,
+    exclusions?: MealExclusions,
+  ): Promise<MealEntity[]> {
+    const ex =
+      exclusions ?? (await this.preferenceService.resolveExclusions(userId));
+    const meals = await this.getMealsByTypeForUser(typeId, userId);
+    return filterEligible(meals, ex);
+  }
+
+  private toDraftPlan(
+    meal: MealEntity,
+    typeId: number,
+  ): Omit<DraftPlan, 'date'> {
+    return {
+      typeId,
+      mealId: meal.id,
+      mealName: meal.name,
+      mealVideoUrl: meal.videoUrl,
+      mealImageUrl: meal.imageUrl,
+      mealIngredients: meal.ingredients?.map((ing) => ({
+        id: ing.id,
+        name: ing.name,
+      })),
+      isOwnMeal: !!meal.creator,
+    };
   }
 
   private async ensurePlanExists(planId: number): Promise<PlanEntity> {
@@ -294,14 +327,14 @@ export class PlanService {
     const dates = this.getNextDays(startDate);
     const mealTypeIds = [1, 2, 3]; // breakfast/lunch/dinner
 
-    // Pre-fetch meals for all 3 types (cached — 0 DB queries on cache hit)
+    // Resolve exclusions once, then pre-fetch eligible meals for all 3 types
+    const exclusions = await this.preferenceService.resolveExclusions(userId);
     const mealsByType = new Map<number, MealEntity[]>();
     for (const typeId of mealTypeIds) {
-      const meals = await this.getMealsByTypeForUser(typeId, userId);
-      if (meals.length === 0) {
-        throw new BadRequestException(`No meals available for type ${typeId}`);
-      }
-      mealsByType.set(typeId, meals);
+      mealsByType.set(
+        typeId,
+        await this.getEligibleMealsByType(typeId, userId, exclusions),
+      );
     }
 
     // Build draft plans using pre-fetched data (0 DB queries)
@@ -309,20 +342,12 @@ export class PlanService {
     for (const date of dates) {
       for (const typeId of mealTypeIds) {
         const meals = mealsByType.get(typeId)!;
+        if (meals.length === 0) {
+          draftPlans.push({ date, typeId, mealId: null, noMatch: true });
+          continue;
+        }
         const randomMeal = meals[Math.floor(Math.random() * meals.length)];
-        draftPlans.push({
-          date,
-          typeId,
-          mealId: randomMeal.id,
-          mealName: randomMeal.name,
-          mealVideoUrl: randomMeal.videoUrl,
-          mealImageUrl: randomMeal.imageUrl,
-          mealIngredients: randomMeal.ingredients?.map((ing) => ({
-            id: ing.id,
-            name: ing.name,
-          })),
-          isOwnMeal: !!randomMeal.creator,
-        });
+        draftPlans.push({ date, ...this.toDraftPlan(randomMeal, typeId) });
       }
     }
 
@@ -341,34 +366,66 @@ export class PlanService {
     excludeMealId?: number,
     userId?: number,
   ): Promise<Omit<DraftPlan, 'date'>> {
-    // Use cached meal list, then filter excludeMealId in memory
-    let meals = userId
-      ? await this.getMealsByTypeForUser(typeId, userId)
-      : await this.getMealsByTypeForUser(typeId, 0);
+    // Use cached, preference-filtered meal list, then filter excludeMealId in memory
+    let meals = await this.getEligibleMealsByType(typeId, userId ?? 0);
 
     if (excludeMealId) {
       meals = meals.filter((m) => m.id !== excludeMealId);
     }
 
     if (meals.length === 0) {
-      throw new BadRequestException(
-        `No other meals available for type ${typeId}`,
-      );
+      return { typeId, mealId: null, noMatch: true };
     }
 
     const randomMeal = meals[Math.floor(Math.random() * meals.length)];
-    return {
-      typeId,
-      mealId: randomMeal.id,
-      mealName: randomMeal.name,
-      mealVideoUrl: randomMeal.videoUrl,
-      mealImageUrl: randomMeal.imageUrl,
-      mealIngredients: randomMeal.ingredients?.map((ing) => ({
-        id: ing.id,
-        name: ing.name,
-      })),
-      isOwnMeal: !!randomMeal.creator,
-    };
+    return this.toDraftPlan(randomMeal, typeId);
+  }
+
+  // ================================
+  // Upsert Single Slot (write)
+  // ================================
+  async upsertSlot(userId: number, dto: UpsertSlotDTO): Promise<DraftPlan> {
+    const { date, typeId, mealId } = dto;
+
+    const type = await this.typeRepo.findOne({ where: { id: typeId } });
+    if (!type) {
+      throw new NotFoundException(`type id ${typeId} 不存在`);
+    }
+
+    // Visibility only (system or own). Preference filtering is intentionally
+    // skipped so Undo can restore a meal that was just un-hidden.
+    const meal = await this.mealRepo.findOne({
+      where: { id: mealId },
+      relations: { types: true, ingredients: true, creator: true },
+    });
+    if (!meal || (meal.creator && meal.creator.id !== userId)) {
+      throw new NotFoundException(`meal id ${mealId} 不存在`);
+    }
+
+    if (!meal.types.some((t) => t.id === type.id)) {
+      throw new BadRequestException(
+        `Meal "${meal.name}" not allowed for type "${type.name}"`,
+      );
+    }
+
+    const existing = await this.planRepo.findOne({
+      where: { date, user: { id: userId }, type: { id: type.id } },
+    });
+    if (existing) {
+      existing.meal = meal;
+      await this.planRepo.save(existing);
+    } else {
+      await this.planRepo.save(
+        this.planRepo.create({
+          date,
+          user: { id: userId } as UserEntity,
+          type,
+          meal,
+        }),
+      );
+    }
+
+    return { date, ...this.toDraftPlan(meal, type.id) };
   }
 
   async commitWeeklyPlans(userId: number, dto: WeeklyCommitDTO) {

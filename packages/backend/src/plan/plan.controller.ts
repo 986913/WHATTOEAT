@@ -5,6 +5,7 @@ import {
   UseFilters,
   Body,
   Post,
+  Put,
   Get,
   Delete,
   Param,
@@ -19,6 +20,7 @@ import {
   WeeklyCommitDTO,
   WeeklyPreviewDTO,
   ReplaceMealDTO,
+  UpsertSlotDTO,
 } from './dto/create-weekly-plan.dto';
 import { ConfigService } from '@nestjs/config';
 import { WINSTON_MODULE_NEST_PROVIDER } from 'nest-winston';
@@ -105,6 +107,12 @@ export class PlanController {
       dto.excludeMealId,
       req.user.userID,
     );
+  }
+
+  // http://localhost:3001/api/v1/plans/me/slot   → 写入/覆盖单个 (date, type) 的 plan（Undo、保存后 👎 使用）
+  @Put('me/slot')
+  upsertSlot(@Body() dto: UpsertSlotDTO, @Req() req: AuthRequest) {
+    return this.planService.upsertSlot(req.user.userID, dto);
   }
 
   // http://localhost:3001/api/v1/plans/weekly-commit   → (Bulk Insert) 批量写入数据库
