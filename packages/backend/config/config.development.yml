@@ -8,3 +8,5 @@ db:
 google:
   callbackUrl: http://localhost:3001/api/v1/auth/google/callback
   frontendUrl: http://localhost:3000
+preferences:
+  enabled: true

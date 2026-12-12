@@ -16,6 +16,8 @@ import { TypeEntity } from './type/entities/type.entity';
 import { IngredientEntity } from './ingredient/entities/ingredient.entity';
 import { PlanEntity } from './plan/entities/plan.entity';
 import { IngredientTagEntity } from './ingredient/entities/ingredient-tag.entity';
+import { UserPreferenceEntity } from './preference/entities/user-preference.entity';
+import { PreferenceAvoidTagEntity } from './preference/entities/preference-avoid-tag.entity';
 import { IngredientModule } from './ingredient/ingredient.module';
 import { AuthModule } from './auth/auth.module';
 import { RedisCacheModule } from './cache/redis-cache.module';
@@ -64,6 +66,8 @@ import { AiModule } from './ai/ai.module';
             TypeEntity,
             IngredientEntity,
             IngredientTagEntity,
+            UserPreferenceEntity,
+            PreferenceAvoidTagEntity,
             PlanEntity,
           ],
           logging: false, //关闭typeorm日志

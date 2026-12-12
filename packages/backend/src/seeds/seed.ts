@@ -13,6 +13,8 @@ import { TypeEntity, MealType } from '../type/entities/type.entity';
 import { IngredientEntity } from '../ingredient/entities/ingredient.entity';
 import { MealEntity } from '../meal/entities/meal.entity';
 import { IngredientTagEntity } from '../ingredient/entities/ingredient-tag.entity';
+import { UserPreferenceEntity } from '../preference/entities/user-preference.entity';
+import { PreferenceAvoidTagEntity } from '../preference/entities/preference-avoid-tag.entity';
 import { PlanEntity } from '../plan/entities/plan.entity';
 import { LogEntity } from '../log/entities/log.entity';
 
@@ -32,6 +34,8 @@ const AppDataSource = new DataSource({
     TypeEntity,
     IngredientEntity,
     IngredientTagEntity,
+    UserPreferenceEntity,
+    PreferenceAvoidTagEntity,
     MealEntity,
     PlanEntity,
     LogEntity,

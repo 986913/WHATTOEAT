@@ -29,3 +29,5 @@ anthropic:
   apiKey: ${ANTHROPIC_API_KEY}
 unsplash:
   accessKey: ${UNSPLASH_ACCESS_KEY}
+preferences:
+  enabled: false

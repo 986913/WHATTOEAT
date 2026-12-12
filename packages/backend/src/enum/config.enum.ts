@@ -35,6 +35,9 @@ export enum ConfigEnum {
 
   // Unsplash
   UNSPLASH_ACCESS_KEY = 'unsplash.accessKey',
+
+  // Feature flags
+  PREFERENCES_ENABLED = 'preferences.enabled',
 }
 
 export enum LogEnum {
