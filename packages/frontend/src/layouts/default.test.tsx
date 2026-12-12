@@ -1,5 +1,5 @@
-import { render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import DefaultLayout from './default';
 import axios from '../utils/axios';
 import { usePreferencesStore } from '../store/usePreferencesStore';
@@ -22,7 +22,15 @@ const renderLayout = () =>
     <MemoryRouter initialEntries={['/home/today']}>
       <Routes>
         <Route path='/home' element={<DefaultLayout />}>
-          <Route path='today' element={<div>Today</div>} />
+          <Route
+            path='today'
+            element={
+              <div>
+                Today <Link to='/home/other'>go</Link>
+              </div>
+            }
+          />
+          <Route path='other' element={<div>Other</div>} />
         </Route>
         <Route path='/onboarding' element={<div>Onboarding</div>} />
         <Route path='/signin' element={<div>Sign in</div>} />
@@ -55,7 +63,37 @@ test('does not navigate to /signin when load() rejects', async () => {
   });
   renderLayout();
   await waitFor(() => expect(warn).toHaveBeenCalled());
-  expect(screen.getByText('Today')).toBeInTheDocument();
+  expect(screen.getByText(/Today/)).toBeInTheDocument();
   expect(screen.queryByText('Sign in')).toBeNull();
   warn.mockRestore();
+});
+
+test('does not reload preferences on in-layout navigation', async () => {
+  const load = jest.fn().mockResolvedValue(undefined);
+  usePreferencesStore.setState({
+    options: { ...options, enabled: false },
+    prefs: prefs(null),
+    loaded: true,
+    load,
+  });
+  renderLayout();
+  await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+  fireEvent.click(screen.getByText('go'));
+  expect(await screen.findByText('Other')).toBeInTheDocument();
+  await waitFor(() => expect(mockedAxios.get).toHaveBeenCalledTimes(2));
+  expect(load).toHaveBeenCalledTimes(1);
+});
+
+test('does not redirect when the feature flag is off', async () => {
+  const load = jest.fn().mockResolvedValue(undefined);
+  usePreferencesStore.setState({
+    options: { ...options, enabled: false },
+    prefs: prefs(null),
+    loaded: true,
+    load,
+  });
+  renderLayout();
+  await waitFor(() => expect(load).toHaveBeenCalled());
+  expect(screen.getByText(/Today/)).toBeInTheDocument();
+  expect(screen.queryByText('Onboarding')).toBeNull();
 });

@@ -1,5 +1,5 @@
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { useEffect, useCallback, useState } from 'react';
+import { useEffect, useCallback, useRef, useState } from 'react';
 import axios from '../utils/axios';
 import SidebarNav from '../components/SidebarNav';
 import HeaderNav from '../components/HeaderNav';
@@ -13,6 +13,15 @@ export default function DefaultLayout() {
   const setCurrentUser = useCurrentUserStore((s) => s.setCurrentUser);
   const clearCurrentUser = useCurrentUserStore((s) => s.clearCurrentUser);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const gateStarted = useRef(false);
+  const alive = useRef(true);
+
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
 
   const handleLogout = useCallback(() => {
     localStorage.removeItem('access_token');
@@ -27,20 +36,29 @@ export default function DefaultLayout() {
       return;
     }
 
+    const runGate = async () => {
+      try {
+        await usePreferencesStore.getState().load();
+        if (!alive.current) return;
+        const { options, prefs } = usePreferencesStore.getState();
+        if (options && prefs && needsOnboarding(options, prefs)) {
+          navigate('/onboarding', { replace: true });
+        }
+      } catch (e) {
+        // Never block or log out because preferences failed to load
+        console.warn('Skipping onboarding gate: failed to load preferences', e);
+      }
+    };
+
     axios
       .get('/auth/me')
-      .then(async (res) => {
+      .then((res) => {
         setCurrentUser(res.data);
-        try {
-          await usePreferencesStore.getState().load();
-          const { options, prefs } = usePreferencesStore.getState();
-          if (options && prefs && needsOnboarding(options, prefs)) {
-            navigate('/onboarding', { replace: true });
-          }
-        } catch (e) {
-          // Never block or log out because preferences failed to load
-          console.warn('Skipping onboarding gate: failed to load preferences', e);
-        }
+        // Preference load + gate runs once per layout mount, not on every
+        // re-run of this effect (navigate changes on route change).
+        if (gateStarted.current) return;
+        gateStarted.current = true;
+        runGate();
       })
       .catch(() => {
         handleLogout();
