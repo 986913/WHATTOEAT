@@ -8,7 +8,13 @@ import { PlanService } from 'src/plan/plan.service';
 import { RedisPubSubService } from './redis-pubsub.service';
 import { ConfigEnum } from 'src/enum/config.enum';
 import { fetchFoodImage } from 'src/utils/unsplash';
-import { buildSystemPrompt, buildUserPrompt } from './ai.prompts';
+import { PreferenceService } from 'src/preference/preference.service';
+import { buildConstraintsSection } from 'src/preference/preference.rules';
+import {
+  buildRegeneratePrompt,
+  buildSystemPrompt,
+  buildUserPrompt,
+} from './ai.prompts';
 
 const MEAL_TYPE_IDS = [1, 2, 3];
 const MEAL_TYPE_NAMES: Record<number, string> = {
@@ -36,6 +42,7 @@ export class AiService {
     private configService: ConfigService,
     private planService: PlanService,
     private redisPubSub: RedisPubSubService,
+    private preferenceService: PreferenceService,
   ) {
     this.anthropic = new Anthropic({
       apiKey: this.configService.get<string>(ConfigEnum.ANTHROPIC_API_KEY),
@@ -107,11 +114,12 @@ export class AiService {
     const fullMealsByType = new Map<number, MealEntity[]>();
 
     for (const typeId of MEAL_TYPE_IDS) {
-      const meals = await this.planService.getMealsByTypeForUser(
+      const meals = await this.planService.getEligibleMealsByType(
         typeId,
         userId,
       );
       fullMealsByType.set(typeId, meals);
+      if (meals.length === 0) continue;
       const list = meals.map((m) => `${m.name} (id:${m.id})`).join(', ');
       mealPoolLines.push(`${MEAL_TYPE_NAMES[typeId]}: ${list}`);
     }
@@ -151,24 +159,14 @@ export class AiService {
     preference: string,
   ) {
     const typeName = MEAL_TYPE_NAMES[typeId] ?? 'Meal';
-    const meals = await this.planService.getMealsByTypeForUser(typeId, userId);
+    const meals = await this.planService.getEligibleMealsByType(typeId, userId);
     const poolList =
       meals.map((m) => `${m.name} (id:${m.id})`).join(', ') || '(none)';
+    const constraints = buildConstraintsSection(
+      await this.preferenceService.describeForPrompt(userId),
+    );
 
-    const systemPrompt = `You are a meal planning assistant. Suggest ONE ${typeName} meal.
-
-AVAILABLE MEALS: ${poolList}
-
-RULES:
-- If an available meal fits the preference well, pick it and return its id
-- If nothing fits, suggest a NEW meal (mealId: null) with a short ingredients list
-- Respond in the same language as the preference
-- Output ONLY a single JSON object — no markdown, no extra text
-
-OUTPUT FORMAT:
-{"mealId": 5, "name": "...", "reason": "..."}
-or for a new meal:
-{"mealId": null, "name": "...", "ingredients": ["..."], "reason": "..."}`;
+    const systemPrompt = buildRegeneratePrompt(typeName, poolList, constraints);
 
     const userPrompt = `Date: ${date}\nMeal type: ${typeName}\nUser preference: ${preference}`;
 
@@ -302,7 +300,10 @@ or for a new meal:
       );
 
       // 3. Build prompts
-      const systemPrompt = buildSystemPrompt(mealPoolLines);
+      const constraints = buildConstraintsSection(
+        await this.preferenceService.describeForPrompt(userId),
+      );
+      const systemPrompt = buildSystemPrompt(mealPoolLines, constraints);
       const userPrompt = buildUserPrompt(dates, preference);
 
       // 4. Stream Claude response
