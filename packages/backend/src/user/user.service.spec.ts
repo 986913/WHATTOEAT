@@ -184,4 +184,18 @@ describe('UserService', () => {
       });
     });
   });
+
+  describe('recordLogin', () => {
+    it('should set lastLoginAt to the current time via repository update', async () => {
+      const before = Date.now();
+
+      await service.recordLogin(1);
+
+      expect(userRepo.update).toHaveBeenCalledTimes(1);
+      const [id, patch] = userRepo.update.mock.calls[0];
+      expect(id).toBe(1);
+      expect(patch.lastLoginAt).toBeInstanceOf(Date);
+      expect(patch.lastLoginAt.getTime()).toBeGreaterThanOrEqual(before);
+    });
+  });
 });

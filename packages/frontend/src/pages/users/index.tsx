@@ -9,6 +9,7 @@ import ConfirmModal from '../../components/ConfirmModal';
 import UserFormModal from '../../components/UserFormModal';
 import PageHeader from '../../components/PageHeader';
 import AppPagination from '../../components/AppPagination';
+import dayjs from 'dayjs';
 
 const DEFAULT_LIMIT = 10;
 const PLACEHOLDER_AVATAR =
@@ -293,13 +294,14 @@ export default function Users() {
             <th>Gender</th>
             <th>Roles</th>
             <th>Address</th>
+            <th>Last Login</th>
             <th>Action</th>
           </tr>
         </thead>
         <tbody>
           {users.length === 0 ? (
             <tr>
-              <td colSpan={9} className='table-empty'>
+              <td colSpan={10} className='table-empty'>
                 No Data
               </td>
             </tr>
@@ -330,6 +332,11 @@ export default function Users() {
                 </td>
                 <td>{user.roles.map((r: any) => r.roleName).join(', ')}</td>
                 <td>{user.profile?.address || '-'}</td>
+                <td>
+                  {user.lastLoginAt
+                    ? dayjs(user.lastLoginAt).format('MMM D, YYYY h:mm A')
+                    : 'Never'}
+                </td>
                 <td>
                   <Button
                     size='sm'

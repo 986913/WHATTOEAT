@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import {
   BadRequestException,
   ForbiddenException,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -53,6 +54,7 @@ describe('AuthService', () => {
       saveResetToken: jest.fn(),
       resetPassword: jest.fn(),
       bindGoogleId: jest.fn(),
+      recordLogin: jest.fn().mockResolvedValue(undefined),
     };
 
     mailService = {
@@ -77,6 +79,10 @@ describe('AuthService', () => {
     }).compile();
 
     service = module.get<AuthService>(AuthService);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   // ─────────────────────────────────────────────────
@@ -149,6 +155,61 @@ describe('AuthService', () => {
       await expect(
         service.signin('testuser', 'wrong_password'),
       ).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('should record last login on successful signin', async () => {
+      const hashedPw = await argon2.hash('correct_password');
+      userService.findByUserName.mockResolvedValue(
+        makeUser({ id: 7, password: hashedPw }),
+      );
+
+      await service.signin('testuser', 'correct_password');
+
+      expect(userService.recordLogin).toHaveBeenCalledWith(7);
+    });
+
+    it('should not record last login when password is wrong', async () => {
+      const hashedPw = await argon2.hash('correct_password');
+      userService.findByUserName.mockResolvedValue(
+        makeUser({ password: hashedPw }),
+      );
+
+      await expect(
+        service.signin('testuser', 'wrong_password'),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(userService.recordLogin).not.toHaveBeenCalled();
+    });
+
+    it('should still return a token when recording last login fails', async () => {
+      const warnSpy = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const hashedPw = await argon2.hash('correct_password');
+      userService.findByUserName.mockResolvedValue(
+        makeUser({ id: 7, password: hashedPw }),
+      );
+      userService.recordLogin.mockRejectedValue(new Error('db down'));
+
+      const result = await service.signin('testuser', 'correct_password');
+
+      expect(result).toEqual({ access_token: 'mock.jwt.token' });
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('db down'));
+    });
+
+    it('should still return a token when recordLogin rejects with a non-Error', async () => {
+      const warnSpy = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const hashedPw = await argon2.hash('correct_password');
+      userService.findByUserName.mockResolvedValue(
+        makeUser({ id: 7, password: hashedPw }),
+      );
+      userService.recordLogin.mockRejectedValue(null);
+
+      const result = await service.signin('testuser', 'correct_password');
+
+      expect(result).toEqual({ access_token: 'mock.jwt.token' });
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('null'));
     });
   });
 
@@ -334,6 +395,28 @@ describe('AuthService', () => {
           email: 'google@test.com',
         }),
       );
+    });
+
+    it('should record last login for an existing google user', async () => {
+      userService.findByGoogleId.mockResolvedValue(
+        makeUser({ id: 3, googleId: 'google123' }),
+      );
+
+      await service.googleLogin(googleUser);
+
+      expect(userService.recordLogin).toHaveBeenCalledWith(3);
+    });
+
+    it('should record last login for a newly created google user', async () => {
+      userService.findByGoogleId.mockResolvedValue(null);
+      userService.findByEmail.mockResolvedValue(null);
+      userService.findByUserName.mockResolvedValue(null);
+      userService.create.mockResolvedValue(makeUser({ id: 10 }));
+      userService.findById.mockResolvedValue(makeUser({ id: 10 }));
+
+      await service.googleLogin(googleUser);
+
+      expect(userService.recordLogin).toHaveBeenCalledWith(10);
     });
 
     it('should append suffix when displayName is already taken', async () => {

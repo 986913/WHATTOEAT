@@ -4,6 +4,7 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -17,6 +18,8 @@ import { GoogleAuthUser } from './google.strategy';
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly userService: UserService,
     private readonly mailService: MailService,
@@ -41,6 +44,8 @@ export class AuthService {
     if (isPasswordCorrect === false) {
       throw new UnauthorizedException('Invalid credentials');
     }
+    // 只有密码校验通过才算一次登录
+    await this.recordLoginSafely(foundUser.id);
     /* 通过 JWT Service, 生成 JWT token:
         将 payload 编码为 JWT Token，并使用配置好的 jwtsecret 进行加密签名，最终生成一个可让前端验证的 token 字符串。
       */
@@ -205,6 +210,9 @@ export class AuthService {
       }
     }
 
+    // 三种分支 (已有googleId / email绑定 / 新建) 走到这里都算一次成功登录
+    await this.recordLoginSafely(user.id);
+
     /* 通过 JWT Service, 生成 JWT token:
         将 payload 编码为 JWT Token，并使用配置好的 jwtsecret 进行加密签名，最终生成一个可让前端验证的 token 字符串。
       */
@@ -218,5 +226,18 @@ export class AuthService {
     });
 
     return { access_token };
+  }
+
+  /**
+   * best-effort 记录登录时间: 失败只打 warn, 不能因为记账失败把用户挡在门外
+   */
+  private async recordLoginSafely(userId: number) {
+    try {
+      await this.userService.recordLogin(userId);
+    } catch (err) {
+      this.logger.warn(
+        `Failed to record last login for user ${userId}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
   }
 }

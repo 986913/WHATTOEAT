@@ -40,6 +40,11 @@ export class UserEntity {
   @Exclude()
   resetPasswordExpires: Date;
 
+  // 最近一次成功登录时间 (password signin / Google login), null = 从未登录
+  // 不加 @Exclude: admin Users 页面需要展示
+  @Column({ type: 'datetime', nullable: true })
+  lastLoginAt: Date | null;
+
   /*
     @OneToOne 一个用户只对应一个用户资料:
       第一个参数: 告诉 TypeORM 关联的是哪个实体（这里是 ProfileEntity)

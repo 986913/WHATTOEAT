@@ -30,6 +30,11 @@ export class UserService {
     return this.userRepository.update(userId, { googleId });
   }
 
+  /** 记录最近一次成功登录时间 (失败如何处理由调用方 AuthService 决定) */
+  recordLogin(userId: number) {
+    return this.userRepository.update(userId, { lastLoginAt: new Date() });
+  }
+
   findById(userId: number) {
     return this.userRepository.findById(userId);
   }
