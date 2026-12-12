@@ -746,4 +746,125 @@ describe('PlanService', () => {
       });
     });
   });
+
+  // ─────────────────────────────────────────────────
+  // replaceConflictingSavedPlans
+  // ─────────────────────────────────────────────────
+  describe('replaceConflictingSavedPlans', () => {
+    const pork = { id: 7, name: 'Pork' };
+    const exclusions = {
+      excludedIngredientIds: new Set([7]),
+      hiddenMealIds: new Set<number>(),
+    };
+    const tomorrow = '2999-01-01';
+    let manager: { getRepository: jest.Mock; save: jest.Mock; remove: jest.Mock };
+    let txPlanRepo: { find: jest.Mock };
+
+    const makePlan = (id: number, date: string, typeId: number, meal: MealEntity) =>
+      ({ id, date, type: makeType({ id: typeId }), meal }) as any;
+
+    const withPool = (typeId: number, pool: MealEntity[]) =>
+      jest.spyOn(service, 'getEligibleMealsByType').mockImplementation(async (t) =>
+        t === typeId ? pool : [],
+      );
+
+    beforeEach(() => {
+      txPlanRepo = { find: jest.fn() };
+      manager = {
+        getRepository: jest.fn().mockReturnValue(txPlanRepo),
+        save: jest.fn((e) => Promise.resolve(e)),
+        remove: jest.fn((e) => Promise.resolve(e)),
+      };
+    });
+
+    it('replaces a conflicting future plan and reports it', async () => {
+      txPlanRepo.find.mockResolvedValue([
+        makePlan(10, tomorrow, 2, makeMeal({ id: 3, ingredients: [pork] as any })),
+      ]);
+      withPool(2, [makeMeal({ id: 5, name: 'Salad' })]);
+
+      const result = await service.replaceConflictingSavedPlans(1, exclusions, manager as any);
+
+      expect(manager.save).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 10, meal: expect.objectContaining({ id: 5 }) }),
+      );
+      expect(result.replacedPlans).toBe(1);
+      expect(result.removedPlans).toBe(0);
+      expect(result.replacements).toEqual([
+        {
+          planId: 10,
+          date: tomorrow,
+          typeId: 2,
+          previousMealId: 3,
+          newMeal: expect.objectContaining({ date: tomorrow, typeId: 2, mealId: 5, mealName: 'Salad' }),
+        },
+      ]);
+    });
+
+    it('ignores past plans', async () => {
+      txPlanRepo.find.mockResolvedValue([]);
+
+      const result = await service.replaceConflictingSavedPlans(1, exclusions, manager as any);
+
+      const where = txPlanRepo.find.mock.calls[0][0].where;
+      expect(where.user).toEqual({ id: 1 });
+      expect(where.date._type).toBe('moreThanOrEqual');
+      expect(where.date._value).toBe(require('dayjs')().format('YYYY-MM-DD'));
+      expect(manager.save).not.toHaveBeenCalled();
+      expect(manager.remove).not.toHaveBeenCalled();
+      expect(result).toEqual({ replacedPlans: 0, removedPlans: 0, replacements: [] });
+    });
+
+    it('removes the row when no eligible meal exists', async () => {
+      const plan = makePlan(10, tomorrow, 2, makeMeal({ id: 3, ingredients: [pork] as any }));
+      txPlanRepo.find.mockResolvedValue([plan]);
+      withPool(2, []);
+
+      const result = await service.replaceConflictingSavedPlans(1, exclusions, manager as any);
+
+      expect(manager.remove).toHaveBeenCalledWith(plan);
+      expect(manager.save).not.toHaveBeenCalled();
+      expect(result.removedPlans).toBe(1);
+      expect(result.replacedPlans).toBe(0);
+      expect(result.replacements[0]).toEqual({
+        planId: 10,
+        date: tomorrow,
+        typeId: 2,
+        previousMealId: 3,
+        newMeal: null,
+      });
+    });
+
+    it('prefers meals not already used that day', async () => {
+      const hidden = makeMeal({ id: 3 });
+      txPlanRepo.find.mockResolvedValue([
+        makePlan(10, tomorrow, 2, hidden),
+        makePlan(11, tomorrow, 3, hidden),
+      ]);
+      jest
+        .spyOn(service, 'getEligibleMealsByType')
+        .mockResolvedValue([makeMeal({ id: 5 }), makeMeal({ id: 6 })]);
+
+      const result = await service.replaceConflictingSavedPlans(
+        1,
+        { excludedIngredientIds: new Set(), hiddenMealIds: new Set([3]) },
+        manager as any,
+      );
+
+      const ids = result.replacements.map((r) => r.newMeal!.mealId);
+      expect(ids).toHaveLength(2);
+      expect(new Set(ids).size).toBe(2);
+    });
+
+    it('returns zeros when nothing conflicts', async () => {
+      txPlanRepo.find.mockResolvedValue([makePlan(10, tomorrow, 2, makeMeal({ id: 4 }))]);
+      const spy = jest.spyOn(service, 'getEligibleMealsByType');
+
+      const result = await service.replaceConflictingSavedPlans(1, exclusions, manager as any);
+
+      expect(result).toEqual({ replacedPlans: 0, removedPlans: 0, replacements: [] });
+      expect(spy).not.toHaveBeenCalled();
+      expect(manager.save).not.toHaveBeenCalled();
+    });
+  });
 });

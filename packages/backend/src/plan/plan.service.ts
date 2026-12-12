@@ -7,7 +7,12 @@ import {
 } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
-import { Repository, DataSource } from 'typeorm';
+import {
+  Repository,
+  DataSource,
+  EntityManager,
+  MoreThanOrEqual,
+} from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PlanEntity } from './entities/plan.entity';
 import { MealEntity } from 'src/meal/entities/meal.entity';
@@ -17,8 +22,27 @@ import { CreatePlanDTO } from './dto/create-plan.dto';
 import { DraftPlan } from './model/draft-plan.type';
 import { WeeklyCommitDTO, UpsertSlotDTO } from './dto/create-weekly-plan.dto';
 import { PreferenceService } from 'src/preference/preference.service';
-import { MealExclusions, filterEligible } from 'src/preference/preference.rules';
+import {
+  MealExclusions,
+  filterEligible,
+  isMealEligible,
+} from 'src/preference/preference.rules';
 import * as dayjs from 'dayjs';
+
+export type SlotReplacement = {
+  planId: number;
+  date: string;
+  typeId: number;
+  previousMealId: number;
+  /** null = the row was removed because no eligible meal exists */
+  newMeal: DraftPlan | null;
+};
+
+export type SyncResult = {
+  replacedPlans: number;
+  removedPlans: number;
+  replacements: SlotReplacement[];
+};
 
 @Injectable()
 export class PlanService {
@@ -426,6 +450,71 @@ export class PlanService {
     }
 
     return { date, ...this.toDraftPlan(meal, type.id) };
+  }
+
+  /**
+   * Swap out saved plans (today or later) whose meal no longer fits the user's
+   * preferences. Plan writes go through the caller's transaction `manager`.
+   */
+  async replaceConflictingSavedPlans(
+    userId: number,
+    exclusions: MealExclusions,
+    manager: EntityManager,
+  ): Promise<SyncResult> {
+    const today = dayjs().format('YYYY-MM-DD');
+    const plans = await manager.getRepository(PlanEntity).find({
+      where: { user: { id: userId }, date: MoreThanOrEqual(today) },
+      relations: { meal: { ingredients: true }, type: true },
+      order: { date: 'ASC', type: { id: 'ASC' } },
+    });
+
+    const usedByDate = new Map<string, Set<number>>();
+    for (const plan of plans) {
+      if (!usedByDate.has(plan.date)) usedByDate.set(plan.date, new Set());
+      usedByDate.get(plan.date)!.add(plan.meal.id);
+    }
+
+    const poolByType = new Map<number, MealEntity[]>();
+    const replacements: SlotReplacement[] = [];
+    let replacedPlans = 0;
+    let removedPlans = 0;
+
+    for (const plan of plans) {
+      if (isMealEligible(plan.meal, exclusions)) continue;
+
+      const typeId = plan.type.id;
+      if (!poolByType.has(typeId)) {
+        poolByType.set(
+          typeId,
+          await this.getEligibleMealsByType(typeId, userId, exclusions),
+        );
+      }
+      const pool = poolByType.get(typeId)!;
+      const base = { planId: plan.id, date: plan.date, typeId, previousMealId: plan.meal.id };
+
+      if (pool.length === 0) {
+        await manager.remove(plan);
+        removedPlans++;
+        replacements.push({ ...base, newMeal: null });
+        continue;
+      }
+
+      const used = usedByDate.get(plan.date)!;
+      const fresh = pool.filter((m) => !used.has(m.id));
+      const candidates = fresh.length > 0 ? fresh : pool;
+      const pick = candidates[Math.floor(Math.random() * candidates.length)];
+
+      used.add(pick.id);
+      plan.meal = pick;
+      await manager.save(plan);
+      replacedPlans++;
+      replacements.push({
+        ...base,
+        newMeal: { date: plan.date, ...this.toDraftPlan(pick, typeId) },
+      });
+    }
+
+    return { replacedPlans, removedPlans, replacements };
   }
 
   async commitWeeklyPlans(userId: number, dto: WeeklyCommitDTO) {
