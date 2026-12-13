@@ -109,12 +109,11 @@ test('modal sends name and tags on update, with reviewed hint', async () => {
   expect(await screen.findByRole('status')).toHaveTextContent('Ingredient updated');
 });
 
-test('modal sends name and tags on create', async () => {
-  setUser('user');
+test('modal sends name and tags on create (admin)', async () => {
+  setUser('admin');
   render(<Ingredients />);
-  await screen.findByText('Rice');
+  await screen.findByText('Bacon');
   await userEvent.click(screen.getByRole('button', { name: '+ Create Ingredient' }));
-  expect(screen.queryByText('Saving marks this ingredient as reviewed.')).toBeNull();
   await userEvent.type(screen.getByRole('textbox'), 'Lard');
   await userEvent.click(screen.getByLabelText('🐷 Pork'));
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -122,6 +121,28 @@ test('modal sends name and tags on create', async () => {
     expect(mockedAxios.post).toHaveBeenCalledWith('/ingredients', {
       name: 'Lard',
       tags: ['pork'],
+    }),
+  );
+  expect(await screen.findByRole('status')).toHaveTextContent('Ingredient created');
+});
+
+test('non-admin: the create modal has no Tags checkboxes', async () => {
+  setUser('user');
+  render(<Ingredients />);
+  await screen.findByText('Rice');
+  await userEvent.click(screen.getByRole('button', { name: '+ Create Ingredient' }));
+  const dialog = await screen.findByRole('dialog');
+  expect(within(dialog).queryByText('Tags')).toBeNull();
+  expect(within(dialog).getByText('Name')).toBeInTheDocument();
+  expect(screen.queryByLabelText('🐷 Pork')).toBeNull();
+  expect(screen.queryByRole('checkbox')).toBeNull();
+  expect(screen.queryByText('Saving marks this ingredient as reviewed.')).toBeNull();
+  await userEvent.type(screen.getByRole('textbox'), 'Lard');
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(mockedAxios.post).toHaveBeenCalledWith('/ingredients', {
+      name: 'Lard',
+      tags: [],
     }),
   );
   expect(await screen.findByRole('status')).toHaveTextContent('Ingredient created');

@@ -46,27 +46,30 @@ export default function IngredientModal({
           />
         </Form.Group>
 
-        <Form.Group>
-          <Form.Label>Tags</Form.Label>
-          <div>
-            {tagOptions.map((t) => (
-              <Form.Check
-                inline
-                key={t.value}
-                id={`ing-tag-${t.value}`}
-                type='checkbox'
-                label={`${t.emoji} ${t.label}`}
-                checked={tags.includes(t.value)}
-                onChange={() => toggle(t.value)}
-              />
-            ))}
-          </div>
-        </Form.Group>
-
+        {/* Tagging is admin-only; the server ignores tags from other users */}
         {isAdmin && (
-          <Form.Text className='text-muted d-block mt-3'>
-            Saving marks this ingredient as reviewed.
-          </Form.Text>
+          <>
+            <Form.Group>
+              <Form.Label>Tags</Form.Label>
+              <div>
+                {tagOptions.map((t) => (
+                  <Form.Check
+                    inline
+                    key={t.value}
+                    id={`ing-tag-${t.value}`}
+                    type='checkbox'
+                    label={`${t.emoji} ${t.label}`}
+                    checked={tags.includes(t.value)}
+                    onChange={() => toggle(t.value)}
+                  />
+                ))}
+              </div>
+            </Form.Group>
+
+            <Form.Text className='text-muted d-block mt-3'>
+              Saving marks this ingredient as reviewed.
+            </Form.Text>
+          </>
         )}
       </Modal.Body>
 
