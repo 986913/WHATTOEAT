@@ -17,6 +17,7 @@ import { UserPreferenceEntity } from '../preference/entities/user-preference.ent
 import { PreferenceAvoidTagEntity } from '../preference/entities/preference-avoid-tag.entity';
 import { PlanEntity } from '../plan/entities/plan.entity';
 import { LogEntity } from '../log/entities/log.entity';
+import { FoodTag } from '../preference/preference.constants';
 
 // ── DataSource (mirrors app.module.ts for local dev) ──────────
 const AppDataSource = new DataSource({
@@ -52,36 +53,39 @@ const TYPES = [
   MealType.SNACK,
 ];
 
-const INGREDIENTS = [
-  'Rice',
-  'Noodles',
-  'Bread',
-  'Egg',
-  'Chicken',
-  'Beef',
-  'Pork',
-  'Salmon',
-  'Shrimp',
-  'Tofu',
-  'Tomato',
-  'Potato',
-  'Broccoli',
-  'Spinach',
-  'Carrot',
-  'Onion',
-  'Garlic',
-  'Mushroom',
-  'Avocado',
-  'Cheese',
-  'Milk',
-  'Butter',
-  'Oats',
-  'Lettuce',
-  'Corn',
-  'Bell Pepper',
-  'Soy Sauce',
-  'Olive Oil',
-];
+// Seeded ingredients are created already tagged and reviewed, so the diet
+// filters work on a fresh local DB. Tags match the local section of
+// sql/2026-12-13-backfill-ingredient-tags.sql.
+const INGREDIENTS: Record<string, FoodTag[]> = {
+  Rice: [],
+  Noodles: [FoodTag.GLUTEN],
+  Bread: [FoodTag.GLUTEN],
+  Egg: [FoodTag.EGG],
+  Chicken: [FoodTag.POULTRY],
+  Beef: [FoodTag.BEEF],
+  Pork: [FoodTag.PORK],
+  Salmon: [FoodTag.FISH],
+  Shrimp: [FoodTag.SHELLFISH],
+  Tofu: [],
+  Tomato: [],
+  Potato: [],
+  Broccoli: [],
+  Spinach: [],
+  Carrot: [],
+  Onion: [],
+  Garlic: [],
+  Mushroom: [],
+  Avocado: [],
+  Cheese: [FoodTag.DAIRY],
+  Milk: [FoodTag.DAIRY],
+  Butter: [FoodTag.DAIRY],
+  Oats: [FoodTag.GLUTEN],
+  Lettuce: [],
+  Corn: [],
+  'Bell Pepper': [],
+  'Soy Sauce': [FoodTag.GLUTEN],
+  'Olive Oil': [],
+};
 
 // Each meal: [name, videoUrl, imageUrl, types[], ingredientNames[]]
 const MEALS: [string, string, string, MealType[], string[]][] = [
@@ -183,6 +187,7 @@ async function seed() {
   const roleRepo = AppDataSource.getRepository(RoleEntity);
   const typeRepo = AppDataSource.getRepository(TypeEntity);
   const ingredientRepo = AppDataSource.getRepository(IngredientEntity);
+  const tagRepo = AppDataSource.getRepository(IngredientTagEntity);
   const mealRepo = AppDataSource.getRepository(MealEntity);
   const userRepo = AppDataSource.getRepository(UserEntity);
   const profileRepo = AppDataSource.getRepository(ProfileEntity);
@@ -205,13 +210,20 @@ async function seed() {
     }
   }
 
-  // 3. Ingredients
-  for (const name of INGREDIENTS) {
+  // 3. Ingredients (tagged + reviewed). An existing unreviewed one gets its
+  // tags too; a reviewed one is left alone so manual admin edits survive.
+  for (const [name, tags] of Object.entries(INGREDIENTS)) {
     const exists = await ingredientRepo.findOne({ where: { name } });
-    if (!exists) {
-      await ingredientRepo.save(ingredientRepo.create({ name }));
-      console.log(`  ✅ Ingredient: ${name}`);
-    }
+    if (exists?.reviewedAt) continue;
+    const ingredient =
+      exists ?? (await ingredientRepo.save(ingredientRepo.create({ name })));
+    await tagRepo.save(
+      tags.map((tag) => tagRepo.create({ ingredientId: ingredient.id, tag })),
+    );
+    await ingredientRepo.update(ingredient.id, { reviewedAt: new Date() });
+    console.log(
+      `  ✅ Ingredient: ${name}${tags.length ? ` [${tags.join(', ')}]` : ''}`,
+    );
   }
 
   // 4. Test user (admin)
