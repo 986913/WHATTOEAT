@@ -337,7 +337,21 @@ describe('PlanService', () => {
       expect(result).toEqual({ typeId: 1, mealId: null, noMatch: true });
     });
 
-    it('returns noMatch when the only eligible meal is the excluded one', async () => {
+    it('throws the pre-existing error when the only eligible meal is the excluded one', async () => {
+      mealRepo.createQueryBuilder.mockReturnValue(
+        createMockQueryBuilder([makeMeal({ id: 5 })]),
+      );
+
+      await expect(service.getRandomReplacementMeal(1, 5, 1)).rejects.toThrow(
+        new BadRequestException('No other meals available for type 1'),
+      );
+    });
+
+    it('returns noMatch when the excluded meal is no longer eligible and nothing else fits', async () => {
+      preferenceService.resolveExclusions.mockResolvedValue({
+        excludedIngredientIds: new Set<number>(),
+        hiddenMealIds: new Set<number>([5]),
+      });
       mealRepo.createQueryBuilder.mockReturnValue(
         createMockQueryBuilder([makeMeal({ id: 5 })]),
       );

@@ -391,14 +391,23 @@ export class PlanService {
     userId?: number,
   ): Promise<Omit<DraftPlan, 'date'>> {
     // Use cached, preference-filtered meal list, then filter excludeMealId in memory
-    let meals = await this.getEligibleMealsByType(typeId, userId ?? 0);
+    const eligible = await this.getEligibleMealsByType(typeId, userId ?? 0);
 
-    if (excludeMealId) {
-      meals = meals.filter((m) => m.id !== excludeMealId);
+    // Nothing fits at all → the no-match slot
+    if (eligible.length === 0) {
+      return { typeId, mealId: null, noMatch: true };
     }
 
+    const meals = excludeMealId
+      ? eligible.filter((m) => m.id !== excludeMealId)
+      : eligible;
+
+    // The current meal is the only one that fits: keep it (the client shows
+    // an error and leaves the card as is) instead of emptying a valid slot
     if (meals.length === 0) {
-      return { typeId, mealId: null, noMatch: true };
+      throw new BadRequestException(
+        `No other meals available for type ${typeId}`,
+      );
     }
 
     const randomMeal = meals[Math.floor(Math.random() * meals.length)];
