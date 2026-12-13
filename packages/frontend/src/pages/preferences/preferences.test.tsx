@@ -97,14 +97,12 @@ test('autosaves a diet change', async () => {
   expect(usePreferencesStore.getState().prefs?.dietType).toBe('vegan');
 });
 
-test('rapid clicks end in the last state', async () => {
+test('rapid clicks send one save at a time, then only the latest state', async () => {
   const d1 = deferred<api.PreferencesWithSync>();
   const d2 = deferred<api.PreferencesWithSync>();
-  const d3 = deferred<api.PreferencesWithSync>();
   mockedApi.savePreferences
     .mockReturnValueOnce(d1.promise)
-    .mockReturnValueOnce(d2.promise)
-    .mockReturnValueOnce(d3.promise);
+    .mockReturnValueOnce(d2.promise);
   renderPage();
   await screen.findByText('My Preferences');
 
@@ -116,9 +114,11 @@ test('rapid clicks end in the last state', async () => {
   expect(screen.getByRole('button', { name: /Pork/ })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByRole('button', { name: /Beef/ })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByRole('button', { name: /Nuts/ })).toHaveAttribute('aria-pressed', 'false');
+  // ...but only the first save is on the wire
+  expect(mockedApi.savePreferences).toHaveBeenCalledTimes(1);
   expect(mockedApi.savePreferences).toHaveBeenLastCalledWith({
     dietType: 'none',
-    avoidTags: ['pork', 'beef'],
+    avoidTags: ['nuts', 'pork'],
     avoidIngredientIds: [],
   });
 
@@ -127,21 +127,32 @@ test('rapid clicks end in the last state', async () => {
     sync: noSync,
   });
   await act(async () => {
-    d3.resolve(result(['pork', 'beef']));
+    d1.resolve(result(['pork', 'nuts']));
   });
+
+  // The second save goes out only now, with the latest state
+  expect(mockedApi.savePreferences).toHaveBeenCalledTimes(2);
+  expect(mockedApi.savePreferences).toHaveBeenLastCalledWith({
+    dietType: 'none',
+    avoidTags: ['pork', 'beef'],
+    avoidIngredientIds: [],
+  });
+  expect(screen.queryByText('✓ Saved')).not.toBeInTheDocument();
+
   await act(async () => {
-    d1.resolve(result(['nuts', 'pork']));
-    d2.resolve(result(['nuts', 'pork', 'beef']));
+    d2.resolve(result(['pork', 'beef']));
   });
 
   expect(await screen.findByText('✓ Saved')).toBeInTheDocument();
+  expect(mockedApi.savePreferences).toHaveBeenCalledTimes(2);
   expect(usePreferencesStore.getState().prefs?.avoidTags).toEqual(['pork', 'beef']);
   expect(screen.getByRole('button', { name: /Nuts/ })).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('reverts and shows an error when save fails', async () => {
+test('on save failure, shows the error and the re-fetched server state', async () => {
   const d = deferred<api.PreferencesWithSync>();
   mockedApi.savePreferences.mockReturnValue(d.promise);
+  mockedApi.fetchMine.mockResolvedValue(basePrefs);
   renderPage();
   await screen.findByText('My Preferences');
 
@@ -154,9 +165,41 @@ test('reverts and shows an error when save fails', async () => {
   expect(
     await screen.findByText("Couldn't save your preferences. Please try again."),
   ).toBeInTheDocument();
+  expect(mockedApi.fetchMine).toHaveBeenCalledTimes(1);
   expect(screen.getByRole('radio', { name: /Vegan/ })).toHaveAttribute('aria-checked', 'false');
   expect(screen.getByRole('radio', { name: /No restrictions/ })).toHaveAttribute('aria-checked', 'true');
   expect(screen.queryByText('✓ Saved')).not.toBeInTheDocument();
+});
+
+test('an error after an earlier success shows the server state, not the pre-burst one', async () => {
+  const d1 = deferred<api.PreferencesWithSync>();
+  const d2 = deferred<api.PreferencesWithSync>();
+  mockedApi.savePreferences
+    .mockReturnValueOnce(d1.promise)
+    .mockReturnValueOnce(d2.promise);
+  const server = { ...basePrefs, dietType: 'vegan' as const };
+  mockedApi.fetchMine.mockResolvedValue(server);
+  renderPage();
+  await screen.findByText('My Preferences');
+
+  await userEvent.click(screen.getByRole('radio', { name: /Vegan/ }));
+  await userEvent.click(screen.getByRole('button', { name: /Pork/ }));
+  await act(async () => {
+    d1.resolve({ preferences: server, sync: noSync });
+  });
+  await act(async () => {
+    d2.reject(new Error('boom'));
+  });
+
+  expect(
+    await screen.findByText("Couldn't save your preferences. Please try again."),
+  ).toBeInTheDocument();
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: /Pork/ })).toHaveAttribute('aria-pressed', 'false'),
+  );
+  expect(screen.getByRole('radio', { name: /Vegan/ })).toHaveAttribute('aria-checked', 'true');
+  expect(screen.getByRole('button', { name: /Nuts/ })).toHaveAttribute('aria-pressed', 'true');
+  expect(usePreferencesStore.getState().prefs).toEqual(server);
 });
 
 test('shows the sync toast when saved plans were updated', async () => {

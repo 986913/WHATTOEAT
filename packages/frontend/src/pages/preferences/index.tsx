@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import axios from '../../utils/axios';
 import {
+  fetchMine,
   savePreferences,
   unhideMeal,
   type DietType,
@@ -9,7 +10,7 @@ import {
   type PreferencesView,
 } from '../../api/preferences';
 import { usePreferencesStore } from '../../store/usePreferencesStore';
-import { createLatestOnlySaver } from '../../utils/preferences';
+import { createSerialSaver } from '../../utils/preferences';
 import { useToast } from '../../hooks/useToast';
 import AppToast from '../../components/AppToast';
 import PageHeader from '../../components/PageHeader';
@@ -66,29 +67,42 @@ export default function Preferences() {
   // Handlers change identity every render; the saver is created once and
   // reaches the latest ones through this ref.
   const handlers = useRef({
-    onResult: (_r: Awaited<ReturnType<typeof savePreferences>>) => {},
+    onResult: (
+      _r: Awaited<ReturnType<typeof savePreferences>>,
+      _pending: boolean,
+    ) => {},
     onError: () => {},
   });
   handlers.current = {
-    onResult: (res) => {
+    onResult: (res, pending) => {
+      // Every success is a committed server state, applied in click order
       setPrefs(res.preferences);
-      setSaved(true);
+      if (!pending) setSaved(true);
       const n = res.sync.replacedPlans + res.sync.removedPlans;
       if (n > 0) {
         success(`Updated ${n} meals in your saved plans to match your preferences.`);
       }
     },
     onError: () => {
-      const current = usePreferencesStore.getState().prefs;
-      if (current) setDraft(fromPrefs(current));
       setSaved(false);
       error(SAVE_ERROR);
+      // Show what the server actually has (not a pre-burst snapshot)
+      const show = (p: PreferencesView | null) => {
+        if (!p) return;
+        setPrefs(p);
+        // A newer change started meanwhile: its own result decides
+        if (saver.isIdle()) setDraft(fromPrefs(p));
+      };
+      fetchMine().then(show, (e) => {
+        console.warn('Failed to reload preferences', e);
+        show(usePreferencesStore.getState().prefs);
+      });
     },
   };
   const saver = useRef(
-    createLatestOnlySaver(
+    createSerialSaver(
       (d: PreferencesDraft) => savePreferences(d),
-      (r) => handlers.current.onResult(r),
+      (r, pending) => handlers.current.onResult(r, pending),
       () => handlers.current.onError(),
     ),
   ).current;

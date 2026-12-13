@@ -1,6 +1,6 @@
 import {
   avoidedIngredientNames,
-  createLatestOnlySaver,
+  createSerialSaver,
   needsOnboarding,
   summarizePreferences,
 } from './preferences';
@@ -90,7 +90,7 @@ describe('avoidedIngredientNames', () => {
   });
 });
 
-describe('createLatestOnlySaver', () => {
+describe('createSerialSaver', () => {
   const deferred = <T,>() => {
     let resolve!: (v: T) => void;
     let reject!: (e: unknown) => void;
@@ -100,50 +100,72 @@ describe('createLatestOnlySaver', () => {
     });
     return { promise, resolve, reject };
   };
+  const flush = async () => {
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+  };
 
-  it('only delivers the latest call result when responses arrive out of order', async () => {
+  it('sends one save at a time and only the newest queued value next', async () => {
     const first = deferred<string>();
-    const second = deferred<string>();
-    const queue = [first, second];
+    const last = deferred<string>();
+    const save = jest
+      .fn<Promise<string>, [number]>()
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(last.promise);
     const onResult = jest.fn();
     const onError = jest.fn();
-    const save = createLatestOnlySaver<number, string>(
-      () => queue.shift()!.promise,
-      onResult,
-      onError,
-    );
-    save(1);
-    save(2);
-    second.resolve('second');
-    first.resolve('first');
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(onResult).toHaveBeenCalledTimes(1);
-    expect(onResult).toHaveBeenCalledWith('second');
+    const saver = createSerialSaver(save, onResult, onError);
+
+    saver(1);
+    saver(2);
+    saver(3);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenLastCalledWith(1);
+    expect(saver.isIdle()).toBe(false);
+
+    first.resolve('r1');
+    await flush();
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save).toHaveBeenLastCalledWith(3);
+    expect(onResult).toHaveBeenLastCalledWith('r1', true);
+
+    last.resolve('r3');
+    await flush();
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(onResult).toHaveBeenLastCalledWith('r3', false);
     expect(onError).not.toHaveBeenCalled();
+    expect(saver.isIdle()).toBe(true);
   });
 
-  it('drops errors from superseded calls but reports the latest', async () => {
+  it('drops the queued value and reports the error when a save fails', async () => {
     const first = deferred<string>();
-    const second = deferred<string>();
-    const queue = [first, second];
+    const save = jest.fn<Promise<string>, [number]>().mockReturnValueOnce(first.promise);
     const onResult = jest.fn();
     const onError = jest.fn();
-    const save = createLatestOnlySaver<number, string>(
-      () => queue.shift()!.promise,
-      onResult,
+    const saver = createSerialSaver(save, onResult, onError);
+
+    saver(1);
+    saver(2);
+    first.reject(new Error('boom'));
+    await flush();
+
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledWith(new Error('boom'));
+    expect(onResult).not.toHaveBeenCalled();
+    expect(saver.isIdle()).toBe(true);
+  });
+
+  it('treats a synchronous throw as a failed save', async () => {
+    const onError = jest.fn();
+    const saver = createSerialSaver(
+      () => {
+        throw new Error('sync');
+      },
+      jest.fn(),
       onError,
     );
-    save(1);
-    save(2);
-    first.reject(new Error('old'));
-    second.reject(new Error('new'));
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(onError).toHaveBeenCalledTimes(1);
-    expect(onError).toHaveBeenCalledWith(new Error('new'));
-    expect(onResult).not.toHaveBeenCalled();
+    saver(1);
+    await flush();
+    expect(onError).toHaveBeenCalledWith(new Error('sync'));
+    expect(saver.isIdle()).toBe(true);
   });
 });

@@ -54,22 +54,52 @@ export const avoidedIngredientNames = (
     .map((ing) => ing.name);
 };
 
-/** Only the most recent call's outcome reaches onResult/onError. */
-export const createLatestOnlySaver = <T, R>(
+export type SerialSaver<T> = {
+  (v: T): void;
+  /** true when nothing is in flight or queued */
+  isIdle: () => boolean;
+};
+
+/**
+ * Single-flight saver: at most one save is in flight. Values passed while one
+ * is running are coalesced and only the newest is sent once it settles, so the
+ * server applies saves in click order and the last click wins.
+ *
+ * - onResult runs for every success, in order; `pending` says whether a newer
+ *   value is queued (i.e. this result is not the final state yet).
+ * - On error the queued value is dropped and onError runs; the caller should
+ *   re-read the server state.
+ */
+export const createSerialSaver = <T, R>(
   save: (v: T) => Promise<R>,
-  onResult: (r: R) => void,
+  onResult: (r: R, pending: boolean) => void,
   onError: (e: unknown) => void,
-): ((v: T) => void) => {
-  let latest = 0;
-  return (v) => {
-    const call = ++latest;
-    save(v).then(
+): SerialSaver<T> => {
+  let inFlight = false;
+  let queued: { v: T } | null = null;
+
+  const run = (v: T) => {
+    inFlight = true;
+    new Promise<R>((resolve) => resolve(save(v))).then(
       (r) => {
-        if (call === latest) onResult(r);
+        const next = queued;
+        queued = null;
+        if (next) run(next.v);
+        else inFlight = false;
+        onResult(r, next !== null);
       },
       (e) => {
-        if (call === latest) onError(e);
+        queued = null;
+        inFlight = false;
+        onError(e);
       },
     );
   };
+
+  const saver = (v: T) => {
+    if (inFlight) queued = { v };
+    else run(v);
+  };
+  saver.isIdle = () => !inFlight && queued === null;
+  return saver;
 };
