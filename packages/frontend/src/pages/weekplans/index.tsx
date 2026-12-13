@@ -368,6 +368,7 @@ export default function WeekPlans() {
   };
 
   const { enabled: prefsEnabled, dismissUndo, onHideFor, isHiding, undoToast } = useHideMeal({
+    plans: draftPlans,
     setPlans: setDraftPlans,
     isSaved,
     reloadSaved: loadWeek,

@@ -78,7 +78,7 @@ beforeEach(() => {
   mockedAxios.get.mockResolvedValue({ data: SAVED });
 });
 
-test('👎 on a saved meal on two dates updates both slots, and Undo restores both', async () => {
+test('👎 on a saved meal on two dates updates both slots, and Undo restores only those', async () => {
   mockedApi.hideMeal.mockResolvedValue({
     preferences: prefsHidden,
     sync: {
@@ -98,6 +98,14 @@ test('👎 on a saved meal on two dates updates both slots, and Undo restores bo
           typeId: 2,
           previousMealId: 12,
           newMeal: { date: later, typeId: 2, mealId: 23, mealName: 'Bean Wrap' },
+        },
+        // Conflicts for another reason (e.g. newly tagged); Undo must leave it
+        {
+          planId: 4,
+          date: later,
+          typeId: 1,
+          previousMealId: 14,
+          newMeal: { date: later, typeId: 1, mealId: 24, mealName: 'Granola' },
         },
       ],
     },
@@ -120,7 +128,7 @@ test('👎 on a saved meal on two dates updates both slots, and Undo restores bo
       'Avocado Toast',
       'Lentil Soup',
       'Paneer Curry',
-      'Oatmeal',
+      'Granola',
       'Bean Wrap',
       'Veggie Pasta',
     ]),
@@ -146,6 +154,79 @@ test('👎 on a saved meal on two dates updates both slots, and Undo restores bo
   expect(mockedApi.upsertSlot).toHaveBeenCalledTimes(2);
   expect(mockedApi.upsertSlot).toHaveBeenNthCalledWith(1, { date: tomorrow, typeId: 2, mealId: 12 });
   expect(mockedApi.upsertSlot).toHaveBeenNthCalledWith(2, { date: later, typeId: 2, mealId: 12 });
+});
+
+test('👎 on a draft meal repeated on two days replaces both, and Undo restores both', async () => {
+  const DRAFT_WEEK: api.DraftPlan[] = [
+    { date: tomorrow, typeId: 1, mealId: 11, mealName: 'Avocado Toast' },
+    { date: tomorrow, typeId: 2, mealId: 12, mealName: 'Tofu Salad' },
+    { date: tomorrow, typeId: 3, mealId: 13, mealName: 'Paneer Curry' },
+    { date: later, typeId: 1, mealId: 14, mealName: 'Oatmeal' },
+    { date: later, typeId: 2, mealId: 12, mealName: 'Tofu Salad' },
+    { date: later, typeId: 3, mealId: 15, mealName: 'Veggie Pasta' },
+  ];
+  const picks = [
+    { typeId: 2, mealId: 22, mealName: 'Lentil Soup' },
+    { typeId: 2, mealId: null, noMatch: true },
+  ];
+  mockedAxios.get.mockResolvedValue({ data: [] });
+  mockedAxios.post.mockImplementation(async (url: string) => {
+    if (url === '/plans/weekly-preview') return { data: { draftPlans: DRAFT_WEEK } };
+    if (url === '/plans/replace-meal') return { data: picks.shift() };
+    return { data: {} };
+  });
+  mockedApi.hideMeal.mockResolvedValue({
+    preferences: prefsHidden,
+    sync: { replacedPlans: 0, removedPlans: 0, replacements: [] },
+  });
+  mockedApi.unhideMeal.mockResolvedValue({ preferences: prefs });
+  render(
+    <MemoryRouter>
+      <WeekPlans />
+    </MemoryRouter>,
+  );
+
+  await waitFor(() => expect(cardNames()).toHaveLength(6));
+  // Tomorrow's lunch
+  fireEvent.click(screen.getAllByRole('button', { name: 'Not for me' })[1]);
+
+  await waitFor(() =>
+    expect(cardNames()).toEqual([
+      'Avocado Toast',
+      'Lentil Soup',
+      'Paneer Curry',
+      'Oatmeal',
+      'Veggie Pasta',
+    ]),
+  );
+  // The later repeat had nothing left: it is a no-match card, not Tofu Salad
+  expect(screen.getByText('No meals match your preferences for lunch')).toBeInTheDocument();
+  expect(mockedApi.hideMeal).toHaveBeenCalledTimes(1);
+  expect(mockedAxios.post).toHaveBeenCalledWith('/plans/replace-meal', {
+    typeId: 2,
+    excludeMealId: 12,
+  });
+  expect(
+    mockedAxios.post.mock.calls.filter(([url]) => url === '/plans/replace-meal'),
+  ).toHaveLength(2);
+  expect(screen.getByRole('status')).toHaveTextContent("We won't suggest Tofu Salad again");
+
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+
+  await waitFor(() =>
+    expect(cardNames()).toEqual([
+      'Avocado Toast',
+      'Tofu Salad',
+      'Paneer Curry',
+      'Oatmeal',
+      'Tofu Salad',
+      'Veggie Pasta',
+    ]),
+  );
+  expect(mockedApi.unhideMeal).toHaveBeenCalledWith(12);
+  expect(mockedApi.upsertSlot).not.toHaveBeenCalled();
+  // A draft is restored locally, not reloaded from saved plans
+  expect(mockedAxios.get).toHaveBeenCalledTimes(1);
 });
 
 test('a date missing a meal type shows a no-match card for it', async () => {

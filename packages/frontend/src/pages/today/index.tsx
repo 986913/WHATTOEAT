@@ -204,6 +204,7 @@ export default function Today() {
   };
 
   const { enabled: prefsEnabled, dismissUndo, onHideFor, isHiding, undoToast } = useHideMeal({
+    plans: todayPlans,
     setPlans: setTodayPlans,
     isSaved,
     reloadSaved: loadToday,

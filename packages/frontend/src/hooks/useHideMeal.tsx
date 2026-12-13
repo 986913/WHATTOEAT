@@ -21,8 +21,8 @@ type UndoOffer = {
   sync: SyncResult;
   /** whether the screen showed saved plans at hide time — drives Undo */
   wasSaved: boolean;
-  /** the slot as it was before 👎 — only for draft slots */
-  draftPrev: MealCardPlan | null;
+  /** every draft slot that held the meal, as it was before 👎 (draft only) */
+  draftPrev: MealCardPlan[];
 };
 
 const sameSlot = (a: MealCardPlan, b: { date: string; typeId: number }) =>
@@ -31,19 +31,23 @@ const sameSlot = (a: MealCardPlan, b: { date: string; typeId: number }) =>
 /**
  * 👎 "Not for me" + Undo, shared by Today and Plan Your Week.
  *
- * - Draft slot: hide → replace-meal for that slot.
+ * - Draft slot: hide → replace-meal for every draft slot holding that meal
+ *   (repeats across days or types), so none of them can be saved.
  * - Saved slot: hide → the server already swapped it; apply `sync.replacements`.
- * - Undo: unhide → put every replaced saved slot back → then either reload
- *   saved plans (saved hide) or restore the draft slot locally (draft hide).
+ * - Undo: unhide → put back the saved slots this hide replaced → then either
+ *   reload saved plans (saved hide) or restore the draft slots locally.
  * - The Undo offer is dropped whenever the screen switches between draft and
  *   saved (or a new draft replaces it), so hide-time and Undo-time modes agree.
  */
 export function useHideMeal({
+  plans,
   setPlans,
   isSaved,
   reloadSaved,
   onError,
 }: {
+  /** the slots on screen */
+  plans: MealCardPlan[];
   setPlans: Dispatch<SetStateAction<MealCardPlan[]>>;
   /** whether the slots on screen are saved plans (vs. a draft) */
   isSaved: boolean;
@@ -97,6 +101,10 @@ export function useHideMeal({
     const mealId = plan.mealId;
     const key = `${plan.date}-${plan.typeId}`;
     const wasSaved = isSaved;
+    // Every draft slot showing this meal, the clicked one first
+    const draftPrev = wasSaved
+      ? []
+      : [plan, ...plans.filter((p) => p.mealId === mealId && !sameSlot(p, plan))];
     setHiding(key, true);
     try {
       let res;
@@ -115,20 +123,27 @@ export function useHideMeal({
         // Deliberately NOT applying sync.replacements here: a draft screen
         // shows no saved plans, so a replacement for the same (date, type)
         // would overwrite a draft slot with the saved row's new meal.
-        try {
-          const replaced = await axios.post('/plans/replace-meal', {
-            typeId: plan.typeId,
-            excludeMealId: mealId,
-          });
-          setPlans((prev) =>
-            prev.map((p) =>
-              sameSlot(p, plan) ? withReplacedMeal(p, replaced.data) : p,
-            ),
-          );
-        } catch (err) {
-          console.error(err);
-          onError('Failed to replace meal');
-        }
+        const results = await Promise.allSettled(
+          draftPrev.map((slot) =>
+            axios.post('/plans/replace-meal', {
+              typeId: slot.typeId,
+              excludeMealId: mealId,
+            }),
+          ),
+        );
+        const picks = new Map<MealCardPlan, Partial<MealCardPlan>>();
+        results.forEach((r, i) => {
+          if (r.status === 'fulfilled') picks.set(draftPrev[i], r.value.data);
+          else console.error(r.reason);
+        });
+        setPlans((prev) =>
+          prev.map((p) => {
+            const slot = draftPrev.find((s) => sameSlot(p, s));
+            const pick = slot && picks.get(slot);
+            return pick && p.mealId === mealId ? withReplacedMeal(p, pick) : p;
+          }),
+        );
+        if (picks.size < draftPrev.length) onError('Failed to replace meal');
       }
 
       setOffer({
@@ -136,7 +151,7 @@ export function useHideMeal({
         mealName: plan.mealName ?? 'this meal',
         sync: res.sync,
         wasSaved,
-        draftPrev: wasSaved ? null : plan,
+        draftPrev,
       });
       setShowUndo(true);
     } finally {
@@ -151,7 +166,11 @@ export function useHideMeal({
     try {
       const { preferences } = await unhideMeal(mealId);
       setPrefs(preferences);
-      for (const r of sync.replacements) {
+      // Only the saved plans this hide replaced; others conflict for other
+      // reasons and must stay replaced
+      for (const r of sync.replacements.filter(
+        (x) => x.previousMealId === mealId,
+      )) {
         await upsertSlot({
           date: r.date,
           typeId: r.typeId,
@@ -160,9 +179,9 @@ export function useHideMeal({
       }
       if (wasSaved) {
         await reloadSaved();
-      } else if (draftPrev) {
-        setPlans((plans) =>
-          plans.map((p) => (sameSlot(p, draftPrev) ? draftPrev : p)),
+      } else {
+        setPlans((prev) =>
+          prev.map((p) => draftPrev.find((s) => sameSlot(p, s)) ?? p),
         );
       }
     } catch (err) {
