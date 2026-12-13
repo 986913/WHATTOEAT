@@ -1,4 +1,5 @@
 import axios from '../utils/axios';
+import { localToday } from '../utils/date';
 
 export type DietType =
   | 'none'
@@ -90,14 +91,26 @@ export const fetchOptions = async (): Promise<PreferenceOptions> =>
 export const fetchMine = async (): Promise<PreferencesView> =>
   (await axios.get('/preferences/me')).data;
 
+// `today` (the browser's local date) is the server's cutoff for rewriting
+// saved plans, so it matches the Today page rather than the server's UTC date.
 export const savePreferences = async (
   draft: PreferencesDraft,
   completeOnboarding?: boolean,
 ): Promise<PreferencesWithSync> =>
-  (await axios.put('/preferences/me', { ...draft, completeOnboarding })).data;
+  (
+    await axios.put('/preferences/me', {
+      ...draft,
+      completeOnboarding,
+      today: localToday(),
+    })
+  ).data;
 
 export const hideMeal = async (mealId: number): Promise<PreferencesWithSync> =>
-  (await axios.post(`/preferences/me/hidden-meals/${mealId}`)).data;
+  (
+    await axios.post(`/preferences/me/hidden-meals/${mealId}`, {
+      today: localToday(),
+    })
+  ).data;
 
 export const unhideMeal = async (
   mealId: number,

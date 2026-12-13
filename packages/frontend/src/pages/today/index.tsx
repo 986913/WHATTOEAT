@@ -10,7 +10,7 @@ import VideoPreviewModal from '../../components/VideoPreviewModal';
 import MealCard, { type MealCardPlan } from '../../components/MealCard';
 import GroceryListModal from '../../components/GroceryListModal';
 import PlanBanner from '../../components/PlanBanner';
-import dayjs from 'dayjs';
+import { localToday } from '../../utils/date';
 import {
   TYPE_NAME_TO_ID,
   noMatchSlot,
@@ -49,7 +49,7 @@ export default function Today() {
   const initialized = useRef(false);
   const hasSavedPlan = useRef(false);
 
-  const today = dayjs().format('YYYY-MM-DD');
+  const today = localToday();
 
   useEffect(() => {
     if (currentUser?.id && !initialized.current) {
