@@ -1,6 +1,17 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import MealCard, { type MealCardPlan } from './MealCard';
+import { usePreferencesStore } from '../store/usePreferencesStore';
+import type { PreferenceOptions } from '../api/preferences';
+
+jest.mock('../utils/axios', () => ({ __esModule: true, default: {} }));
+
+const setPrefsEnabled = (enabled: boolean) =>
+  usePreferencesStore.setState({
+    options: { enabled, dietTypes: [], tags: [] } as PreferenceOptions,
+  });
+
+beforeEach(() => setPrefsEnabled(true));
 
 const plan: MealCardPlan = {
   date: '2026-12-12',
@@ -61,7 +72,7 @@ test('👎 is not rendered on AI-suggestion or skeleton cards', () => {
   expect(screen.queryByRole('button', { name: 'Not for me' })).not.toBeInTheDocument();
 });
 
-test('no-match card shows the copy and links, with no Shuffle or 👎', () => {
+test('no-match card shows the preferences copy and links, with no Shuffle or 👎', () => {
   renderCard({
     plan: { date: '2026-12-12', typeId: 1, mealId: null, noMatch: true },
     typeLabel: 'Breakfast',
@@ -83,4 +94,33 @@ test('no-match card shows the copy and links, with no Shuffle or 👎', () => {
   );
   expect(screen.queryByRole('button', { name: /Shuffle/ })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Not for me' })).not.toBeInTheDocument();
+});
+
+test('with the flag off the no-match card uses neutral copy and no Edit preferences link', () => {
+  setPrefsEnabled(false);
+  renderCard({
+    plan: { date: '2026-12-12', typeId: 1, mealId: null, noMatch: true },
+    typeLabel: 'Breakfast',
+    typeIcon: '🍳',
+  });
+
+  expect(screen.getByText('No meals available for breakfast')).toBeInTheDocument();
+  expect(screen.queryByText(/match your preferences/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Edit preferences' })).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Add your own dish' })).toHaveAttribute(
+    'href',
+    '/home/mymeals',
+  );
+});
+
+test('the neutral copy is used while preference options are not loaded', () => {
+  usePreferencesStore.setState({ options: null });
+  renderCard({
+    plan: { date: '2026-12-12', typeId: 3, mealId: null, noMatch: true },
+    typeLabel: 'Dinner',
+    typeIcon: '🍝',
+  });
+
+  expect(screen.getByText('No meals available for dinner')).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Edit preferences' })).not.toBeInTheDocument();
 });
