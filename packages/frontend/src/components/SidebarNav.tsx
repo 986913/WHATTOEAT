@@ -2,10 +2,12 @@ import Nav from 'react-bootstrap/Nav';
 import { NavLink } from 'react-router-dom';
 import { RoleForUI, useMenuStore } from '../store/useMenuStore';
 import { useCurrentUserStore } from '../store/useCurrentUserStore';
+import { usePreferencesStore } from '../store/usePreferencesStore';
 
 export default function SidebarNav() {
   const menus = useMenuStore((state) => state.menus);
   const currUser = useCurrentUserStore((state) => state.currentUser);
+  const prefsEnabled = usePreferencesStore((s) => s.options?.enabled);
 
   let role = RoleForUI.USER;
   if (currUser?.roles.some((r) => r.roleName === 'admin')) {
@@ -47,6 +49,18 @@ export default function SidebarNav() {
           </span>
           <span className='sidebar-link-text'>My Dishes</span>
         </Nav.Link>
+        {prefsEnabled && (
+          <Nav.Link
+            as={NavLink}
+            to='/home/preferences'
+            className='sidebar-link'
+          >
+            <span className='sidebar-link-icon'>
+              <i className='fa-solid fa-seedling'></i>
+            </span>
+            <span className='sidebar-link-text'>My Preferences</span>
+          </Nav.Link>
+        )}
         <Nav.Link as={NavLink} to='/home/feedback' className='sidebar-link'>
           <span className='sidebar-link-icon'>
             <i className='fa-regular fa-comment-dots'></i>

@@ -19,6 +19,7 @@ import Feedback from './pages/feedback';
 import MyMeals from './pages/mymeals';
 import Today from './pages/today';
 import Onboarding from './pages/onboarding';
+import Preferences from './pages/preferences';
 import './styles/base.css';
 
 function App() {
@@ -54,6 +55,7 @@ function App() {
           <Route path='profile' element={<Profile />} />
           <Route path='feedback' element={<Feedback />} />
           <Route path='mymeals' element={<MyMeals />} />
+          <Route path='preferences' element={<Preferences />} />
 
           {/* 内部兜底，处理 /home/xxxx 这种不存在的路径 */}
           <Route path='*' element={<Navigate to='/home/today' replace />} />

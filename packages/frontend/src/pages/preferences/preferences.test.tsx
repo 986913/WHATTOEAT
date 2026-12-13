@@ -1,0 +1,201 @@
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import Preferences from './index';
+import * as api from '../../api/preferences';
+import axios from '../../utils/axios';
+import { usePreferencesStore } from '../../store/usePreferencesStore';
+
+jest.mock('axios', () => ({ __esModule: true, default: { isAxiosError: () => false } }));
+// The real toast animates via react-transition-group, which triggers act() warnings
+jest.mock('../../components/AppToast', () => ({
+  __esModule: true,
+  default: ({ show, message }: { show: boolean; message: string }) =>
+    show ? <div role='status'>{message}</div> : null,
+}));
+jest.mock('../../api/preferences');
+jest.mock('../../utils/axios', () => ({
+  __esModule: true,
+  default: { get: jest.fn() },
+}));
+
+const mockedApi = api as jest.Mocked<typeof api>;
+const mockedAxios = axios as jest.Mocked<typeof axios>;
+
+const options: api.PreferenceOptions = {
+  enabled: true,
+  dietTypes: [
+    { value: 'none', emoji: '🍽️', label: 'No restrictions', caption: '', excludedTags: [] },
+    { value: 'vegan', emoji: '🌱', label: 'Vegan', caption: '', excludedTags: [] },
+  ],
+  tags: [
+    { value: 'pork', emoji: '🐷', label: 'Pork' },
+    { value: 'beef', emoji: '🐄', label: 'Beef' },
+    { value: 'nuts', emoji: '🥜', label: 'Nuts' },
+  ],
+};
+
+const basePrefs: api.PreferencesView = {
+  dietType: 'none',
+  avoidTags: ['nuts'],
+  avoidIngredients: [],
+  hiddenMeals: [
+    { id: 7, name: 'Pork Stir Fry', imageUrl: 'http://img/7.jpg' },
+    { id: 8, name: 'Shrimp Tacos', imageUrl: 'http://img/8.jpg' },
+  ],
+  onboardingCompletedAt: '2026-12-01T00:00:00.000Z',
+};
+
+const noSync: api.SyncResult = { replacedPlans: 0, removedPlans: 0, replacements: [] };
+
+const deferred = <T,>() => {
+  let resolve!: (v: T) => void;
+  let reject!: (e: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+};
+
+const renderPage = () =>
+  render(
+    <MemoryRouter initialEntries={['/home/preferences']}>
+      <Preferences />
+    </MemoryRouter>,
+  );
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  mockedAxios.get.mockResolvedValue({ data: [] });
+  usePreferencesStore.setState({
+    options,
+    prefs: basePrefs,
+    loaded: true,
+    load: jest.fn().mockResolvedValue(undefined),
+  });
+});
+
+test('autosaves a diet change', async () => {
+  const d = deferred<api.PreferencesWithSync>();
+  mockedApi.savePreferences.mockReturnValue(d.promise);
+  renderPage();
+  await screen.findByText('My Preferences');
+  expect(screen.queryByText('✓ Saved')).not.toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole('radio', { name: /Vegan/ }));
+  await act(async () => {
+    d.resolve({ preferences: { ...basePrefs, dietType: 'vegan' }, sync: noSync });
+  });
+
+  expect(mockedApi.savePreferences).toHaveBeenCalledWith({
+    dietType: 'vegan',
+    avoidTags: ['nuts'],
+    avoidIngredientIds: [],
+  });
+  expect(await screen.findByText('✓ Saved')).toBeInTheDocument();
+  expect(usePreferencesStore.getState().prefs?.dietType).toBe('vegan');
+});
+
+test('rapid clicks end in the last state', async () => {
+  const d1 = deferred<api.PreferencesWithSync>();
+  const d2 = deferred<api.PreferencesWithSync>();
+  const d3 = deferred<api.PreferencesWithSync>();
+  mockedApi.savePreferences
+    .mockReturnValueOnce(d1.promise)
+    .mockReturnValueOnce(d2.promise)
+    .mockReturnValueOnce(d3.promise);
+  renderPage();
+  await screen.findByText('My Preferences');
+
+  await userEvent.click(screen.getByRole('button', { name: /Pork/ }));
+  await userEvent.click(screen.getByRole('button', { name: /Beef/ }));
+  await userEvent.click(screen.getByRole('button', { name: /Nuts/ }));
+
+  // Optimistic UI already reflects the last click
+  expect(screen.getByRole('button', { name: /Pork/ })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: /Beef/ })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: /Nuts/ })).toHaveAttribute('aria-pressed', 'false');
+  expect(mockedApi.savePreferences).toHaveBeenLastCalledWith({
+    dietType: 'none',
+    avoidTags: ['pork', 'beef'],
+    avoidIngredientIds: [],
+  });
+
+  const result = (tags: api.FoodTag[]) => ({
+    preferences: { ...basePrefs, avoidTags: tags },
+    sync: noSync,
+  });
+  await act(async () => {
+    d3.resolve(result(['pork', 'beef']));
+  });
+  await act(async () => {
+    d1.resolve(result(['nuts', 'pork']));
+    d2.resolve(result(['nuts', 'pork', 'beef']));
+  });
+
+  expect(await screen.findByText('✓ Saved')).toBeInTheDocument();
+  expect(usePreferencesStore.getState().prefs?.avoidTags).toEqual(['pork', 'beef']);
+  expect(screen.getByRole('button', { name: /Nuts/ })).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('reverts and shows an error when save fails', async () => {
+  const d = deferred<api.PreferencesWithSync>();
+  mockedApi.savePreferences.mockReturnValue(d.promise);
+  renderPage();
+  await screen.findByText('My Preferences');
+
+  await userEvent.click(screen.getByRole('radio', { name: /Vegan/ }));
+  expect(screen.getByRole('radio', { name: /Vegan/ })).toHaveAttribute('aria-checked', 'true');
+  await act(async () => {
+    d.reject(new Error('boom'));
+  });
+
+  expect(
+    await screen.findByText("Couldn't save your preferences. Please try again."),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('radio', { name: /Vegan/ })).toHaveAttribute('aria-checked', 'false');
+  expect(screen.getByRole('radio', { name: /No restrictions/ })).toHaveAttribute('aria-checked', 'true');
+  expect(screen.queryByText('✓ Saved')).not.toBeInTheDocument();
+});
+
+test('shows the sync toast when saved plans were updated', async () => {
+  const d = deferred<api.PreferencesWithSync>();
+  mockedApi.savePreferences.mockReturnValue(d.promise);
+  renderPage();
+  await screen.findByText('My Preferences');
+
+  await userEvent.click(screen.getByRole('radio', { name: /Vegan/ }));
+  await act(async () => {
+    d.resolve({
+      preferences: { ...basePrefs, dietType: 'vegan' },
+      sync: { replacedPlans: 2, removedPlans: 1, replacements: [] },
+    });
+  });
+
+  expect(
+    await screen.findByText('Updated 3 meals in your saved plans to match your preferences.'),
+  ).toBeInTheDocument();
+});
+
+test('Show again unhides a meal', async () => {
+  mockedApi.unhideMeal.mockResolvedValue({
+    preferences: { ...basePrefs, hiddenMeals: [basePrefs.hiddenMeals[1]] },
+  });
+  renderPage();
+  expect(await screen.findByText('Hidden meals (2)')).toBeInTheDocument();
+
+  await userEvent.click(screen.getAllByRole('button', { name: 'Show again' })[0]);
+
+  await waitFor(() => expect(screen.queryByText('Pork Stir Fry')).not.toBeInTheDocument());
+  expect(mockedApi.unhideMeal).toHaveBeenCalledWith(7);
+  expect(screen.getByText('Hidden meals (1)')).toBeInTheDocument();
+  expect(screen.getByText('Shrimp Tacos')).toBeInTheDocument();
+});
+
+test('shows a note and no pickers when the flag is off', async () => {
+  usePreferencesStore.setState({ options: { ...options, enabled: false } });
+  renderPage();
+  expect(await screen.findByText('Food preferences are not available yet.')).toBeInTheDocument();
+  expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
+});
