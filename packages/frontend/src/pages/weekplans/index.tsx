@@ -18,7 +18,12 @@ import {
   formatDayHeader,
   groupPlansByDate,
   buildSkeletonPlans,
+  withNoMatchSlots,
+  withReplacedMeal,
 } from '../../utils/mealPlan';
+import FilterPill from '../../components/FilterPill';
+import UndoToast from '../../components/UndoToast';
+import { useHideMeal } from '../../hooks/useHideMeal';
 
 type DraftPlan = MealCardPlan;
 
@@ -175,7 +180,7 @@ export default function WeekPlans() {
     try {
       setLoadingCommit(true);
       await axios.post('/plans/weekly-commit', {
-        plans: draftPlans.map((p) => ({
+        plans: draftPlans.filter((p) => !p.noMatch).map((p) => ({
           date: p.date,
           typeId: p.typeId,
           mealId: p.mealId,
@@ -207,18 +212,7 @@ export default function WeekPlans() {
       setDraftPlans((prev) =>
         prev.map((p) =>
           p.date === date && p.typeId === typeId
-            ? {
-                ...p,
-                mealId: res.data.mealId,
-                mealName: res.data.mealName,
-                mealVideoUrl: res.data.mealVideoUrl,
-                mealImageUrl: res.data.mealImageUrl,
-                mealIngredients: res.data.mealIngredients,
-                isOwnMeal: res.data.isOwnMeal,
-                isAiSuggestion: false,
-                reason: undefined,
-                suggestionIngredients: undefined,
-              }
+            ? withReplacedMeal(p, res.data)
             : p,
         ),
       );
@@ -371,6 +365,14 @@ export default function WeekPlans() {
     await startGeneration(preference, tomorrow);
   };
 
+  const { onHideFor, isHiding, undoToast } = useHideMeal({
+    setPlans: setDraftPlans,
+    isSaved,
+    reloadSaved: loadWeek,
+    onError: error,
+  });
+  const nothingToSave = !draftPlans.some((p) => !p.noMatch);
+
   const grouped = groupPlansByDate(draftPlans);
 
   if (loadingPreview && draftPlans.length === 0) {
@@ -403,6 +405,7 @@ export default function WeekPlans() {
               })
             : '...'}
         </p>
+        <FilterPill />
       </div>
 
       {/* Sentinel — when this scrolls out, the header becomes stuck */}
@@ -503,7 +506,7 @@ export default function WeekPlans() {
           <button
             className={`wk-save-cta-btn${attentionKeys.size > 0 ? ' wk-save-cta-btn--attention' : ''}`}
             onClick={() => { void handleSaveWeek(); }}
-            disabled={loadingCommit || !draftPlans.length || !saveReady}
+            disabled={loadingCommit || nothingToSave || !saveReady}
           >
             {loadingCommit ? (
               <><Spinner animation='border' size='sm' /> Saving…</>
@@ -531,46 +534,46 @@ export default function WeekPlans() {
               </div>
 
               <div className='wk-day-card-meals'>
-                {plans
-                  .sort((a, b) => a.typeId - b.typeId)
-                  .map((p) => {
-                    const t = getMealType(p.typeId);
-                    const key = `${p.date}-${p.typeId}`;
-                    const isReplacing = replacingKey === key;
-                    const isFlipped = flippedKey === key;
+                {withNoMatchSlots(date, plans).map((p) => {
+                  const t = getMealType(p.typeId);
+                  const key = `${p.date}-${p.typeId}`;
+                  const isReplacing = replacingKey === key;
+                  const isFlipped = flippedKey === key;
 
-                    return (
-                      <div
-                        key={key}
-                        ref={(el) => {
-                          if (el) attentionCardRefs.current.set(key, el);
-                          else attentionCardRefs.current.delete(key);
-                        }}
-                      >
-                        <MealCard
-                          plan={p}
-                          typeLabel={t.label}
-                          typeIcon={t.icon}
-                          compact
-                          isShuffling={isReplacing}
-                          isFlipped={isFlipped}
-                          isAttention={attentionKeys.has(key)}
-                          onFlip={() => setFlippedKey(isFlipped ? null : key)}
-                          onShuffle={
-                            p.isAiSuggestion
-                              ? () => { void handleAiRegenerateMeal(p.date, p.typeId); }
-                              : () => { void handleReplaceMeal(p.date, p.typeId, p.mealId ?? 0); }
-                          }
-                          onVideo={(url) => setVideoUrl(url)}
-                          onSaveToLibrary={
-                            p.isAiSuggestion
-                              ? () => { void handleSaveToLibrary(p); }
-                              : undefined
-                          }
-                        />
-                      </div>
-                    );
-                  })}
+                  return (
+                    <div
+                      key={key}
+                      ref={(el) => {
+                        if (el) attentionCardRefs.current.set(key, el);
+                        else attentionCardRefs.current.delete(key);
+                      }}
+                    >
+                      <MealCard
+                        plan={p}
+                        typeLabel={t.label}
+                        typeIcon={t.icon}
+                        compact
+                        isShuffling={isReplacing}
+                        isFlipped={isFlipped}
+                        isAttention={attentionKeys.has(key)}
+                        onFlip={() => setFlippedKey(isFlipped ? null : key)}
+                        onShuffle={
+                          p.isAiSuggestion
+                            ? () => { void handleAiRegenerateMeal(p.date, p.typeId); }
+                            : () => { void handleReplaceMeal(p.date, p.typeId, p.mealId ?? 0); }
+                        }
+                        onVideo={(url) => setVideoUrl(url)}
+                        onSaveToLibrary={
+                          p.isAiSuggestion
+                            ? () => { void handleSaveToLibrary(p); }
+                            : undefined
+                        }
+                        onHide={onHideFor(p)}
+                        isHiding={isHiding(p)}
+                      />
+                    </div>
+                  );
+                })}
               </div>
             </div>
           );
@@ -653,6 +656,7 @@ export default function WeekPlans() {
         />
       )}
       <AppToast {...toast} />
+      <UndoToast {...undoToast} />
     </div>
   );
 }

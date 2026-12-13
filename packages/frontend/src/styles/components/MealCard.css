@@ -743,3 +743,102 @@
     background-position: -200% 0;
   }
 }
+
+/* ── 👎 "Not for me" (top-right of the image) ─────── */
+.mc-hide-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+  font-size: 12px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.mc-hide-btn:hover:not(:disabled) {
+  transform: scale(1.12);
+}
+
+.mc-hide-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.mc-card-compact .mc-hide-btn {
+  top: 6px;
+  right: 6px;
+}
+
+/* ── No-match card ─────────────────────────────────── */
+.mc-nomatch-area {
+  margin: 0 14px;
+  border-radius: 16px;
+  aspect-ratio: 1 / 1;
+  background: linear-gradient(135deg, #f1eee9, #d9d3c8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 42px;
+  opacity: 0.8;
+}
+
+.mc-card-compact .mc-nomatch-area {
+  margin: 0 10px;
+  border-radius: 12px;
+  aspect-ratio: 4 / 3;
+  font-size: 30px;
+}
+
+.mc-nomatch-text {
+  font-size: 14px;
+  font-weight: 600;
+  color: #555;
+  line-height: 1.4;
+  margin-bottom: 10px;
+}
+
+.mc-card-compact .mc-nomatch-text {
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+.mc-nomatch-links {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.mc-nomatch-links a {
+  color: #ee6a3a;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.mc-nomatch-links a:hover {
+  color: #c94e20;
+  text-decoration: underline;
+}
+
+.mc-card-compact .mc-nomatch-links a {
+  font-size: 12px;
+}
+
+@media (max-width: 480px) {
+  .mc-nomatch-area {
+    aspect-ratio: 4 / 3;
+    margin: 0 12px;
+  }
+}

@@ -1,6 +1,6 @@
 import '../../styles/pages/today.css';
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import axios from '../../utils/axios';
 import AppToast from '../../components/AppToast';
 import { useToast } from '../../hooks/useToast';
@@ -11,7 +11,14 @@ import MealCard, { type MealCardPlan } from '../../components/MealCard';
 import GroceryListModal from '../../components/GroceryListModal';
 import PlanBanner from '../../components/PlanBanner';
 import dayjs from 'dayjs';
-import { TYPE_NAME_TO_ID } from '../../utils/mealPlan';
+import {
+  TYPE_NAME_TO_ID,
+  withNoMatchSlots,
+  withReplacedMeal,
+} from '../../utils/mealPlan';
+import FilterPill from '../../components/FilterPill';
+import UndoToast from '../../components/UndoToast';
+import { useHideMeal } from '../../hooks/useHideMeal';
 
 type DraftPlan = MealCardPlan;
 
@@ -25,6 +32,7 @@ export default function Today() {
   const { toast, success, error } = useToast();
   const currentUser = useCurrentUserStore((s) => s.currentUser);
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [todayPlans, setTodayPlans] = useState<DraftPlan[]>([]);
   const [isSaved, setIsSaved] = useState(false);
@@ -55,6 +63,19 @@ export default function Today() {
     return () => {
       if (revealTimer.current) clearTimeout(revealTimer.current);
     };
+  }, []);
+
+  // After onboarding: report how many saved plans were swapped, once
+  useEffect(() => {
+    const syncCount = (location.state as { syncCount?: number } | null)
+      ?.syncCount;
+    if (syncCount && syncCount > 0) {
+      success(
+        `Updated ${syncCount} meals in your saved plans to match your preferences.`,
+      );
+      navigate(location.pathname, { replace: true, state: null });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Try saved plans first, fallback to generate
@@ -124,19 +145,7 @@ export default function Today() {
         excludeMealId: currentMealId,
       });
       setTodayPlans((prev) =>
-        prev.map((p) =>
-          p.typeId === typeId
-            ? {
-                ...p,
-                mealId: res.data.mealId,
-                mealName: res.data.mealName,
-                mealVideoUrl: res.data.mealVideoUrl,
-                mealImageUrl: res.data.mealImageUrl,
-                mealIngredients: res.data.mealIngredients,
-                isOwnMeal: res.data.isOwnMeal,
-              }
-            : p,
-        ),
+        prev.map((p) => (p.typeId === typeId ? withReplacedMeal(p, res.data) : p)),
       );
       setIsSaved(false);
       setShufflingType(null);
@@ -153,7 +162,7 @@ export default function Today() {
     try {
       setSavingToday(true);
       await axios.post('/plans/weekly-commit', {
-        plans: todayPlans.map((p) => ({
+        plans: todayPlans.filter((p) => !p.noMatch).map((p) => ({
           date: p.date,
           typeId: p.typeId,
           mealId: p.mealId,
@@ -192,6 +201,14 @@ export default function Today() {
     }
   };
 
+  const { onHideFor, isHiding, undoToast } = useHideMeal({
+    setPlans: setTodayPlans,
+    isSaved,
+    reloadSaved: loadToday,
+    onError: error,
+  });
+  const nothingToSave = !todayPlans.some((p) => !p.noMatch);
+
   // Loading
   if (loading && todayPlans.length === 0) {
     return (
@@ -214,6 +231,7 @@ export default function Today() {
             day: 'numeric',
           })}
         </p>
+        <FilterPill />
       </div>
 
       {todayPlans.length > 0 ? (
@@ -248,9 +266,8 @@ export default function Today() {
           )}
 
           <div className='today-cards'>
-            {MEAL_TYPES.map((type) => {
-              const plan = todayPlans.find((p) => p.typeId === type.id);
-              if (!plan) return null;
+            {withNoMatchSlots(today, todayPlans).map((plan, i) => {
+              const type = MEAL_TYPES[i];
 
               const isShuffling = shufflingType === type.id || shufflingAll;
               const isRevealing = revealingType === type.id || revealingAll;
@@ -268,6 +285,8 @@ export default function Today() {
                   onFlip={() => setFlippedType(isFlipped ? null : type.id)}
                   onShuffle={() => handleShuffle(type.id, plan.mealId ?? 0)}
                   onVideo={(url) => setVideoUrl(url)}
+                  onHide={onHideFor(plan)}
+                  isHiding={isHiding(plan)}
                 />
               );
             })}
@@ -294,7 +313,7 @@ export default function Today() {
               <button
                 className='today-btn-save'
                 onClick={handleSaveToday}
-                disabled={savingToday}
+                disabled={savingToday || nothingToSave}
               >
                 {savingToday ? (
                   <>
@@ -352,6 +371,7 @@ export default function Today() {
       )}
       <VideoPreviewModal url={videoUrl} onClose={() => setVideoUrl(null)} />
       <AppToast {...toast} />
+      <UndoToast {...undoToast} />
     </div>
   );
 }

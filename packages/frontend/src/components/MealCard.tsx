@@ -1,6 +1,7 @@
 import '../styles/components/MealCard.css';
 import { useState } from 'react';
 import { Spinner } from 'react-bootstrap';
+import { Link } from 'react-router-dom';
 
 export type Ingredient = { id: number; name: string };
 
@@ -13,6 +14,8 @@ export type MealCardPlan = {
   mealImageUrl?: string;
   mealIngredients?: Ingredient[];
   isOwnMeal?: boolean;
+  /** true = no meal of this type fits the user's preferences */
+  noMatch?: boolean;
   // AI fields
   isAiSuggestion?: boolean; // true = new meal not in library (Option C card)
   reason?: string; // AI's reason for picking this meal
@@ -38,6 +41,10 @@ interface MealCardProps {
   compact?: boolean;
   /** highlights AI suggestion cards that need an action before saving */
   isAttention?: boolean;
+  /** 👎 "Not for me" — only rendered on regular cards when given */
+  onHide?: () => void;
+  /** disables 👎 while its request is in flight */
+  isHiding?: boolean;
 }
 
 export default function MealCard({
@@ -53,6 +60,8 @@ export default function MealCard({
   onSaveToLibrary,
   compact,
   isAttention,
+  onHide,
+  isHiding,
 }: MealCardProps) {
   const [saving, setSaving] = useState(false);
   const [imgLoaded, setImgLoaded] = useState(false);
@@ -71,6 +80,30 @@ export default function MealCard({
         <div className='mc-body'>
           <div className='mc-skeleton-line' />
           <div className='mc-skeleton-line mc-skeleton-line-short' />
+        </div>
+      </div>
+    );
+  }
+
+  // ── No-match variant (nothing fits the user's preferences) ──
+  if (plan.noMatch) {
+    return (
+      <div className={`mc-card mc-card-nomatch${compact ? ' mc-card-compact' : ''}`}>
+        <div className='mc-label'>
+          <span className='mc-label-icon'>{typeIcon}</span>
+          {typeLabel}
+        </div>
+        <div className='mc-nomatch-area' aria-hidden='true'>
+          🍽️
+        </div>
+        <div className='mc-body'>
+          <div className='mc-nomatch-text'>
+            No meals match your preferences for {typeLabel.toLowerCase()}
+          </div>
+          <div className='mc-nomatch-links'>
+            <Link to='/home/preferences'>Edit preferences</Link>
+            <Link to='/home/mymeals'>Add your own dish</Link>
+          </div>
         </div>
       </div>
     );
@@ -199,6 +232,21 @@ export default function MealCard({
           <div className='mc-flip-hint'>
             <i className='fa-solid fa-list'></i> Ingredients
           </div>
+          {onHide && (
+            <button
+              type='button'
+              className='mc-hide-btn'
+              title='Not for me'
+              aria-label='Not for me'
+              disabled={isHiding}
+              onClick={(e) => {
+                e.stopPropagation();
+                onHide();
+              }}
+            >
+              👎
+            </button>
+          )}
         </div>
 
         {/* Back — ingredients */}

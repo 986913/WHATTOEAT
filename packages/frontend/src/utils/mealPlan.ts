@@ -48,3 +48,39 @@ export function buildSkeletonPlans(startDate: string): MealCardPlan[] {
     })),
   );
 }
+
+/** Merge a `POST /plans/replace-meal` response into a slot (copies `noMatch`). */
+export function withReplacedMeal(
+  p: MealCardPlan,
+  data: Partial<MealCardPlan>,
+): MealCardPlan {
+  return {
+    ...p,
+    mealId: data.mealId ?? null,
+    mealName: data.mealName,
+    mealVideoUrl: data.mealVideoUrl,
+    mealImageUrl: data.mealImageUrl,
+    mealIngredients: data.mealIngredients,
+    isOwnMeal: data.isOwnMeal,
+    noMatch: data.noMatch,
+    isAiSuggestion: false,
+    reason: undefined,
+    suggestionIngredients: undefined,
+  };
+}
+
+/** Fills missing breakfast/lunch/dinner slots of a date with no-match cards. */
+export function withNoMatchSlots(
+  date: string,
+  plans: MealCardPlan[],
+): MealCardPlan[] {
+  return [1, 2, 3].map(
+    (typeId) =>
+      plans.find((p) => p.typeId === typeId) ?? {
+        date,
+        typeId,
+        mealId: null,
+        noMatch: true,
+      },
+  );
+}
