@@ -125,4 +125,38 @@ describe('AiService preferences', () => {
 
     expect(stream.mock.calls[0][0].system).not.toContain('HARD CONSTRAINTS');
   });
+
+  it('enrichDay drops a mealId that is not in the eligible pool', async () => {
+    const { service } = makeService();
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const pool = new Map([
+      [1, [{ id: 7, name: 'Oats', creator: null, ingredients: [] }]],
+    ]);
+    const day = {
+      date: '2026-12-14',
+      meals: [
+        { typeId: 1, mealId: 7 },
+        {
+          typeId: 1,
+          mealId: 99,
+          suggestion: { name: '', ingredients: [] },
+        },
+      ],
+    };
+
+    const res = await (
+      service as unknown as {
+        enrichDay: (
+          d: typeof day,
+          p: typeof pool,
+        ) => Promise<{ meals: { mealId: number | null; mealName?: string }[] }>;
+      }
+    ).enrichDay(day, pool);
+
+    expect(res.meals[0]).toEqual(
+      expect.objectContaining({ mealId: 7, mealName: 'Oats' }),
+    );
+    expect(res.meals[1].mealId).toBeNull();
+    expect(res.meals[1].mealName).toBeUndefined();
+  });
 });

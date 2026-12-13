@@ -95,12 +95,14 @@ export class AiService {
             `[AiService] mealId ${m.mealId} not found in pool for typeId ${m.typeId}`,
           );
         }
-        // AI suggestion — fetch a food image from Unsplash
+        // AI suggestion — fetch a food image from Unsplash. A mealId outside
+        // the eligible pool is treated as invented (mealId: null), so it can
+        // never be saved as a library meal that bypasses preferences.
         const suggestionName = m.suggestion?.name ?? '';
         const imageUrl = suggestionName
           ? await fetchFoodImage(suggestionName, this.unsplashKey)
           : '';
-        return { ...m, mealImageUrl: imageUrl || null };
+        return { ...m, mealId: null, mealImageUrl: imageUrl || null };
       }),
     );
     return { ...day, meals: enrichedMeals };
