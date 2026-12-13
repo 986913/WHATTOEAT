@@ -1,6 +1,8 @@
 import { Modal, Button, Form } from 'react-bootstrap';
 import TypeSelector from './TypeSelector';
 import IngredientSelector from './IngredientSelector';
+import { usePreferencesStore } from '../store/usePreferencesStore';
+import { avoidedIngredientNames } from '../utils/preferences';
 
 export const ALL_MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'];
 
@@ -56,6 +58,19 @@ export default function MealFormModal({
   creating,
   onCreateIngredient,
 }: MealFormModalProps) {
+  const options = usePreferencesStore((s) => s.options);
+  const prefs = usePreferencesStore((s) => s.prefs);
+  const avoided =
+    options?.enabled && prefs
+      ? avoidedIngredientNames(
+          ingredientOptions
+            .filter((ing) => selectedIngredientIds.includes(ing.id))
+            .map((ing) => ({ ...ing, tags: ing.tags ?? [] })),
+          prefs,
+          options,
+        )
+      : [];
+
   return (
     <Modal show={show} onHide={onHide}>
       <Modal.Header closeButton>
@@ -119,6 +134,12 @@ export default function MealFormModal({
             creating={creating}
             onCreateIngredient={onCreateIngredient}
           />
+          {avoided.length > 0 && (
+            <div className='text-warning small mt-2' role='note'>
+              Contains {avoided.join(', ')}, which you avoid. This dish won't
+              appear in your suggestions.
+            </div>
+          )}
         </Form>
       </Modal.Body>
 

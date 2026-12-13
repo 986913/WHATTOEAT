@@ -422,7 +422,7 @@ export default function WeekPlans() {
             <div className='wk-banner-body'>
               <div className='wk-banner-eyebrow'>GENERATING</div>
               <div className='wk-banner-title'>AI is planning your week…</div>
-              <div className='wk-banner-meta'>{daysReady} of 7 days ready · "{currentPreference}"</div>
+              <div className='wk-banner-meta'>{daysReady} of 7 days ready · {currentPreference ? `"${currentPreference}"` : 'your saved preferences'}</div>
             </div>
           </div>
           <div className='ai-stream-panel'>
@@ -461,7 +461,7 @@ export default function WeekPlans() {
           <div className='wk-banner-icon'>✨</div>
           <div className='wk-banner-body'>
             <div className='wk-banner-eyebrow'>AI PLAN READY</div>
-            <div className='wk-banner-title'>"{currentPreference}"</div>
+            <div className='wk-banner-title'>{currentPreference ? `"${currentPreference}"` : 'Based on your saved preferences'}</div>
             <div className='wk-banner-meta'>Shuffle what you want to change, then save below</div>
           </div>
           <div className='wk-banner-actions'>
