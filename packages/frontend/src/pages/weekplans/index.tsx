@@ -146,6 +146,7 @@ export default function WeekPlans() {
       });
       setDraftPlans(res.data.draftPlans || []);
       setIsSaved(false);
+      dismissUndo();
       // Give the user time to review meals before showing Save
       saveReadyTimer.current = setTimeout(() => setSaveReady(true), 3000);
     } catch {
@@ -361,11 +362,12 @@ export default function WeekPlans() {
     setDaysReady(0);
     setStreamText('');
     setIsSaved(false);
+    dismissUndo();
     setDraftPlans(buildSkeletonPlans(tomorrow));
     await startGeneration(preference, tomorrow);
   };
 
-  const { onHideFor, isHiding, undoToast } = useHideMeal({
+  const { enabled: prefsEnabled, dismissUndo, onHideFor, isHiding, undoToast } = useHideMeal({
     setPlans: setDraftPlans,
     isSaved,
     reloadSaved: loadWeek,
@@ -534,7 +536,10 @@ export default function WeekPlans() {
               </div>
 
               <div className='wk-day-card-meals'>
-                {withNoMatchSlots(date, plans).map((p) => {
+                {(prefsEnabled
+                  ? withNoMatchSlots(date, plans)
+                  : [...plans].sort((a, b) => a.typeId - b.typeId)
+                ).map((p) => {
                   const t = getMealType(p.typeId);
                   const key = `${p.date}-${p.typeId}`;
                   const isReplacing = replacingKey === key;

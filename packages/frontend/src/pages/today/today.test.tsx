@@ -232,6 +232,7 @@ test('a saved slot whose replacement is removed becomes a no-match card', async 
 });
 
 test('a failed 👎 shows the error toast and leaves the card unchanged', async () => {
+  const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
   serve({});
   mockedApi.hideMeal.mockRejectedValue(new Error('boom'));
   renderPage();
@@ -243,6 +244,8 @@ test('a failed 👎 shows the error toast and leaves the card unchanged', async 
   expect(screen.getByText('Tofu Salad')).toBeInTheDocument();
   expect(hideButton(2)).toBeEnabled();
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  expect(consoleError).toHaveBeenCalledWith(new Error('boom'));
+  consoleError.mockRestore();
 });
 
 test('a type missing from the saved plans renders a no-match card', async () => {
@@ -314,4 +317,123 @@ test('with the flag off there is no pill and no 👎', async () => {
   await screen.findByText('Tofu Salad');
   expect(screen.queryByText(/Filtered for/)).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Not for me' })).not.toBeInTheDocument();
+});
+
+const savedLunchHidden = (): api.PreferencesWithSync => ({
+  preferences: prefsHidden,
+  sync: {
+    replacedPlans: 1,
+    removedPlans: 0,
+    replacements: [
+      { planId: 7, date: today, typeId: 2, previousMealId: 12, newMeal: draft(2, 22, 'Lentil Soup') },
+    ],
+  },
+});
+
+test('a failed Undo on a saved slot shows the error and reloads saved plans', async () => {
+  const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+  serve({ saved: SAVED });
+  mockedApi.hideMeal.mockResolvedValue(savedLunchHidden());
+  mockedApi.unhideMeal.mockResolvedValue({ preferences: prefs });
+  mockedApi.upsertSlot.mockRejectedValue(new Error('upsert failed'));
+  renderPage();
+
+  await screen.findByText('Tofu Salad');
+  fireEvent.click(hideButton(2));
+  await screen.findByText('Lentil Soup');
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Failed to undo');
+  expect(mockedApi.unhideMeal).toHaveBeenCalledWith(12);
+  // The screen is resynced with the server
+  await waitFor(() => expect(mockedAxios.get).toHaveBeenCalledTimes(2));
+  await waitFor(() =>
+    expect(cardNames()).toEqual(['Avocado Toast', 'Tofu Salad', 'Paneer Curry']),
+  );
+  expect(consoleError).toHaveBeenCalledWith(new Error('upsert failed'));
+  consoleError.mockRestore();
+});
+
+test('switching a saved screen to a draft (shuffle) drops the Undo offer', async () => {
+  serve({ saved: SAVED, replace: { typeId: 1, mealId: 31, mealName: 'Granola' } });
+  mockedApi.hideMeal.mockResolvedValue(savedLunchHidden());
+  renderPage();
+
+  await screen.findByText('Tofu Salad');
+  fireEvent.click(hideButton(2));
+  expect(await screen.findByRole('status')).toHaveTextContent("We won't suggest Tofu Salad again");
+
+  fireEvent.click(screen.getAllByRole('button', { name: /Shuffle/ })[0]);
+
+  expect(await screen.findByText('Granola')).toBeInTheDocument();
+  expect(screen.getByText('Draft Preview')).toBeInTheDocument();
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
+});
+
+test('saving a draft drops the Undo offer', async () => {
+  serve({ replace: { typeId: 2, mealId: 22, mealName: 'Lentil Soup' } });
+  mockedApi.hideMeal.mockResolvedValue({
+    preferences: prefsHidden,
+    sync: { replacedPlans: 0, removedPlans: 0, replacements: [] },
+  });
+  renderPage();
+
+  await screen.findByText('Tofu Salad');
+  fireEvent.click(hideButton(2));
+  expect(await screen.findByRole('status')).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: /Save Today's Plan/ }));
+
+  expect(await screen.findByText('Saved Plan')).toBeInTheDocument();
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
+});
+
+test('a new draft (Shuffle All) drops the Undo offer', async () => {
+  serve({ replace: { typeId: 2, mealId: 22, mealName: 'Lentil Soup' } });
+  mockedApi.hideMeal.mockResolvedValue({
+    preferences: prefsHidden,
+    sync: { replacedPlans: 0, removedPlans: 0, replacements: [] },
+  });
+  renderPage();
+
+  await screen.findByText('Tofu Salad');
+  fireEvent.click(hideButton(2));
+  expect(await screen.findByRole('status')).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: /Shuffle All Meals/ }));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('New meals picked!');
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
+});
+
+test('a draft 👎 does not apply sync.replacements to the other draft slots', async () => {
+  serve({ replace: { typeId: 2, mealId: 22, mealName: 'Lentil Soup' } });
+  mockedApi.hideMeal.mockResolvedValue({
+    preferences: prefsHidden,
+    sync: {
+      replacedPlans: 1,
+      removedPlans: 0,
+      // today's saved dinner (not on screen — the screen is a draft) was swapped
+      replacements: [
+        { planId: 9, date: today, typeId: 3, previousMealId: 12, newMeal: draft(3, 33, 'Mushroom Risotto') },
+      ],
+    },
+  });
+  renderPage();
+
+  await screen.findByText('Tofu Salad');
+  fireEvent.click(hideButton(2));
+
+  expect(await screen.findByText('Lentil Soup')).toBeInTheDocument();
+  expect(cardNames()).toEqual(['Avocado Toast', 'Lentil Soup', 'Paneer Curry']);
+});
+
+test('with the flag off a missing meal type renders no no-match card', async () => {
+  usePreferencesStore.setState({ options: { ...options, enabled: false } });
+  serve({ saved: [SAVED[0], SAVED[2]] });
+  renderPage();
+
+  await screen.findByText('Avocado Toast');
+  expect(cardNames()).toEqual(['Avocado Toast', 'Paneer Curry']);
+  expect(screen.queryByText(/No meals match/)).not.toBeInTheDocument();
 });

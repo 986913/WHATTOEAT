@@ -69,6 +69,14 @@ export function withReplacedMeal(
   };
 }
 
+/** A slot for a meal type that nothing fits. */
+export const noMatchSlot = (date: string, typeId: number): MealCardPlan => ({
+  date,
+  typeId,
+  mealId: null,
+  noMatch: true,
+});
+
 /** Fills missing breakfast/lunch/dinner slots of a date with no-match cards. */
 export function withNoMatchSlots(
   date: string,
@@ -76,11 +84,6 @@ export function withNoMatchSlots(
 ): MealCardPlan[] {
   return [1, 2, 3].map(
     (typeId) =>
-      plans.find((p) => p.typeId === typeId) ?? {
-        date,
-        typeId,
-        mealId: null,
-        noMatch: true,
-      },
+      plans.find((p) => p.typeId === typeId) ?? noMatchSlot(date, typeId),
   );
 }

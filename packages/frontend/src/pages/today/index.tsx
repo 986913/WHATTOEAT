@@ -13,7 +13,7 @@ import PlanBanner from '../../components/PlanBanner';
 import dayjs from 'dayjs';
 import {
   TYPE_NAME_TO_ID,
-  withNoMatchSlots,
+  noMatchSlot,
   withReplacedMeal,
 } from '../../utils/mealPlan';
 import FilterPill from '../../components/FilterPill';
@@ -130,6 +130,7 @@ export default function Today() {
       const allDrafts: DraftPlan[] = res.data.draftPlans || [];
       setTodayPlans(allDrafts.filter((p) => p.date === today));
       setIsSaved(false);
+      dismissUndo();
     } catch {
       error('Failed to generate meals');
     } finally {
@@ -191,6 +192,7 @@ export default function Today() {
       const allDrafts: DraftPlan[] = res.data.draftPlans || [];
       setTodayPlans(allDrafts.filter((p) => p.date === today));
       setIsSaved(false);
+      dismissUndo();
       setShufflingAll(false);
       setRevealingAll(true);
       revealTimer.current = setTimeout(() => setRevealingAll(false), 600);
@@ -201,7 +203,7 @@ export default function Today() {
     }
   };
 
-  const { onHideFor, isHiding, undoToast } = useHideMeal({
+  const { enabled: prefsEnabled, dismissUndo, onHideFor, isHiding, undoToast } = useHideMeal({
     setPlans: setTodayPlans,
     isSaved,
     reloadSaved: loadToday,
@@ -266,8 +268,11 @@ export default function Today() {
           )}
 
           <div className='today-cards'>
-            {withNoMatchSlots(today, todayPlans).map((plan, i) => {
-              const type = MEAL_TYPES[i];
+            {MEAL_TYPES.map((type) => {
+              const plan =
+                todayPlans.find((p) => p.typeId === type.id) ??
+                (prefsEnabled ? noMatchSlot(today, type.id) : null);
+              if (!plan) return null;
 
               const isShuffling = shufflingType === type.id || shufflingAll;
               const isRevealing = revealingType === type.id || revealingAll;

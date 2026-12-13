@@ -162,6 +162,19 @@ test('a date missing a meal type shows a no-match card for it', async () => {
   expect(cardNames()).toHaveLength(5);
 });
 
+test('with the flag off a missing meal type renders no no-match card', async () => {
+  usePreferencesStore.setState({ options: { ...options, enabled: false } });
+  mockedAxios.get.mockResolvedValue({ data: SAVED.filter((_, i) => i !== 0) });
+  render(
+    <MemoryRouter>
+      <WeekPlans />
+    </MemoryRouter>,
+  );
+
+  await waitFor(() => expect(cardNames()).toHaveLength(5));
+  expect(screen.queryByText(/No meals match/)).not.toBeInTheDocument();
+});
+
 const previewWith = (draftPlans: api.DraftPlan[]) => {
   mockedAxios.get.mockResolvedValue({ data: [] });
   mockedAxios.post.mockImplementation(async (url: string) =>

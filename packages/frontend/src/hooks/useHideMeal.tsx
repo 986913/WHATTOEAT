@@ -1,4 +1,9 @@
-import { useMemo, useState, type Dispatch, type SetStateAction } from 'react';
+import {
+  useMemo,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import axios from '../utils/axios';
 import {
   hideMeal,
@@ -14,6 +19,8 @@ type UndoOffer = {
   mealId: number;
   mealName: string;
   sync: SyncResult;
+  /** whether the screen showed saved plans at hide time — drives Undo */
+  wasSaved: boolean;
   /** the slot as it was before 👎 — only for draft slots */
   draftPrev: MealCardPlan | null;
 };
@@ -26,8 +33,10 @@ const sameSlot = (a: MealCardPlan, b: { date: string; typeId: number }) =>
  *
  * - Draft slot: hide → replace-meal for that slot.
  * - Saved slot: hide → the server already swapped it; apply `sync.replacements`.
- * - Undo: unhide → put every replaced saved slot back → restore the draft slot
- *   → reload saved plans when the screen shows them.
+ * - Undo: unhide → put every replaced saved slot back → then either reload
+ *   saved plans (saved hide) or restore the draft slot locally (draft hide).
+ * - The Undo offer is dropped whenever the screen switches between draft and
+ *   saved (or a new draft replaces it), so hide-time and Undo-time modes agree.
  */
 export function useHideMeal({
   setPlans,
@@ -46,6 +55,20 @@ export function useHideMeal({
   const [hidingKeys, setHidingKeys] = useState<Set<string>>(new Set());
   const [offer, setOffer] = useState<UndoOffer | null>(null);
   const [showUndo, setShowUndo] = useState(false);
+
+  const dismissUndo = () => {
+    setShowUndo(false);
+    setOffer(null);
+  };
+
+  // Draft ↔ saved switch (shuffle into a draft, save, restore saved plans…):
+  // drop the offer in the same render, so a stale Undo is never clickable
+  const [modeSeen, setModeSeen] = useState(isSaved);
+  if (modeSeen !== isSaved) {
+    setModeSeen(isSaved);
+    setShowUndo(false);
+    setOffer(null);
+  }
 
   const setHiding = (key: string, on: boolean) =>
     setHidingKeys((prev) => {
@@ -79,7 +102,8 @@ export function useHideMeal({
       let res;
       try {
         res = await hideMeal(mealId);
-      } catch {
+      } catch (err) {
+        console.error(err);
         onError('Failed to hide meal');
         return;
       }
@@ -88,6 +112,9 @@ export function useHideMeal({
       if (wasSaved) {
         applyReplacements(res.sync);
       } else {
+        // Deliberately NOT applying sync.replacements here: a draft screen
+        // shows no saved plans, so a replacement for the same (date, type)
+        // would overwrite a draft slot with the saved row's new meal.
         try {
           const replaced = await axios.post('/plans/replace-meal', {
             typeId: plan.typeId,
@@ -98,7 +125,8 @@ export function useHideMeal({
               sameSlot(p, plan) ? withReplacedMeal(p, replaced.data) : p,
             ),
           );
-        } catch {
+        } catch (err) {
+          console.error(err);
           onError('Failed to replace meal');
         }
       }
@@ -107,6 +135,7 @@ export function useHideMeal({
         mealId,
         mealName: plan.mealName ?? 'this meal',
         sync: res.sync,
+        wasSaved,
         draftPrev: wasSaved ? null : plan,
       });
       setShowUndo(true);
@@ -117,25 +146,30 @@ export function useHideMeal({
 
   const undo = async () => {
     if (!offer) return;
-    setShowUndo(false);
+    const { mealId, sync, wasSaved, draftPrev } = offer;
+    dismissUndo();
     try {
-      const { preferences } = await unhideMeal(offer.mealId);
+      const { preferences } = await unhideMeal(mealId);
       setPrefs(preferences);
-      for (const r of offer.sync.replacements) {
+      for (const r of sync.replacements) {
         await upsertSlot({
           date: r.date,
           typeId: r.typeId,
           mealId: r.previousMealId,
         });
       }
-      const prev = offer.draftPrev;
-      if (prev) {
-        setPlans((plans) => plans.map((p) => (sameSlot(p, prev) ? prev : p)));
+      if (wasSaved) {
+        await reloadSaved();
+      } else if (draftPrev) {
+        setPlans((plans) =>
+          plans.map((p) => (sameSlot(p, draftPrev) ? draftPrev : p)),
+        );
       }
-      // Reloading replaces the whole screen, so only do it when it shows saved plans
-      if (isSaved) await reloadSaved();
-    } catch {
+    } catch (err) {
+      console.error(err);
       onError('Failed to undo');
+      // Some steps may have succeeded: resync a saved screen with the server
+      if (wasSaved) await reloadSaved();
     }
   };
 
@@ -152,6 +186,9 @@ export function useHideMeal({
   );
 
   return {
+    enabled,
+    /** drop the pending Undo offer (call when a new draft replaces the screen) */
+    dismissUndo,
     /** the card's onHide, or undefined when 👎 must not be shown */
     onHideFor: (plan: MealCardPlan) =>
       enabled && plan.mealId && !plan.noMatch && !plan.isAiSuggestion
