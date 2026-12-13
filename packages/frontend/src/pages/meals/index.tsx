@@ -8,6 +8,7 @@ import ConfirmModal from '../../components/ConfirmModal';
 import PageHeader from '../../components/PageHeader';
 import AppPagination from '../../components/AppPagination';
 import MealFormModal, { ALL_MEAL_TYPES } from '../../components/MealFormModal';
+import MealThumb from '../../components/MealThumb';
 import Table from 'react-bootstrap/Table';
 import { Button } from 'react-bootstrap';
 
@@ -357,6 +358,7 @@ export default function Meals() {
         <thead>
           <tr>
             <th>#</th>
+            <th>Image</th>
             <th>Name</th>
             <th>URL</th>
             <th>Types</th>
@@ -369,7 +371,7 @@ export default function Meals() {
         <tbody>
           {meals.length === 0 && (
             <tr>
-              <td colSpan={7} className='text-center text-muted'>
+              <td colSpan={8} className='text-center text-muted'>
                 {typeInputVal || appliedKeyword
                   ? 'No meals match your search'
                   : 'No meals yet'}
@@ -379,6 +381,10 @@ export default function Meals() {
           {meals.map((meal, index) => (
             <tr key={meal.id}>
               <td>{(currentPage - 1) * limit + index + 1}</td>
+              <td>
+                {/* key resets the broken state when the URL is edited */}
+                <MealThumb key={meal.imageUrl} url={meal.imageUrl} name={meal.name} />
+              </td>
               <td>{meal.name}</td>
 
               <td>

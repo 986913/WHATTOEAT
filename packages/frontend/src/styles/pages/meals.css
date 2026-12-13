@@ -27,3 +27,30 @@
   color: white;
   cursor: pointer;
 }
+
+.meal-thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  object-fit: cover;
+  font-size: 11px;
+  text-align: center;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+.meal-thumb-missing {
+  background: #f1f1f1;
+  color: #888;
+  border: 1px dashed #ccc;
+}
+
+.meal-thumb-broken {
+  background: #fdecec;
+  color: #c62828;
+  border: 1px solid #f5b5b5;
+  font-weight: 600;
+}
