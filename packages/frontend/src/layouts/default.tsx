@@ -26,6 +26,8 @@ export default function DefaultLayout() {
   const handleLogout = useCallback(() => {
     localStorage.removeItem('access_token');
     clearCurrentUser();
+    // The next user must not see this user's pill, warnings or gate state
+    usePreferencesStore.getState().reset();
     navigate('/signin', { replace: true });
   }, [clearCurrentUser, navigate]);
 

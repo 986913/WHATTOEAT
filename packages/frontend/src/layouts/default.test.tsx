@@ -97,3 +97,20 @@ test('does not redirect when the feature flag is off', async () => {
   expect(screen.getByText(/Today/)).toBeInTheDocument();
   expect(screen.queryByText('Onboarding')).toBeNull();
 });
+
+test("logging out clears the previous user's preferences", async () => {
+  mockedAxios.get.mockRejectedValue(new Error('401'));
+  usePreferencesStore.setState({
+    options,
+    prefs: prefs('2026-12-01T00:00:00.000Z'),
+    loaded: true,
+    load: jest.fn().mockResolvedValue(undefined),
+  });
+  renderLayout();
+  expect(await screen.findByText('Sign in')).toBeInTheDocument();
+  const s = usePreferencesStore.getState();
+  expect(s.options).toBeNull();
+  expect(s.prefs).toBeNull();
+  // So the next user's layout/onboarding loads afresh instead of skipping
+  expect(s.loaded).toBe(false);
+});
