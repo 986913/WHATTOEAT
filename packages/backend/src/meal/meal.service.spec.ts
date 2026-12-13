@@ -82,7 +82,10 @@ describe('MealService', () => {
         { provide: getRepositoryToken(UserEntity), useValue: userRepo },
         { provide: CACHE_MANAGER, useValue: cacheManager },
         { provide: SlackService, useValue: { notify: slackNotify } },
-        { provide: ConfigService, useValue: { get: jest.fn().mockReturnValue('') } },
+        {
+          provide: ConfigService,
+          useValue: { get: jest.fn().mockReturnValue('') },
+        },
       ],
     }).compile();
 
@@ -353,9 +356,7 @@ describe('MealService', () => {
       userRepo.findOne.mockResolvedValue({ id: 4, username: 'alice' });
       typeRepo.findOne = jest.fn().mockResolvedValue({ id: 1 });
       ingredientRepo.findOne.mockImplementation(({ where }) =>
-        Promise.resolve(
-          where.name === 'Rice' ? { id: 1, name: 'Rice' } : null,
-        ),
+        Promise.resolve(where.name === 'Rice' ? { id: 1, name: 'Rice' } : null),
       );
 
       await service.saveAiSuggestion(4, 1, 'Bacon Rice', ['Rice', 'Bacon']);
@@ -383,7 +384,9 @@ describe('MealService', () => {
     it('findOptionsByType should query DB and set cache on miss', async () => {
       cacheManager.get.mockResolvedValue(null);
       const dbOptions = [{ id: 1, name: 'Rice Bowl' }];
-      mealRepo.createQueryBuilder.mockReturnValue(createMockQueryBuilder(dbOptions));
+      mealRepo.createQueryBuilder.mockReturnValue(
+        createMockQueryBuilder(dbOptions),
+      );
 
       const result = await service.findOptionsByType(1);
 

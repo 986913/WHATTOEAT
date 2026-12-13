@@ -33,16 +33,44 @@ export const DIET_RULES: Record<DietType, FoodTag[]> = {
   [DietType.NONE]: [],
   [DietType.VEGETARIAN]: VEGETARIAN_EXCLUDED,
   [DietType.VEGAN]: [...VEGETARIAN_EXCLUDED, FoodTag.DAIRY, FoodTag.EGG],
-  [DietType.PESCATARIAN]: [FoodTag.PORK, FoodTag.BEEF, FoodTag.OTHER_MEAT, FoodTag.POULTRY],
+  [DietType.PESCATARIAN]: [
+    FoodTag.PORK,
+    FoodTag.BEEF,
+    FoodTag.OTHER_MEAT,
+    FoodTag.POULTRY,
+  ],
   [DietType.HALAL_FRIENDLY]: [FoodTag.PORK, FoodTag.ALCOHOL],
 };
 
-export const DIET_COPY: Record<DietType, { emoji: string; label: string; caption: string }> = {
-  [DietType.NONE]: { emoji: '🍽️', label: 'No restrictions', caption: 'Show me everything' },
-  [DietType.VEGETARIAN]: { emoji: '🥗', label: 'Vegetarian', caption: 'No meat, poultry or seafood' },
-  [DietType.VEGAN]: { emoji: '🌱', label: 'Vegan', caption: 'No animal products' },
-  [DietType.PESCATARIAN]: { emoji: '🐟', label: 'Pescatarian', caption: 'Fish ok, no other meat' },
-  [DietType.HALAL_FRIENDLY]: { emoji: '☪️', label: 'Halal-friendly', caption: 'No pork, no alcohol' },
+export const DIET_COPY: Record<
+  DietType,
+  { emoji: string; label: string; caption: string }
+> = {
+  [DietType.NONE]: {
+    emoji: '🍽️',
+    label: 'No restrictions',
+    caption: 'Show me everything',
+  },
+  [DietType.VEGETARIAN]: {
+    emoji: '🥗',
+    label: 'Vegetarian',
+    caption: 'No meat, poultry or seafood',
+  },
+  [DietType.VEGAN]: {
+    emoji: '🌱',
+    label: 'Vegan',
+    caption: 'No animal products',
+  },
+  [DietType.PESCATARIAN]: {
+    emoji: '🐟',
+    label: 'Pescatarian',
+    caption: 'Fish ok, no other meat',
+  },
+  [DietType.HALAL_FRIENDLY]: {
+    emoji: '☪️',
+    label: 'Halal-friendly',
+    caption: 'No pork, no alcohol',
+  },
 };
 
 export const TAG_COPY: Record<FoodTag, { emoji: string; label: string }> = {

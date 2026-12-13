@@ -490,7 +490,12 @@ export class PlanService {
         );
       }
       const pool = poolByType.get(typeId)!;
-      const base = { planId: plan.id, date: plan.date, typeId, previousMealId: plan.meal.id };
+      const base = {
+        planId: plan.id,
+        date: plan.date,
+        typeId,
+        previousMealId: plan.meal.id,
+      };
 
       if (pool.length === 0) {
         await manager.remove(plan);

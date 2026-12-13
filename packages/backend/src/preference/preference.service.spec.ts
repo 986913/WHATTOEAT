@@ -5,14 +5,24 @@ import { EMPTY_EXCLUSIONS } from './preference.rules';
 
 const NUTS = FoodTag.NUTS;
 
+type Stored = { id?: number } & Record<string, unknown>;
+type Meal = {
+  id: number;
+  name: string;
+  imageUrl: string;
+  creator: { id: number } | null;
+};
+type Where = { where: { id?: unknown; tag?: unknown } };
+type Matcher = { _value: unknown[] };
+
 function build(opts: { enabled?: boolean | string } = {}) {
   const enabled = opts.enabled ?? true;
-  let stored: any = null;
+  let stored: Stored | null = null;
   const ingredients = [
     { id: 1, name: 'Coriander' },
     { id: 2, name: 'Pork belly' },
   ];
-  const meals: any[] = [
+  const meals: Meal[] = [
     { id: 10, name: 'Public', imageUrl: 'p.png', creator: null },
     { id: 11, name: 'Mine', imageUrl: 'm.png', creator: { id: 1 } },
     { id: 12, name: 'Theirs', imageUrl: 't.png', creator: { id: 2 } },
@@ -20,26 +30,28 @@ function build(opts: { enabled?: boolean | string } = {}) {
   const tagRows = [{ ingredientId: 2, tag: FoodTag.PORK }];
 
   const prefRepo = {
-    findOne: jest.fn(async () => stored),
-    save: jest.fn(async (e: any) => {
+    findOne: jest.fn(() => Promise.resolve(stored)),
+    save: jest.fn((e: Record<string, unknown>) => {
       stored = { id: 5, ...e };
-      return stored;
+      return Promise.resolve(stored);
     }),
   };
   const ingredientRepo = {
-    find: jest.fn(async ({ where }: any) => {
-      const ids: number[] = where.id._value;
-      return ingredients.filter((i) => ids.includes(i.id));
+    find: jest.fn(({ where }: Where) => {
+      const ids = (where.id as Matcher)._value as number[];
+      return Promise.resolve(ingredients.filter((i) => ids.includes(i.id)));
     }),
   };
   const mealRepo = {
-    findOne: jest.fn(async ({ where }: any) =>
-      meals.find((m) => m.id === where.id) ?? null,
+    findOne: jest.fn(({ where }: Where) =>
+      Promise.resolve(meals.find((m) => m.id === where.id) ?? null),
     ),
   };
   const tagRepo = {
-    find: jest.fn(async ({ where }: any) =>
-      tagRows.filter((r) => where.tag._value.includes(r.tag)),
+    find: jest.fn(({ where }: Where) =>
+      Promise.resolve(
+        tagRows.filter((r) => (where.tag as Matcher)._value.includes(r.tag)),
+      ),
     ),
   };
   const config = { get: jest.fn(() => enabled) };
@@ -53,7 +65,7 @@ function build(opts: { enabled?: boolean | string } = {}) {
   return { service, prefRepo, ingredientRepo, mealRepo, tagRepo, config };
 }
 
-const dto = (over: any = {}) => ({
+const dto = (over: Record<string, unknown> = {}) => ({
   dietType: DietType.NONE,
   avoidTags: [],
   avoidIngredientIds: [],

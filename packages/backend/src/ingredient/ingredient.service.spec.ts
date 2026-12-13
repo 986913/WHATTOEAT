@@ -7,7 +7,9 @@ import { FoodTag } from 'src/preference/preference.constants';
 
 describe('IngredientService', () => {
   let service: IngredientService;
-  let repo: Record<string, jest.Mock>;
+  let repo: Record<string, jest.Mock> & {
+    save: jest.Mock<Promise<unknown>, [{ tagLinks: unknown }]>;
+  };
   let qb: { where: jest.Mock; leftJoinAndSelect: jest.Mock; getOne: jest.Mock };
   let slack: { notify: jest.Mock };
 
@@ -23,8 +25,10 @@ describe('IngredientService', () => {
     repo = {
       find: jest.fn(),
       findOne: jest.fn(),
-      create: jest.fn((x) => x),
-      save: jest.fn((x) => Promise.resolve({ id: 10, ...x })),
+      create: jest.fn((x: unknown) => x),
+      save: jest.fn((x: { tagLinks: unknown }) =>
+        Promise.resolve({ id: 10, ...x }),
+      ),
       delete: jest.fn(),
       createQueryBuilder: jest.fn().mockReturnValue(qb),
     };

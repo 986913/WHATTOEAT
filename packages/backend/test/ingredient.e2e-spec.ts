@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import {
+  ExecutionContext,
+  INestApplication,
+  ValidationPipe,
+} from '@nestjs/common';
 import * as request from 'supertest';
 import { IngredientController } from '../src/ingredient/ingredient.controller';
 import { IngredientService } from '../src/ingredient/ingredient.service';
@@ -15,8 +19,8 @@ const mockIngredientService = {
 
 // non-admin user; AdminGuard is NOT overridden so it really runs
 const mockJwtGuard = {
-  canActivate: jest.fn((context) => {
-    const req = context.switchToHttp().getRequest();
+  canActivate: jest.fn((context: ExecutionContext) => {
+    const req = context.switchToHttp().getRequest<{ user?: unknown }>();
     req.user = { userID: 7, userNAME: 'alice', roles: [], isAdmin: false };
     return true;
   }),

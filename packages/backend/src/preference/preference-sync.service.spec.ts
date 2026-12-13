@@ -39,7 +39,9 @@ describe('PreferenceSyncService', () => {
       replaceConflictingSavedPlans: jest.fn().mockResolvedValue(sync),
       getEligibleMealsByType: jest.fn(),
     };
-    dataSource = { transaction: jest.fn((cb) => cb(manager)) };
+    dataSource = {
+      transaction: jest.fn((cb: (m: unknown) => unknown) => cb(manager)),
+    };
     service = new PreferenceSyncService(
       dataSource as never,
       prefs as never,

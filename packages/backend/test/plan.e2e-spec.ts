@@ -196,7 +196,12 @@ describe('PlanController (e2e)', () => {
   // ─────────────────────────────────────────────────
   describe('PUT /api/v1/plans/me/slot', () => {
     it('passes userID and the DTO to the service', async () => {
-      const slot = { date: '2026-03-16', typeId: 1, mealId: 5, mealName: 'Toast' };
+      const slot = {
+        date: '2026-03-16',
+        typeId: 1,
+        mealId: 5,
+        mealName: 'Toast',
+      };
       mockPlanService.upsertSlot.mockResolvedValue(slot);
 
       const res = await request(app.getHttpServer())

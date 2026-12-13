@@ -72,7 +72,9 @@ function createMockQueryBuilder(resultData: any[] = []) {
     skip: jest.fn().mockReturnThis(),
     take: jest.fn().mockReturnThis(),
     getMany: jest.fn().mockResolvedValue(resultData),
-    getManyAndCount: jest.fn().mockResolvedValue([resultData, resultData.length]),
+    getManyAndCount: jest
+      .fn()
+      .mockResolvedValue([resultData, resultData.length]),
     delete: jest.fn().mockReturnThis(),
     from: jest.fn().mockReturnThis(),
     execute: jest.fn().mockResolvedValue({ affected: 1 }),
@@ -148,8 +150,16 @@ describe('PlanService', () => {
       userRepo.findOne.mockResolvedValue(user);
 
       const meals = [
-        makeMeal({ id: 1, name: 'Oatmeal', ingredients: [{ id: 1, name: 'Oats' }] as any }),
-        makeMeal({ id: 2, name: 'Pancakes', ingredients: [{ id: 2, name: 'Flour' }] as any }),
+        makeMeal({
+          id: 1,
+          name: 'Oatmeal',
+          ingredients: [{ id: 1, name: 'Oats' }] as any,
+        }),
+        makeMeal({
+          id: 2,
+          name: 'Pancakes',
+          ingredients: [{ id: 2, name: 'Flour' }] as any,
+        }),
       ];
       const qb = createMockQueryBuilder(meals);
       mealRepo.createQueryBuilder.mockReturnValue(qb);
@@ -185,7 +195,9 @@ describe('PlanService', () => {
       const result = await service.generateWeeklyPreview(1, '2026-03-16');
 
       expect(result.draftPlans).toHaveLength(21);
-      expect(result.draftPlans.every((p) => p.noMatch === true && p.mealId === null)).toBe(true);
+      expect(
+        result.draftPlans.every((p) => p.noMatch === true && p.mealId === null),
+      ).toBe(true);
     });
 
     it('returns noMatch slots for a fully filtered type and real meals for others', async () => {
@@ -196,14 +208,16 @@ describe('PlanService', () => {
       });
       mealRepo.createQueryBuilder.mockImplementation(() => {
         const qb = createMockQueryBuilder([]);
-        qb.where.mockImplementation((_sql: string, params: { typeId: number }) => {
-          qb.getMany.mockResolvedValue(
-            params.typeId === 1
-              ? [makeMeal({ id: 1 })]
-              : [makeMeal({ id: 10 + params.typeId })],
-          );
-          return qb;
-        });
+        qb.where.mockImplementation(
+          (_sql: string, params: { typeId: number }) => {
+            qb.getMany.mockResolvedValue(
+              params.typeId === 1
+                ? [makeMeal({ id: 1 })]
+                : [makeMeal({ id: 10 + params.typeId })],
+            );
+            return qb;
+          },
+        );
         return qb;
       });
 
@@ -211,10 +225,14 @@ describe('PlanService', () => {
 
       const breakfast = result.draftPlans.filter((p) => p.typeId === 1);
       expect(breakfast).toHaveLength(7);
-      expect(breakfast.every((p) => p.noMatch === true && p.mealId === null)).toBe(true);
+      expect(
+        breakfast.every((p) => p.noMatch === true && p.mealId === null),
+      ).toBe(true);
       const others = result.draftPlans.filter((p) => p.typeId !== 1);
       expect(others).toHaveLength(14);
-      expect(others.every((p) => typeof p.mealId === 'number' && !p.noMatch)).toBe(true);
+      expect(
+        others.every((p) => typeof p.mealId === 'number' && !p.noMatch),
+      ).toBe(true);
       expect(preferenceService.resolveExclusions).toHaveBeenCalledTimes(1);
       expect(preferenceService.resolveExclusions).toHaveBeenCalledWith(1);
     });
@@ -245,7 +263,9 @@ describe('PlanService', () => {
     it('should generate consecutive dates starting from the given startDate', async () => {
       userRepo.findOne.mockResolvedValue(makeUser());
       const meals = [makeMeal()];
-      mealRepo.createQueryBuilder.mockReturnValue(createMockQueryBuilder(meals));
+      mealRepo.createQueryBuilder.mockReturnValue(
+        createMockQueryBuilder(meals),
+      );
 
       const result = await service.generateWeeklyPreview(1, '2026-01-01');
       const dates = [...new Set(result.draftPlans.map((p) => p.date))].sort();
@@ -267,9 +287,15 @@ describe('PlanService', () => {
   describe('getRandomReplacementMeal', () => {
     it('should return a meal for the given typeId', async () => {
       const meals = [
-        makeMeal({ id: 5, name: 'Salad', ingredients: [{ id: 3, name: 'Lettuce' }] as any }),
+        makeMeal({
+          id: 5,
+          name: 'Salad',
+          ingredients: [{ id: 3, name: 'Lettuce' }] as any,
+        }),
       ];
-      mealRepo.createQueryBuilder.mockReturnValue(createMockQueryBuilder(meals));
+      mealRepo.createQueryBuilder.mockReturnValue(
+        createMockQueryBuilder(meals),
+      );
 
       const result = await service.getRandomReplacementMeal(2);
 
@@ -280,7 +306,9 @@ describe('PlanService', () => {
 
     it('should exclude the specified meal in memory', async () => {
       const meals = [makeMeal({ id: 5 }), makeMeal({ id: 10, name: 'Other' })];
-      mealRepo.createQueryBuilder.mockReturnValue(createMockQueryBuilder(meals));
+      mealRepo.createQueryBuilder.mockReturnValue(
+        createMockQueryBuilder(meals),
+      );
 
       const result = await service.getRandomReplacementMeal(1, 5);
 
@@ -335,7 +363,9 @@ describe('PlanService', () => {
 
     it('should not have a date field in the result', async () => {
       const meals = [makeMeal({ id: 1 })];
-      mealRepo.createQueryBuilder.mockReturnValue(createMockQueryBuilder(meals));
+      mealRepo.createQueryBuilder.mockReturnValue(
+        createMockQueryBuilder(meals),
+      );
 
       const result = await service.getRandomReplacementMeal(1);
 
@@ -368,7 +398,10 @@ describe('PlanService', () => {
     });
 
     it('resolves exclusions itself when none are passed', async () => {
-      cacheManager.get.mockResolvedValue([makeMeal({ id: 1 }), makeMeal({ id: 2 })]);
+      cacheManager.get.mockResolvedValue([
+        makeMeal({ id: 1 }),
+        makeMeal({ id: 2 }),
+      ]);
       preferenceService.resolveExclusions.mockResolvedValue({
         excludedIngredientIds: new Set<number>(),
         hiddenMealIds: new Set([2]),
@@ -444,14 +477,18 @@ describe('PlanService', () => {
         makeMeal({ id: 5, types: [breakfast], creator: makeUser({ id: 2 }) }),
       );
 
-      await expect(service.upsertSlot(1, dto)).rejects.toThrow(NotFoundException);
+      await expect(service.upsertSlot(1, dto)).rejects.toThrow(
+        NotFoundException,
+      );
       expect(planRepo.save).not.toHaveBeenCalled();
     });
 
     it('404s when the meal does not exist', async () => {
       mealRepo.findOne.mockResolvedValue(null);
 
-      await expect(service.upsertSlot(1, dto)).rejects.toThrow(NotFoundException);
+      await expect(service.upsertSlot(1, dto)).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('400s when the meal is not allowed for the type', async () => {
@@ -518,7 +555,12 @@ describe('PlanService', () => {
       userRepo.findOne.mockResolvedValue(null);
 
       await expect(
-        service.create({ date: '2026-03-16', typeId: 1, mealId: 1, userId: 999 }),
+        service.create({
+          date: '2026-03-16',
+          typeId: 1,
+          mealId: 1,
+          userId: 999,
+        }),
       ).rejects.toThrow(NotFoundException);
     });
 
@@ -552,9 +594,9 @@ describe('PlanService', () => {
   // ─────────────────────────────────────────────────
   describe('commitWeeklyPlans', () => {
     it('should throw BadRequestException when plans array is empty', async () => {
-      await expect(
-        service.commitWeeklyPlans(1, { plans: [] }),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.commitWeeklyPlans(1, { plans: [] })).rejects.toThrow(
+        BadRequestException,
+      );
     });
 
     it('should execute within a transaction', async () => {
@@ -564,9 +606,10 @@ describe('PlanService', () => {
 
       const mockManager = {
         findOne: jest.fn().mockResolvedValue(user),
-        find: jest.fn()
+        find: jest
+          .fn()
           .mockResolvedValueOnce([breakfast]) // types
-          .mockResolvedValueOnce([meal]),      // meals
+          .mockResolvedValueOnce([meal]), // meals
         createQueryBuilder: jest.fn(),
         create: jest.fn((_, data) => data),
         save: jest.fn().mockResolvedValue([]),
@@ -585,9 +628,7 @@ describe('PlanService', () => {
       dataSource.transaction.mockImplementation(async (cb) => cb(mockManager));
 
       const result = await service.commitWeeklyPlans(1, {
-        plans: [
-          { date: '2026-03-16', typeId: 1, mealId: 1 },
-        ],
+        plans: [{ date: '2026-03-16', typeId: 1, mealId: 1 }],
       });
 
       expect(dataSource.transaction).toHaveBeenCalledTimes(1);
@@ -597,7 +638,8 @@ describe('PlanService', () => {
     it('should throw BadRequestException for invalid typeId or mealId', async () => {
       const mockManager = {
         findOne: jest.fn().mockResolvedValue(makeUser()),
-        find: jest.fn()
+        find: jest
+          .fn()
           .mockResolvedValueOnce([]) // no matching types
           .mockResolvedValueOnce([]), // no matching meals
         createQueryBuilder: jest.fn().mockReturnValue({
@@ -627,8 +669,9 @@ describe('PlanService', () => {
 
       const mockManager = {
         findOne: jest.fn().mockResolvedValue(makeUser()),
-        find: jest.fn()
-          .mockResolvedValueOnce([dinner])             // requested type = dinner
+        find: jest
+          .fn()
+          .mockResolvedValueOnce([dinner]) // requested type = dinner
           .mockResolvedValueOnce([breakfastOnlyMeal]), // but meal only supports breakfast
         createQueryBuilder: jest.fn().mockReturnValue({
           delete: jest.fn().mockReturnThis(),
@@ -665,10 +708,12 @@ describe('PlanService', () => {
 
       const mockManager = {
         findOne: jest.fn().mockResolvedValue(makeUser()),
-        find: jest.fn()
+        find: jest
+          .fn()
           .mockResolvedValueOnce([breakfast])
           .mockResolvedValueOnce([meal]),
-        createQueryBuilder: jest.fn()
+        createQueryBuilder: jest
+          .fn()
           .mockReturnValueOnce(deleteQb)
           .mockReturnValueOnce(selectQb),
         create: jest.fn((_, data) => data),
@@ -715,7 +760,14 @@ describe('PlanService', () => {
       const qb = createMockQueryBuilder(plans);
       planRepo.createQueryBuilder.mockReturnValue(qb);
 
-      const result = await service.findByUser(1, undefined, undefined, 'DESC', 1, 10);
+      const result = await service.findByUser(
+        1,
+        undefined,
+        undefined,
+        'DESC',
+        1,
+        10,
+      );
 
       expect(qb.skip).toHaveBeenCalledWith(0);
       expect(qb.take).toHaveBeenCalledWith(10);
@@ -731,15 +783,27 @@ describe('PlanService', () => {
 
       await service.findByUser(1, '2026-01-01', '2026-01-31');
 
-      expect(qb.andWhere).toHaveBeenCalledWith('plan.date >= :from', { from: '2026-01-01' });
-      expect(qb.andWhere).toHaveBeenCalledWith('plan.date <= :to', { to: '2026-01-31' });
+      expect(qb.andWhere).toHaveBeenCalledWith('plan.date >= :from', {
+        from: '2026-01-01',
+      });
+      expect(qb.andWhere).toHaveBeenCalledWith('plan.date <= :to', {
+        to: '2026-01-31',
+      });
     });
 
     it('should apply meal name filter', async () => {
       const qb = createMockQueryBuilder([]);
       planRepo.createQueryBuilder.mockReturnValue(qb);
 
-      await service.findByUser(1, undefined, undefined, undefined, undefined, undefined, 'chicken');
+      await service.findByUser(
+        1,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        'chicken',
+      );
 
       expect(qb.andWhere).toHaveBeenCalledWith('meal.name LIKE :mealName', {
         mealName: '%chicken%',
@@ -757,16 +821,24 @@ describe('PlanService', () => {
       hiddenMealIds: new Set<number>(),
     };
     const tomorrow = '2999-01-01';
-    let manager: { getRepository: jest.Mock; save: jest.Mock; remove: jest.Mock };
+    let manager: {
+      getRepository: jest.Mock;
+      save: jest.Mock;
+      remove: jest.Mock;
+    };
     let txPlanRepo: { find: jest.Mock };
 
-    const makePlan = (id: number, date: string, typeId: number, meal: MealEntity) =>
-      ({ id, date, type: makeType({ id: typeId }), meal }) as any;
+    const makePlan = (
+      id: number,
+      date: string,
+      typeId: number,
+      meal: MealEntity,
+    ) => ({ id, date, type: makeType({ id: typeId }), meal }) as any;
 
     const withPool = (typeId: number, pool: MealEntity[]) =>
-      jest.spyOn(service, 'getEligibleMealsByType').mockImplementation(async (t) =>
-        t === typeId ? pool : [],
-      );
+      jest
+        .spyOn(service, 'getEligibleMealsByType')
+        .mockImplementation(async (t) => (t === typeId ? pool : []));
 
     beforeEach(() => {
       txPlanRepo = { find: jest.fn() };
@@ -779,14 +851,26 @@ describe('PlanService', () => {
 
     it('replaces a conflicting future plan and reports it', async () => {
       txPlanRepo.find.mockResolvedValue([
-        makePlan(10, tomorrow, 2, makeMeal({ id: 3, ingredients: [pork] as any })),
+        makePlan(
+          10,
+          tomorrow,
+          2,
+          makeMeal({ id: 3, ingredients: [pork] as any }),
+        ),
       ]);
       withPool(2, [makeMeal({ id: 5, name: 'Salad' })]);
 
-      const result = await service.replaceConflictingSavedPlans(1, exclusions, manager as any);
+      const result = await service.replaceConflictingSavedPlans(
+        1,
+        exclusions,
+        manager as any,
+      );
 
       expect(manager.save).toHaveBeenCalledWith(
-        expect.objectContaining({ id: 10, meal: expect.objectContaining({ id: 5 }) }),
+        expect.objectContaining({
+          id: 10,
+          meal: expect.objectContaining({ id: 5 }),
+        }),
       );
       expect(result.replacedPlans).toBe(1);
       expect(result.removedPlans).toBe(0);
@@ -796,7 +880,12 @@ describe('PlanService', () => {
           date: tomorrow,
           typeId: 2,
           previousMealId: 3,
-          newMeal: expect.objectContaining({ date: tomorrow, typeId: 2, mealId: 5, mealName: 'Salad' }),
+          newMeal: expect.objectContaining({
+            date: tomorrow,
+            typeId: 2,
+            mealId: 5,
+            mealName: 'Salad',
+          }),
         },
       ]);
     });
@@ -804,7 +893,11 @@ describe('PlanService', () => {
     it('ignores past plans', async () => {
       txPlanRepo.find.mockResolvedValue([]);
 
-      const result = await service.replaceConflictingSavedPlans(1, exclusions, manager as any);
+      const result = await service.replaceConflictingSavedPlans(
+        1,
+        exclusions,
+        manager as any,
+      );
 
       const where = txPlanRepo.find.mock.calls[0][0].where;
       expect(where.user).toEqual({ id: 1 });
@@ -812,15 +905,28 @@ describe('PlanService', () => {
       expect(where.date._value).toBe(require('dayjs')().format('YYYY-MM-DD'));
       expect(manager.save).not.toHaveBeenCalled();
       expect(manager.remove).not.toHaveBeenCalled();
-      expect(result).toEqual({ replacedPlans: 0, removedPlans: 0, replacements: [] });
+      expect(result).toEqual({
+        replacedPlans: 0,
+        removedPlans: 0,
+        replacements: [],
+      });
     });
 
     it('removes the row when no eligible meal exists', async () => {
-      const plan = makePlan(10, tomorrow, 2, makeMeal({ id: 3, ingredients: [pork] as any }));
+      const plan = makePlan(
+        10,
+        tomorrow,
+        2,
+        makeMeal({ id: 3, ingredients: [pork] as any }),
+      );
       txPlanRepo.find.mockResolvedValue([plan]);
       withPool(2, []);
 
-      const result = await service.replaceConflictingSavedPlans(1, exclusions, manager as any);
+      const result = await service.replaceConflictingSavedPlans(
+        1,
+        exclusions,
+        manager as any,
+      );
 
       expect(manager.remove).toHaveBeenCalledWith(plan);
       expect(manager.save).not.toHaveBeenCalled();
@@ -857,12 +963,22 @@ describe('PlanService', () => {
     });
 
     it('returns zeros when nothing conflicts', async () => {
-      txPlanRepo.find.mockResolvedValue([makePlan(10, tomorrow, 2, makeMeal({ id: 4 }))]);
+      txPlanRepo.find.mockResolvedValue([
+        makePlan(10, tomorrow, 2, makeMeal({ id: 4 })),
+      ]);
       const spy = jest.spyOn(service, 'getEligibleMealsByType');
 
-      const result = await service.replaceConflictingSavedPlans(1, exclusions, manager as any);
+      const result = await service.replaceConflictingSavedPlans(
+        1,
+        exclusions,
+        manager as any,
+      );
 
-      expect(result).toEqual({ replacedPlans: 0, removedPlans: 0, replacements: [] });
+      expect(result).toEqual({
+        replacedPlans: 0,
+        removedPlans: 0,
+        replacements: [],
+      });
       expect(spy).not.toHaveBeenCalled();
       expect(manager.save).not.toHaveBeenCalled();
     });

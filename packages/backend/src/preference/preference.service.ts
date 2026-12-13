@@ -175,8 +175,7 @@ export class PreferenceService {
       );
     }
 
-    const row =
-      (await this.findRow(userId, manager)) ?? this.newRow(userId);
+    const row = (await this.findRow(userId, manager)) ?? this.newRow(userId);
     row.dietType = dto.dietType;
     // preferenceId (when known) completes the composite PK so retained tags
     // match existing rows instead of insert + orphan-delete churn
@@ -202,8 +201,7 @@ export class PreferenceService {
     if (!meal || (meal.creator && meal.creator.id !== userId)) {
       throw new NotFoundException(`Meal ${mealId} not found`);
     }
-    const row =
-      (await this.findRow(userId, manager)) ?? this.newRow(userId);
+    const row = (await this.findRow(userId, manager)) ?? this.newRow(userId);
     if (!row.hiddenMeals.some((m) => m.id === mealId)) {
       row.hiddenMeals = [...row.hiddenMeals, meal];
       await this.prefs(manager).save(row);
