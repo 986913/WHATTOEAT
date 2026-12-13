@@ -8,14 +8,12 @@ import type { PreferenceOptions, PreferencesView } from '../api/preferences';
 jest.mock('../utils/axios', () => ({ __esModule: true, default: {} }));
 
 const options: PreferenceOptions = {
-  enabled: true,
   dietTypes: [],
   tags: [{ value: 'beef', emoji: '🐄', label: 'Beef' }],
 };
 const prefs: PreferencesView = {
   dietType: 'none',
   avoidTags: ['beef'],
-  avoidIngredients: [],
   hiddenMeals: [],
   onboardingCompletedAt: '2026-12-01T00:00:00.000Z',
 };
@@ -67,12 +65,8 @@ describe('MealFormModal avoid warning', () => {
     expect(onSubmit).toHaveBeenCalled();
   });
 
-  test('hidden when nothing avoided or flag off', () => {
-    const { unmount } = renderForm([2]);
-    expect(screen.queryByText(/which you avoid/)).toBeNull();
-    unmount();
-    usePreferencesStore.setState({ options: { ...options, enabled: false } });
-    renderForm([1]);
+  test('hidden when nothing avoided', () => {
+    renderForm([2]);
     expect(screen.queryByText(/which you avoid/)).toBeNull();
   });
 });
@@ -93,11 +87,5 @@ describe('AiGenerateModal', () => {
     expect(btn).toBeEnabled();
     await userEvent.click(btn);
     expect(onGenerate).toHaveBeenCalledWith('');
-  });
-
-  test('helper hidden when flag off', () => {
-    usePreferencesStore.setState({ options: { ...options, enabled: false } });
-    render(<AiGenerateModal isLoading={false} onGenerate={jest.fn()} onClose={jest.fn()} />);
-    expect(screen.queryByText(/saved preferences are always applied/)).toBeNull();
   });
 });

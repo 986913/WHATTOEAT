@@ -29,14 +29,12 @@ const tomorrow = dayjs().add(1, 'day').format('YYYY-MM-DD');
 const later = dayjs().add(4, 'day').format('YYYY-MM-DD');
 
 const options: api.PreferenceOptions = {
-  enabled: true,
   dietTypes: [{ value: 'none', emoji: '🍽️', label: 'No restrictions', caption: '', excludedTags: [] }],
   tags: [],
 };
 const prefs: api.PreferencesView = {
   dietType: 'none',
   avoidTags: [],
-  avoidIngredients: [],
   hiddenMeals: [],
   onboardingCompletedAt: '2026-12-01T00:00:00.000Z',
 };
@@ -241,19 +239,6 @@ test('a date missing a meal type shows a no-match card for it', async () => {
     await screen.findByText('No meals match your preferences for breakfast'),
   ).toBeInTheDocument();
   expect(cardNames()).toHaveLength(5);
-});
-
-test('with the flag off a missing meal type renders no no-match card', async () => {
-  usePreferencesStore.setState({ options: { ...options, enabled: false } });
-  mockedAxios.get.mockResolvedValue({ data: SAVED.filter((_, i) => i !== 0) });
-  render(
-    <MemoryRouter>
-      <WeekPlans />
-    </MemoryRouter>,
-  );
-
-  await waitFor(() => expect(cardNames()).toHaveLength(5));
-  expect(screen.queryByText(/No meals match/)).not.toBeInTheDocument();
 });
 
 const previewWith = (draftPlans: api.DraftPlan[]) => {

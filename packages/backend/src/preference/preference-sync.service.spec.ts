@@ -15,14 +15,12 @@ const lockArgs = (userId: number) => [
 const view = {
   dietType: DietType.NONE,
   avoidTags: [] as FoodTag[],
-  avoidIngredients: [],
   hiddenMeals: [{ id: 9, name: 'x', imageUrl: '' }],
   onboardingCompletedAt: null,
 };
 const dto = {
   dietType: DietType.NONE,
   avoidTags: [] as FoodTag[],
-  avoidIngredientIds: [],
 };
 
 describe('PreferenceSyncService', () => {

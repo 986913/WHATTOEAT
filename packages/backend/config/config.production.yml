@@ -14,5 +14,3 @@ redis:
 google:
   callbackUrl: https://api.mealdice.com/api/v1/auth/google/callback
   frontendUrl: https://mealdice.com
-preferences:
-  enabled: true

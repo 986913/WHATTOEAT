@@ -367,7 +367,7 @@ export default function WeekPlans() {
     await startGeneration(preference, tomorrow);
   };
 
-  const { enabled: prefsEnabled, dismissUndo, onHideFor, isHiding, undoToast } = useHideMeal({
+  const { dismissUndo, onHideFor, isHiding, undoToast } = useHideMeal({
     plans: draftPlans,
     setPlans: setDraftPlans,
     isSaved,
@@ -537,10 +537,7 @@ export default function WeekPlans() {
               </div>
 
               <div className='wk-day-card-meals'>
-                {(prefsEnabled
-                  ? withNoMatchSlots(date, plans)
-                  : [...plans].sort((a, b) => a.typeId - b.typeId)
-                ).map((p) => {
+                {withNoMatchSlots(date, plans).map((p) => {
                   const t = getMealType(p.typeId);
                   const key = `${p.date}-${p.typeId}`;
                   const isReplacing = replacingKey === key;

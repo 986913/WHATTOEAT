@@ -23,7 +23,6 @@ const mockedApi = api as jest.Mocked<typeof api>;
 const mockedAxios = axios as jest.Mocked<typeof axios>;
 
 const options: api.PreferenceOptions = {
-  enabled: true,
   dietTypes: [
     { value: 'none', emoji: '🍽️', label: 'No restrictions', caption: '', excludedTags: [] },
     { value: 'vegan', emoji: '🌱', label: 'Vegan', caption: '', excludedTags: [] },
@@ -38,7 +37,6 @@ const options: api.PreferenceOptions = {
 const basePrefs: api.PreferencesView = {
   dietType: 'none',
   avoidTags: ['nuts'],
-  avoidIngredients: [],
   hiddenMeals: [
     { id: 7, name: 'Pork Stir Fry', imageUrl: 'http://img/7.jpg' },
     { id: 8, name: 'Shrimp Tacos', imageUrl: 'http://img/8.jpg' },
@@ -91,7 +89,6 @@ test('autosaves a diet change', async () => {
   expect(mockedApi.savePreferences).toHaveBeenCalledWith({
     dietType: 'vegan',
     avoidTags: ['nuts'],
-    avoidIngredientIds: [],
   });
   expect(await screen.findByText('✓ Saved')).toBeInTheDocument();
   expect(usePreferencesStore.getState().prefs?.dietType).toBe('vegan');
@@ -119,7 +116,6 @@ test('rapid clicks send one save at a time, then only the latest state', async (
   expect(mockedApi.savePreferences).toHaveBeenLastCalledWith({
     dietType: 'none',
     avoidTags: ['nuts', 'pork'],
-    avoidIngredientIds: [],
   });
 
   const result = (tags: api.FoodTag[]) => ({
@@ -135,7 +131,6 @@ test('rapid clicks send one save at a time, then only the latest state', async (
   expect(mockedApi.savePreferences).toHaveBeenLastCalledWith({
     dietType: 'none',
     avoidTags: ['pork', 'beef'],
-    avoidIngredientIds: [],
   });
   expect(screen.queryByText('✓ Saved')).not.toBeInTheDocument();
 
@@ -234,11 +229,4 @@ test('Show again unhides a meal', async () => {
   expect(mockedApi.unhideMeal).toHaveBeenCalledWith(7);
   expect(screen.getByText('Hidden meals (1)')).toBeInTheDocument();
   expect(screen.getByText('Shrimp Tacos')).toBeInTheDocument();
-});
-
-test('shows a note and no pickers when the flag is off', async () => {
-  usePreferencesStore.setState({ options: { ...options, enabled: false } });
-  renderPage();
-  expect(await screen.findByText('Food preferences are not available yet.')).toBeInTheDocument();
-  expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
 });

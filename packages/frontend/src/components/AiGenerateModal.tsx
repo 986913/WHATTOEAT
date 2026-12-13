@@ -1,7 +1,6 @@
 import '../styles/components/AiGenerateModal.css';
 import { useState } from 'react';
 import { Spinner } from 'react-bootstrap';
-import { usePreferencesStore } from '../store/usePreferencesStore';
 
 interface AiGenerateModalProps {
   isLoading: boolean;
@@ -15,7 +14,6 @@ export default function AiGenerateModal({
   onClose,
 }: AiGenerateModalProps) {
   const [preference, setPreference] = useState('');
-  const prefsEnabled = usePreferencesStore((s) => !!s.options?.enabled);
 
   const handleGenerate = () => {
     if (isLoading) return;
@@ -38,12 +36,10 @@ export default function AiGenerateModal({
         <p className='ai-modal-subtitle'>
           Describe what you're in the mood for — any language is fine
         </p>
-        {prefsEnabled && (
-          <p className='ai-modal-subtitle'>
-            Your saved preferences are always applied. Add anything extra for
-            this week.
-          </p>
-        )}
+        <p className='ai-modal-subtitle'>
+          Your saved preferences are always applied. Add anything extra for
+          this week.
+        </p>
 
         <textarea
           className='ai-modal-textarea'

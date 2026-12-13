@@ -13,7 +13,7 @@ jest.mock('../components/SidebarNav', () => () => <div />);
 jest.mock('../components/HeaderNav', () => () => <div />);
 
 const mockedAxios = axios as jest.Mocked<typeof axios>;
-const options = { enabled: true, dietTypes: [], tags: [] } as PreferenceOptions;
+const options = { dietTypes: [], tags: [] } as PreferenceOptions;
 const prefs = (done: string | null) =>
   ({ onboardingCompletedAt: done }) as PreferencesView;
 
@@ -71,8 +71,8 @@ test('does not navigate to /signin when load() rejects', async () => {
 test('does not reload preferences on in-layout navigation', async () => {
   const load = jest.fn().mockResolvedValue(undefined);
   usePreferencesStore.setState({
-    options: { ...options, enabled: false },
-    prefs: prefs(null),
+    options,
+    prefs: prefs('2026-12-01T00:00:00.000Z'),
     loaded: true,
     load,
   });
@@ -82,20 +82,6 @@ test('does not reload preferences on in-layout navigation', async () => {
   expect(await screen.findByText('Other')).toBeInTheDocument();
   await waitFor(() => expect(mockedAxios.get).toHaveBeenCalledTimes(2));
   expect(load).toHaveBeenCalledTimes(1);
-});
-
-test('does not redirect when the feature flag is off', async () => {
-  const load = jest.fn().mockResolvedValue(undefined);
-  usePreferencesStore.setState({
-    options: { ...options, enabled: false },
-    prefs: prefs(null),
-    loaded: true,
-    load,
-  });
-  renderLayout();
-  await waitFor(() => expect(load).toHaveBeenCalled());
-  expect(screen.getByText(/Today/)).toBeInTheDocument();
-  expect(screen.queryByText('Onboarding')).toBeNull();
 });
 
 test("logging out clears the previous user's preferences", async () => {

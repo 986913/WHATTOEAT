@@ -2,7 +2,6 @@ import '../styles/components/MealCard.css';
 import { useState } from 'react';
 import { Spinner } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
-import { usePreferencesStore } from '../store/usePreferencesStore';
 
 export type Ingredient = { id: number; name: string };
 
@@ -66,8 +65,6 @@ export default function MealCard({
 }: MealCardProps) {
   const [saving, setSaving] = useState(false);
   const [imgLoaded, setImgLoaded] = useState(false);
-  // With the flag off nothing is filtered: neutral copy, no settings link
-  const prefsEnabled = usePreferencesStore((s) => !!s.options?.enabled);
 
   // ── Skeleton variant ──────────────────────────────
   if (plan.isSkeleton) {
@@ -101,12 +98,10 @@ export default function MealCard({
         </div>
         <div className='mc-body'>
           <div className='mc-nomatch-text'>
-            {prefsEnabled
-              ? `No meals match your preferences for ${typeLabel.toLowerCase()}`
-              : `No meals available for ${typeLabel.toLowerCase()}`}
+            No meals match your preferences for {typeLabel.toLowerCase()}
           </div>
           <div className='mc-nomatch-links'>
-            {prefsEnabled && <Link to='/home/preferences'>Edit preferences</Link>}
+            <Link to='/home/preferences'>Edit preferences</Link>
             <Link to='/home/mymeals'>Add your own dish</Link>
           </div>
         </div>

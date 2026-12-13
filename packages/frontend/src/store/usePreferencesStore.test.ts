@@ -5,12 +5,11 @@ jest.mock('../utils/axios', () => ({ __esModule: true, default: {} }));
 jest.mock('../api/preferences');
 const mockedApi = api as jest.Mocked<typeof api>;
 
-const options = { enabled: true, dietTypes: [], tags: [] } as api.PreferenceOptions;
+const options = { dietTypes: [], tags: [] } as api.PreferenceOptions;
 const prefsOf = (dietType: api.DietType) =>
   ({
     dietType,
     avoidTags: [],
-    avoidIngredients: [],
     hiddenMeals: [],
     onboardingCompletedAt: null,
   }) as api.PreferencesView;

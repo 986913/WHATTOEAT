@@ -24,14 +24,12 @@ export type FoodTag =
 export type PreferencesView = {
   dietType: DietType;
   avoidTags: FoodTag[];
-  avoidIngredients: { id: number; name: string }[];
   hiddenMeals: { id: number; name: string; imageUrl: string }[];
   /** ISO timestamp (serialized Date), null until onboarding is completed */
   onboardingCompletedAt: string | null;
 };
 
 export type PreferenceOptions = {
-  enabled: boolean;
   dietTypes: {
     value: DietType;
     emoji: string;
@@ -72,7 +70,6 @@ export type SyncResult = {
 export type PreferencesDraft = {
   dietType: DietType;
   avoidTags: FoodTag[];
-  avoidIngredientIds: number[];
 };
 
 export type PreferencesWithSync = {

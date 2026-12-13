@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import axios from '../../utils/axios';
 import {
   fetchMine,
   savePreferences,
@@ -18,11 +17,9 @@ import DietPicker from '../../components/preferences/DietPicker';
 import AvoidPicker from '../../components/preferences/AvoidPicker';
 import '../../styles/pages/preferences.css';
 
-type Ing = { id: number; name: string };
 type Draft = {
   dietType: DietType;
   avoidTags: FoodTag[];
-  avoidIngredients: Ing[];
 };
 
 const SAVE_ERROR = "Couldn't save your preferences. Please try again.";
@@ -30,7 +27,6 @@ const SAVE_ERROR = "Couldn't save your preferences. Please try again.";
 const fromPrefs = (p: PreferencesView): Draft => ({
   dietType: p.dietType,
   avoidTags: p.avoidTags,
-  avoidIngredients: p.avoidIngredients,
 });
 
 export default function Preferences() {
@@ -40,7 +36,6 @@ export default function Preferences() {
   // Initialised once from the store when prefs first become available.
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saved, setSaved] = useState(false);
-  const [ingredientOptions, setIngredientOptions] = useState<Ing[]>([]);
   const [unhiding, setUnhiding] = useState<number[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
 
@@ -52,17 +47,6 @@ export default function Preferences() {
   useEffect(() => {
     if (draft === null && prefs) setDraft(fromPrefs(prefs));
   }, [draft, prefs]);
-
-  useEffect(() => {
-    axios
-      .get('/ingredients')
-      .then((res) =>
-        setIngredientOptions(
-          (res.data as Ing[]).map((i) => ({ id: i.id, name: i.name })),
-        ),
-      )
-      .catch(() => undefined);
-  }, []);
 
   // Handlers change identity every render; the saver is created once and
   // reaches the latest ones through this ref.
@@ -112,11 +96,7 @@ export default function Preferences() {
     const next = { ...draft, ...patch };
     setDraft(next);
     setSaved(false);
-    saver({
-      dietType: next.dietType,
-      avoidTags: next.avoidTags,
-      avoidIngredientIds: next.avoidIngredients.map((i) => i.id),
-    });
+    saver({ dietType: next.dietType, avoidTags: next.avoidTags });
   };
 
   const showAgain = async (id: number) => {
@@ -137,15 +117,6 @@ export default function Preferences() {
         <div className='pref-sub'>
           {loadFailed ? "Couldn't load preferences." : 'Loading…'}
         </div>
-      </div>
-    );
-  }
-
-  if (!options.enabled) {
-    return (
-      <div className='pref-page'>
-        <PageHeader title='My Preferences' />
-        <div className='pref-sub'>Food preferences are not available yet.</div>
       </div>
     );
   }
@@ -176,11 +147,6 @@ export default function Preferences() {
           tagOptions={options.tags}
           avoidTags={draft.avoidTags}
           onTagsChange={(avoidTags) => change({ avoidTags })}
-          ingredientOptions={ingredientOptions}
-          avoidIngredients={draft.avoidIngredients}
-          onIngredientsChange={(avoidIngredients) =>
-            change({ avoidIngredients })
-          }
         />
       </section>
 

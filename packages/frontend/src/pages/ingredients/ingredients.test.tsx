@@ -20,7 +20,6 @@ jest.mock('../../utils/axios', () => ({
 const mockedAxios = axios as jest.Mocked<typeof axios>;
 
 const options: PreferenceOptions = {
-  enabled: true,
   dietTypes: [],
   tags: [
     { value: 'pork', emoji: '🐷', label: 'Pork' },

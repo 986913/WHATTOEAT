@@ -7,7 +7,7 @@ import { summarizePreferences } from '../utils/preferences';
 export default function FilterPill() {
   const options = usePreferencesStore((s) => s.options);
   const prefs = usePreferencesStore((s) => s.prefs);
-  if (!options?.enabled || !prefs) return null;
+  if (!options || !prefs) return null;
 
   const summary = summarizePreferences(prefs, options);
 

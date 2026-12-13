@@ -1,7 +1,6 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import { PreferenceService } from './preference.service';
 import { DietType, FoodTag } from './preference.constants';
-import { EMPTY_EXCLUSIONS } from './preference.rules';
 
 const NUTS = FoodTag.NUTS;
 
@@ -15,13 +14,8 @@ type Meal = {
 type Where = { where: { id?: unknown; tag?: unknown } };
 type Matcher = { _value: unknown[] };
 
-function build(opts: { enabled?: boolean | string } = {}) {
-  const enabled = opts.enabled ?? true;
+function build() {
   let stored: Stored | null = null;
-  const ingredients = [
-    { id: 1, name: 'Coriander' },
-    { id: 2, name: 'Pork belly' },
-  ];
   const meals: Meal[] = [
     { id: 10, name: 'Public', imageUrl: 'p.png', creator: null },
     { id: 11, name: 'Mine', imageUrl: 'm.png', creator: { id: 1 } },
@@ -36,12 +30,6 @@ function build(opts: { enabled?: boolean | string } = {}) {
       return Promise.resolve(stored);
     }),
   };
-  const ingredientRepo = {
-    find: jest.fn(({ where }: Where) => {
-      const ids = (where.id as Matcher)._value as number[];
-      return Promise.resolve(ingredients.filter((i) => ids.includes(i.id)));
-    }),
-  };
   const mealRepo = {
     findOne: jest.fn(({ where }: Where) =>
       Promise.resolve(meals.find((m) => m.id === where.id) ?? null),
@@ -54,21 +42,17 @@ function build(opts: { enabled?: boolean | string } = {}) {
       ),
     ),
   };
-  const config = { get: jest.fn(() => enabled) };
   const service = new PreferenceService(
     prefRepo as any,
-    ingredientRepo as any,
     mealRepo as any,
     tagRepo as any,
-    config as any,
   );
-  return { service, prefRepo, ingredientRepo, mealRepo, tagRepo, config };
+  return { service, prefRepo, mealRepo, tagRepo };
 }
 
 const dto = (over: Record<string, unknown> = {}) => ({
   dietType: DietType.NONE,
   avoidTags: [],
-  avoidIngredientIds: [],
   ...over,
 });
 
@@ -78,7 +62,6 @@ describe('PreferenceService', () => {
     await expect(service.getMine(1)).resolves.toEqual({
       dietType: 'none',
       avoidTags: [],
-      avoidIngredients: [],
       hiddenMeals: [],
       onboardingCompletedAt: null,
     });
@@ -91,14 +74,12 @@ describe('PreferenceService', () => {
       dto({
         dietType: DietType.VEGAN,
         avoidTags: [NUTS],
-        avoidIngredientIds: [1],
         completeOnboarding: true,
       }),
     );
     expect(prefRepo.save).toHaveBeenCalledTimes(1);
     expect(view.dietType).toBe(DietType.VEGAN);
     expect(view.avoidTags).toEqual([NUTS]);
-    expect(view.avoidIngredients).toEqual([{ id: 1, name: 'Coriander' }]);
     expect(view.onboardingCompletedAt).toBeInstanceOf(Date);
   });
 
@@ -107,14 +88,6 @@ describe('PreferenceService', () => {
     const first = await service.upsert(1, dto({ completeOnboarding: true }));
     const second = await service.upsert(1, dto({ completeOnboarding: true }));
     expect(second.onboardingCompletedAt).toBe(first.onboardingCompletedAt);
-  });
-
-  it('upsert rejects unknown ingredient ids', async () => {
-    const { service, prefRepo } = build();
-    await expect(
-      service.upsert(1, dto({ avoidIngredientIds: [1, 7, 9] })),
-    ).rejects.toThrow(new BadRequestException('Unknown ingredient ids: 7, 9'));
-    expect(prefRepo.save).not.toHaveBeenCalled();
   });
 
   it('hideMeal is idempotent', async () => {
@@ -141,15 +114,14 @@ describe('PreferenceService', () => {
     expect(view.hiddenMeals).toEqual([]);
   });
 
-  it('exclusionsFor unions tag-derived and explicit ingredient ids', async () => {
+  it('exclusionsFor maps excluded tags to ingredient ids', async () => {
     const { service } = build();
     const ex = await service.exclusionsFor({
       dietType: DietType.NONE,
       avoidTags: [FoodTag.PORK],
-      avoidIngredientIds: [1],
       hiddenMealIds: [10],
     });
-    expect([...ex.excludedIngredientIds].sort()).toEqual([1, 2]);
+    expect([...ex.excludedIngredientIds]).toEqual([2]);
     expect([...ex.hiddenMealIds]).toEqual([10]);
   });
 
@@ -158,38 +130,19 @@ describe('PreferenceService', () => {
     const ex = await service.exclusionsFor({
       dietType: DietType.NONE,
       avoidTags: [],
-      avoidIngredientIds: [1],
       hiddenMealIds: [],
     });
     expect(tagRepo.find).not.toHaveBeenCalled();
-    expect([...ex.excludedIngredientIds]).toEqual([1]);
+    expect(ex.excludedIngredientIds.size).toBe(0);
   });
 
-  it('exclusionsFor returns EMPTY_EXCLUSIONS when the flag is off', async () => {
-    const { service, tagRepo } = build({ enabled: false });
-    const ex = await service.exclusionsFor({
-      dietType: DietType.VEGAN,
-      avoidTags: [],
-      avoidIngredientIds: [1],
-      hiddenMealIds: [10],
-    });
-    expect(ex).toBe(EMPTY_EXCLUSIONS);
-    expect(tagRepo.find).not.toHaveBeenCalled();
-  });
-
-  it('treats the string "true" as enabled', () => {
-    expect(build({ enabled: 'true' }).service.isEnabled()).toBe(true);
-    expect(build({ enabled: 'false' }).service.isEnabled()).toBe(false);
-  });
-
-  it('describeForPrompt for vegetarian + nuts + Coriander', async () => {
+  it('describeForPrompt for vegetarian + nuts', async () => {
     const { service } = build();
     await service.upsert(
       1,
       dto({
         dietType: DietType.VEGETARIAN,
         avoidTags: [NUTS],
-        avoidIngredientIds: [1],
       }),
     );
     await expect(service.describeForPrompt(1)).resolves.toEqual({
@@ -202,19 +155,16 @@ describe('PreferenceService', () => {
         'fish',
         'shellfish',
       ],
-      avoidLabels: ['nuts', 'coriander'],
+      avoidLabels: ['nuts'],
     });
   });
 
-  it('describeForPrompt is null when disabled or nothing is set', async () => {
+  it('describeForPrompt is null when nothing is set', async () => {
     expect(await build().service.describeForPrompt(1)).toBeNull();
-    const off = build({ enabled: false });
-    expect(await off.service.describeForPrompt(1)).toBeNull();
   });
 
   it('getOptions lists diets and tags in order', () => {
     const o = build().service.getOptions();
-    expect(o.enabled).toBe(true);
     expect(o.dietTypes[1]).toMatchObject({
       value: 'vegetarian',
       label: 'Vegetarian',

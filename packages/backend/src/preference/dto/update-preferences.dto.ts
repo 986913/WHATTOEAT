@@ -2,7 +2,6 @@ import {
   IsArray,
   IsBoolean,
   IsEnum,
-  IsInt,
   IsOptional,
   Matches,
 } from 'class-validator';
@@ -16,10 +15,6 @@ export class UpdatePreferencesDTO {
   @IsArray()
   @IsEnum(FoodTag, { each: true })
   avoidTags: FoodTag[];
-
-  @IsArray()
-  @IsInt({ each: true })
-  avoidIngredientIds: number[];
 
   @IsOptional()
   @IsBoolean()

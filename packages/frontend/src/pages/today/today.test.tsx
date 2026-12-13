@@ -28,7 +28,6 @@ const mockedAxios = axios as jest.Mocked<typeof axios>;
 const today = dayjs().format('YYYY-MM-DD');
 
 const options: api.PreferenceOptions = {
-  enabled: true,
   dietTypes: [
     { value: 'none', emoji: '🍽️', label: 'No restrictions', caption: '', excludedTags: [] },
     { value: 'vegetarian', emoji: '🥗', label: 'Vegetarian', caption: '', excludedTags: [] },
@@ -39,7 +38,6 @@ const options: api.PreferenceOptions = {
 const prefs: api.PreferencesView = {
   dietType: 'vegetarian',
   avoidTags: ['nuts'],
-  avoidIngredients: [],
   hiddenMeals: [],
   onboardingCompletedAt: '2026-12-01T00:00:00.000Z',
 };
@@ -309,16 +307,6 @@ test('no sync toast without a sync count', async () => {
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
 
-test('with the flag off there is no pill and no 👎', async () => {
-  usePreferencesStore.setState({ options: { ...options, enabled: false } });
-  serve({});
-  renderPage();
-
-  await screen.findByText('Tofu Salad');
-  expect(screen.queryByText(/Filtered for/)).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Not for me' })).not.toBeInTheDocument();
-});
-
 const savedLunchHidden = (): api.PreferencesWithSync => ({
   preferences: prefsHidden,
   sync: {
@@ -426,14 +414,4 @@ test('a draft 👎 does not apply sync.replacements to the other draft slots', a
 
   expect(await screen.findByText('Lentil Soup')).toBeInTheDocument();
   expect(cardNames()).toEqual(['Avocado Toast', 'Lentil Soup', 'Paneer Curry']);
-});
-
-test('with the flag off a missing meal type renders no no-match card', async () => {
-  usePreferencesStore.setState({ options: { ...options, enabled: false } });
-  serve({ saved: [SAVED[0], SAVED[2]] });
-  renderPage();
-
-  await screen.findByText('Avocado Toast');
-  expect(cardNames()).toEqual(['Avocado Toast', 'Paneer Curry']);
-  expect(screen.queryByText(/No meals match/)).not.toBeInTheDocument();
 });

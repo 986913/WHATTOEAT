@@ -17,7 +17,6 @@ const mockedApi = api as jest.Mocked<typeof api>;
 const mockedAxios = axios as jest.Mocked<typeof axios>;
 
 const options: api.PreferenceOptions = {
-  enabled: true,
   dietTypes: [
     { value: 'none', emoji: '🍽️', label: 'No restrictions', caption: 'Show me everything', excludedTags: [] },
     { value: 'vegetarian', emoji: '🥗', label: 'Vegetarian', caption: 'No meat, poultry or seafood', excludedTags: [] },
@@ -27,7 +26,6 @@ const options: api.PreferenceOptions = {
 const prefs = (done: string | null): api.PreferencesView => ({
   dietType: 'none',
   avoidTags: [],
-  avoidIngredients: [],
   hiddenMeals: [],
   onboardingCompletedAt: done,
 });
@@ -93,7 +91,7 @@ test('Skip for now saves defaults with completeOnboarding and navigates to Today
   userEvent.click(screen.getByText('Skip for now'));
   await waitFor(() =>
     expect(mockedApi.savePreferences).toHaveBeenCalledWith(
-      { dietType: 'none', avoidTags: [], avoidIngredientIds: [] },
+      { dietType: 'none', avoidTags: [] },
       true,
     ),
   );
@@ -111,7 +109,7 @@ test('Start planning saves the draft (Vegetarian + Nuts)', async () => {
   userEvent.click(screen.getByText('Start planning 🎲'));
   await waitFor(() =>
     expect(mockedApi.savePreferences).toHaveBeenCalledWith(
-      { dietType: 'vegetarian', avoidTags: ['nuts'], avoidIngredientIds: [] },
+      { dietType: 'vegetarian', avoidTags: ['nuts'] },
       true,
     ),
   );

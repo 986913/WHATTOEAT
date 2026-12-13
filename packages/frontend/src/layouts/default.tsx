@@ -42,8 +42,8 @@ export default function DefaultLayout() {
       try {
         await usePreferencesStore.getState().load();
         if (!alive.current) return;
-        const { options, prefs } = usePreferencesStore.getState();
-        if (options && prefs && needsOnboarding(options, prefs)) {
+        const { prefs } = usePreferencesStore.getState();
+        if (prefs && needsOnboarding(prefs)) {
           navigate('/onboarding', { replace: true });
         }
       } catch (e) {

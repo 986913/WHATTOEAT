@@ -7,7 +7,6 @@ import type { PreferenceOptions, PreferencesView } from '../api/preferences';
 jest.mock('../utils/axios', () => ({ __esModule: true, default: {} }));
 
 const options: PreferenceOptions = {
-  enabled: true,
   dietTypes: [
     { value: 'none', emoji: '🍽️', label: 'No restrictions', caption: '', excludedTags: [] },
     { value: 'vegetarian', emoji: '🥗', label: 'Vegetarian', caption: '', excludedTags: [] },
@@ -18,7 +17,6 @@ const options: PreferenceOptions = {
 const prefs: PreferencesView = {
   dietType: 'vegetarian',
   avoidTags: ['nuts'],
-  avoidIngredients: [],
   hiddenMeals: [],
   onboardingCompletedAt: '2026-12-01T00:00:00.000Z',
 };
@@ -31,11 +29,6 @@ const renderPill = (o: PreferenceOptions | null, p: PreferencesView | null) => {
     </MemoryRouter>,
   );
 };
-
-test('renders nothing when the flag is off', () => {
-  const { container } = renderPill({ ...options, enabled: false }, prefs);
-  expect(container).toBeEmptyDOMElement();
-});
 
 test('renders nothing before options are loaded', () => {
   const { container } = renderPill(null, prefs);

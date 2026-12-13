@@ -16,7 +16,7 @@ afterEach(() => jest.useRealTimers());
 
 test("savePreferences sends the browser's local date as today", async () => {
   mockedAxios.put.mockResolvedValue({ data: 'ok' });
-  const draft = { dietType: 'vegan' as const, avoidTags: [], avoidIngredientIds: [1] };
+  const draft = { dietType: 'vegan' as const, avoidTags: [] };
 
   await expect(savePreferences(draft, true)).resolves.toBe('ok');
 

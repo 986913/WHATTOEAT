@@ -28,7 +28,6 @@ const mockJwtGuard = {
 const body = {
   dietType: 'vegan',
   avoidTags: ['pork'],
-  avoidIngredientIds: [1],
 };
 
 describe('PreferenceController (e2e)', () => {
@@ -58,10 +57,10 @@ describe('PreferenceController (e2e)', () => {
   beforeEach(() => jest.clearAllMocks());
 
   it('GET options', async () => {
-    mockPrefs.getOptions.mockReturnValue({ enabled: true });
+    mockPrefs.getOptions.mockReturnValue({ tags: [] });
     await request(app.getHttpServer())
       .get('/api/v1/preferences/options')
-      .expect(200, { enabled: true });
+      .expect(200, { tags: [] });
   });
 
   it('GET me uses the user id', async () => {

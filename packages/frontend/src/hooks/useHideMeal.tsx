@@ -54,7 +54,6 @@ export function useHideMeal({
   reloadSaved: () => Promise<void>;
   onError: (msg: string) => void;
 }) {
-  const enabled = usePreferencesStore((s) => !!s.options?.enabled);
   const setPrefs = usePreferencesStore((s) => s.setPrefs);
   const [hidingKeys, setHidingKeys] = useState<Set<string>>(new Set());
   const [offer, setOffer] = useState<UndoOffer | null>(null);
@@ -205,12 +204,11 @@ export function useHideMeal({
   );
 
   return {
-    enabled,
     /** drop the pending Undo offer (call when a new draft replaces the screen) */
     dismissUndo,
     /** the card's onHide, or undefined when 👎 must not be shown */
     onHideFor: (plan: MealCardPlan) =>
-      enabled && plan.mealId && !plan.noMatch && !plan.isAiSuggestion
+      plan.mealId && !plan.noMatch && !plan.isAiSuggestion
         ? () => {
             void hide(plan);
           }

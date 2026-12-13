@@ -14,12 +14,9 @@ import DietPicker from '../../components/preferences/DietPicker';
 import AvoidPicker from '../../components/preferences/AvoidPicker';
 import '../../styles/pages/onboarding.css';
 
-type Ing = { id: number; name: string };
-
 const DEFAULTS: PreferencesDraft = {
   dietType: 'none',
   avoidTags: [],
-  avoidIngredientIds: [],
 };
 
 const TYPE_NAMES: Record<1 | 2 | 3, string> = {
@@ -38,8 +35,6 @@ export default function Onboarding() {
   const [step, setStep] = useState<1 | 2>(1);
   const [dietType, setDietType] = useState<PreferencesDraft['dietType']>('none');
   const [avoidTags, setAvoidTags] = useState<PreferencesDraft['avoidTags']>([]);
-  const [avoidIngredients, setAvoidIngredients] = useState<Ing[]>([]);
-  const [ingredientOptions, setIngredientOptions] = useState<Ing[]>([]);
   const [count, setCount] = useState<PreviewCount | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
@@ -66,26 +61,9 @@ export default function Onboarding() {
       .catch(() => undefined);
   }, [token, currentUser, setCurrentUser]);
 
-  // Ingredient search options
-  useEffect(() => {
-    if (!token) return;
-    axios
-      .get('/ingredients')
-      .then((res) =>
-        setIngredientOptions(
-          (res.data as Ing[]).map((i) => ({ id: i.id, name: i.name })),
-        ),
-      )
-      .catch(() => undefined);
-  }, [token]);
-
   const draft: PreferencesDraft = useMemo(
-    () => ({
-      dietType,
-      avoidTags,
-      avoidIngredientIds: avoidIngredients.map((i) => i.id),
-    }),
-    [dietType, avoidTags, avoidIngredients],
+    () => ({ dietType, avoidTags }),
+    [dietType, avoidTags],
   );
 
   // Debounced live count, stale responses ignored
@@ -107,7 +85,7 @@ export default function Onboarding() {
 
   if (!token) return <Navigate to='/signin' replace />;
   if (finished.current) return null;
-  if (loaded && options && prefs && !needsOnboarding(options, prefs)) {
+  if (loaded && prefs && !needsOnboarding(prefs)) {
     return <Navigate to='/home/today' replace />;
   }
   if (!loaded || !options || !prefs) {
@@ -179,9 +157,6 @@ export default function Onboarding() {
               tagOptions={options.tags}
               avoidTags={avoidTags}
               onTagsChange={setAvoidTags}
-              ingredientOptions={ingredientOptions}
-              avoidIngredients={avoidIngredients}
-              onIngredientsChange={setAvoidIngredients}
             />
             {count && (
               <div className='ob-match'>

@@ -11,7 +11,6 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { UserEntity } from 'src/user/entities/user.entity';
-import { IngredientEntity } from 'src/ingredient/entities/ingredient.entity';
 import { MealEntity } from 'src/meal/entities/meal.entity';
 import { DietType } from '../preference.constants';
 import { PreferenceAvoidTagEntity } from './preference-avoid-tag.entity';
@@ -32,14 +31,6 @@ export class UserPreferenceEntity {
     cascade: true,
   })
   avoidTagLinks: PreferenceAvoidTagEntity[];
-
-  @ManyToMany(() => IngredientEntity)
-  @JoinTable({
-    name: 'user_preferences_avoid_ingredients',
-    joinColumn: { name: 'preferenceId' },
-    inverseJoinColumn: { name: 'ingredientId' },
-  })
-  avoidIngredients: IngredientEntity[];
 
   @ManyToMany(() => MealEntity)
   @JoinTable({

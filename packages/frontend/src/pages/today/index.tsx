@@ -203,7 +203,7 @@ export default function Today() {
     }
   };
 
-  const { enabled: prefsEnabled, dismissUndo, onHideFor, isHiding, undoToast } = useHideMeal({
+  const { dismissUndo, onHideFor, isHiding, undoToast } = useHideMeal({
     plans: todayPlans,
     setPlans: setTodayPlans,
     isSaved,
@@ -272,8 +272,7 @@ export default function Today() {
             {MEAL_TYPES.map((type) => {
               const plan =
                 todayPlans.find((p) => p.typeId === type.id) ??
-                (prefsEnabled ? noMatchSlot(today, type.id) : null);
-              if (!plan) return null;
+                noMatchSlot(today, type.id);
 
               const isShuffling = shufflingType === type.id || shufflingAll;
               const isRevealing = revealingType === type.id || revealingAll;

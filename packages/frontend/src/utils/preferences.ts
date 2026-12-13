@@ -4,10 +4,8 @@ import type {
   PreferencesView,
 } from '../api/preferences';
 
-export const needsOnboarding = (
-  options: PreferenceOptions,
-  prefs: PreferencesView,
-): boolean => options.enabled && prefs.onboardingCompletedAt === null;
+export const needsOnboarding = (prefs: PreferencesView): boolean =>
+  prefs.onboardingCompletedAt === null;
 
 export const summarizePreferences = (
   prefs: PreferencesView,
@@ -21,12 +19,9 @@ export const summarizePreferences = (
           return d ? `${d.emoji} ${d.label}` : null;
         })();
 
-  const items = [
-    ...options.tags
-      .filter((t) => prefs.avoidTags.includes(t.value))
-      .map((t) => t.label.toLowerCase()),
-    ...prefs.avoidIngredients.map((i) => i.name),
-  ];
+  const items = options.tags
+    .filter((t) => prefs.avoidTags.includes(t.value))
+    .map((t) => t.label.toLowerCase());
   const rest = items.length - 2;
   const avoid =
     items.length === 0
@@ -45,12 +40,8 @@ export const avoidedIngredientNames = (
     options.dietTypes.find((d) => d.value === prefs.dietType)?.excludedTags ??
     [];
   const excludedTags = new Set<FoodTag>([...dietTags, ...prefs.avoidTags]);
-  const avoidedIds = new Set(prefs.avoidIngredients.map((i) => i.id));
   return selected
-    .filter(
-      (ing) =>
-        avoidedIds.has(ing.id) || ing.tags.some((t) => excludedTags.has(t)),
-    )
+    .filter((ing) => ing.tags.some((t) => excludedTags.has(t)))
     .map((ing) => ing.name);
 };
 

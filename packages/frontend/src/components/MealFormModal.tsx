@@ -61,7 +61,7 @@ export default function MealFormModal({
   const options = usePreferencesStore((s) => s.options);
   const prefs = usePreferencesStore((s) => s.prefs);
   const avoided =
-    options?.enabled && prefs
+    options && prefs
       ? avoidedIngredientNames(
           ingredientOptions
             .filter((ing) => selectedIngredientIds.includes(ing.id))
