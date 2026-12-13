@@ -16,6 +16,7 @@ import { PreferenceService } from './preference.service';
 import { PreferenceSyncService } from './preference-sync.service';
 import { UpdatePreferencesDTO } from './dto/update-preferences.dto';
 import { PreviewCountDTO } from './dto/preview-count.dto';
+import { HideMealDTO } from './dto/hide-meal.dto';
 
 @Controller('preferences')
 @UseGuards(JwtAuthenticationGuard)
@@ -41,8 +42,13 @@ export class PreferenceController {
   }
 
   @Post('me/hidden-meals/:mealId')
-  hide(@Req() req: AuthRequest, @Param('mealId', ParseIntPipe) mealId: number) {
-    return this.syncService.hide(req.user.userID, mealId);
+  hide(
+    @Req() req: AuthRequest,
+    @Param('mealId', ParseIntPipe) mealId: number,
+    // The body is optional: an empty POST arrives as undefined
+    @Body() dto: HideMealDTO = {},
+  ) {
+    return this.syncService.hide(req.user.userID, mealId, dto.today);
   }
 
   @Delete('me/hidden-meals/:mealId')

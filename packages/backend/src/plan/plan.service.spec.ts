@@ -926,6 +926,34 @@ describe('PlanService', () => {
       });
     });
 
+    it("uses the client's local date as the cutoff when it is within a day", async () => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-12-13T02:00:00'));
+      try {
+        txPlanRepo.find.mockResolvedValue([]);
+
+        await service.replaceConflictingSavedPlans(
+          1,
+          exclusions,
+          manager as any,
+          '2026-12-12',
+        );
+        await service.replaceConflictingSavedPlans(
+          1,
+          exclusions,
+          manager as any,
+          '2026-12-10',
+        );
+
+        const calls = txPlanRepo.find.mock.calls as [
+          { where: { date: { _value: string } } },
+        ][];
+        const cutoffs = calls.map((c) => c[0].where.date._value);
+        expect(cutoffs).toEqual(['2026-12-12', '2026-12-13']);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     it('removes the row when no eligible meal exists', async () => {
       const plan = makePlan(
         10,

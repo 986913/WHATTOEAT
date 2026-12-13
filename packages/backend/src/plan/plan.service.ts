@@ -28,6 +28,7 @@ import {
   isMealEligible,
 } from 'src/preference/preference.rules';
 import * as dayjs from 'dayjs';
+import { resolveSyncToday } from './sync-today';
 
 export type SlotReplacement = {
   planId: number;
@@ -464,13 +465,15 @@ export class PlanService {
   /**
    * Swap out saved plans (today or later) whose meal no longer fits the user's
    * preferences. Plan writes go through the caller's transaction `manager`.
+   * `clientToday` is the browser's local date (see `resolveSyncToday`).
    */
   async replaceConflictingSavedPlans(
     userId: number,
     exclusions: MealExclusions,
     manager: EntityManager,
+    clientToday?: string,
   ): Promise<SyncResult> {
-    const today = dayjs().format('YYYY-MM-DD');
+    const today = resolveSyncToday(clientToday);
     const plans = await manager.getRepository(PlanEntity).find({
       where: { user: { id: userId }, date: MoreThanOrEqual(today) },
       relations: { meal: { ingredients: true }, type: true },

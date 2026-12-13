@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { DataSource, EntityManager } from 'typeorm';
+import { UserEntity } from 'src/user/entities/user.entity';
 import { PlanService, SyncResult } from 'src/plan/plan.service';
 import { PreferenceService, PreferencesView } from './preference.service';
 import { UpdatePreferencesDTO } from './dto/update-preferences.dto';
@@ -23,13 +24,15 @@ export class PreferenceSyncService {
     userId: number,
     dto: UpdatePreferencesDTO,
   ): Promise<{ preferences: PreferencesView; sync: SyncResult }> {
+    const { today, ...prefs } = dto;
     return this.dataSource.transaction(async (manager) => {
+      await this.lockUser(userId, manager);
       const preferences = await this.preferenceService.upsert(
         userId,
-        dto,
+        prefs,
         manager,
       );
-      const sync = await this.resync(userId, manager);
+      const sync = await this.resync(userId, manager, today);
       return { preferences, sync };
     });
   }
@@ -37,14 +40,16 @@ export class PreferenceSyncService {
   hide(
     userId: number,
     mealId: number,
+    today?: string,
   ): Promise<{ preferences: PreferencesView; sync: SyncResult }> {
     return this.dataSource.transaction(async (manager) => {
+      await this.lockUser(userId, manager);
       const preferences = await this.preferenceService.hideMeal(
         userId,
         mealId,
         manager,
       );
-      const sync = await this.resync(userId, manager);
+      const sync = await this.resync(userId, manager, today);
       return { preferences, sync };
     });
   }
@@ -81,9 +86,26 @@ export class PreferenceSyncService {
     return { total: distinct.size, byType };
   }
 
+  /**
+   * Serializes one user's preference writes: the first statement of the
+   * transaction is `SELECT … FOR UPDATE` on the user's row, so a concurrent
+   * update/hide waits for this one to commit and then reads its result (no
+   * duplicate-key insert of the preference row or its links, no double
+   * resync of the same saved plans).
+   */
+  private async lockUser(userId: number, manager: EntityManager) {
+    const user = await manager.findOne(UserEntity, {
+      select: { id: true },
+      where: { id: userId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!user) throw new NotFoundException(`User ${userId} not found`);
+  }
+
   private async resync(
     userId: number,
-    manager: Parameters<PreferenceService['resolveExclusions']>[1],
+    manager: EntityManager,
+    today?: string,
   ): Promise<SyncResult> {
     const exclusions = await this.preferenceService.resolveExclusions(
       userId,
@@ -92,7 +114,8 @@ export class PreferenceSyncService {
     return this.planService.replaceConflictingSavedPlans(
       userId,
       exclusions,
-      manager!,
+      manager,
+      today,
     );
   }
 }

@@ -94,7 +94,41 @@ describe('PreferenceController (e2e)', () => {
     await request(app.getHttpServer())
       .post('/api/v1/preferences/me/hidden-meals/5')
       .expect(201);
-    expect(mockSync.hide).toHaveBeenCalledWith(7, 5);
+    expect(mockSync.hide).toHaveBeenCalledWith(7, 5, undefined);
+  });
+
+  it('POST hide passes the client date', async () => {
+    mockSync.hide.mockResolvedValue({ preferences: {}, sync: {} });
+    await request(app.getHttpServer())
+      .post('/api/v1/preferences/me/hidden-meals/5')
+      .send({ today: '2026-12-12' })
+      .expect(201);
+    expect(mockSync.hide).toHaveBeenCalledWith(7, 5, '2026-12-12');
+  });
+
+  it('POST hide rejects a malformed date with 400', async () => {
+    await request(app.getHttpServer())
+      .post('/api/v1/preferences/me/hidden-meals/5')
+      .send({ today: '12/12/2026' })
+      .expect(400);
+    expect(mockSync.hide).not.toHaveBeenCalled();
+  });
+
+  it('PUT me accepts the client date and rejects a malformed one', async () => {
+    mockSync.update.mockResolvedValue({ preferences: {}, sync: {} });
+    await request(app.getHttpServer())
+      .put('/api/v1/preferences/me')
+      .send({ ...body, today: '2026-12-12' })
+      .expect(200);
+    expect(mockSync.update).toHaveBeenCalledWith(7, {
+      ...body,
+      today: '2026-12-12',
+    });
+    await request(app.getHttpServer())
+      .put('/api/v1/preferences/me')
+      .send({ ...body, today: 'yesterday' })
+      .expect(400);
+    expect(mockSync.update).toHaveBeenCalledTimes(1);
   });
 
   it('DELETE unhide', async () => {
