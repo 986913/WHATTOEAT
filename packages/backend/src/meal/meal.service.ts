@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
-import { Repository, In } from 'typeorm';
+import { Repository, In, QueryFailedError } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { MealEntity } from './entities/meal.entity';
 import { TypeEntity } from 'src/type/entities/type.entity';
@@ -335,9 +335,20 @@ export class MealService {
         });
         if (existing) return existing;
         // New ingredients stay unreviewed (reviewedAt null) until an admin tags them
-        const created = await this.ingredientRepo.save(
-          this.ingredientRepo.create({ name: n }),
-        );
+        let created: IngredientEntity;
+        try {
+          created = await this.ingredientRepo.save(
+            this.ingredientRepo.create({ name: n }),
+          );
+        } catch (e) {
+          // a parallel save created it first (name is unique): use theirs
+          if (!isDuplicateEntry(e)) throw e;
+          const winner = await this.ingredientRepo.findOne({
+            where: { name: n },
+          });
+          if (!winner) throw e;
+          return winner;
+        }
         this.slackService.notify(
           `New ingredient needs review: "${n}" (by ${user.username})`,
         );
@@ -381,3 +392,8 @@ export class MealService {
     return removed;
   }
 }
+
+/** MySQL rejected an insert because a unique key already holds the value */
+const isDuplicateEntry = (e: unknown): boolean =>
+  e instanceof QueryFailedError &&
+  (e.driverError as { errno?: number } | undefined)?.errno === 1062;

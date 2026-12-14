@@ -1,3 +1,4 @@
+import { QueryFailedError } from 'typeorm';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
@@ -370,6 +371,27 @@ describe('MealService', () => {
       expect(slackNotify).toHaveBeenCalledWith(
         'New ingredient needs review: "Bacon" (by alice)',
       );
+    });
+
+    it('uses the ingredient another request just created instead of failing', async () => {
+      userRepo.findOne.mockResolvedValue({ id: 4, username: 'alice' });
+      typeRepo.findOne = jest.fn().mockResolvedValue({ id: 1 });
+      mealRepo.createQueryBuilder.mockReturnValue(createMockQueryBuilder());
+      const garlic = { id: 7, name: 'Garlic' };
+      // not there when we look, there by the time we insert
+      ingredientRepo.findOne
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(garlic);
+      ingredientRepo.save.mockRejectedValueOnce(
+        new QueryFailedError('INSERT', [], { errno: 1062 } as any),
+      );
+
+      await service.saveAiSuggestion(4, 1, 'Garlic Rice', ['Garlic']);
+
+      expect(mealRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({ ingredients: [garlic] }),
+      );
+      expect(slackNotify).not.toHaveBeenCalled();
     });
 
     it("returns the user's own dish with the same name instead of creating one", async () => {
