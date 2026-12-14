@@ -1,26 +1,20 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import {
-  Card,
-  Form,
-  Button,
-  Image,
-  Alert,
-  Spinner,
-  Row,
-  Col,
-} from 'react-bootstrap';
 import axios from '../../utils/axios';
 import { useCurrentUserStore } from '../../store/useCurrentUserStore';
 import { useNavigate } from 'react-router-dom';
 import ConfirmModal from '../../components/ConfirmModal';
-
-const PLACEHOLDER_PHOTO =
-  'https://i.pinimg.com/736x/3c/67/75/3c67757cef723535a7484a6c7bfbfc43.jpg';
+import PageTitle from '../../components/ui/PageTitle';
+import Button from '../../components/ui/Button';
+import UserAvatar from '../../components/UserAvatar';
+import AppToast from '../../components/AppToast';
+import { useToast } from '../../hooks/useToast';
+import '../../styles/pages/profile.css';
 
 export default function Profile() {
   const currentUser = useCurrentUserStore((s) => s.currentUser);
   const setCurrentUser = useCurrentUserStore((s) => s.setCurrentUser);
   const navigate = useNavigate();
+  const { toast, success } = useToast();
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -30,14 +24,9 @@ export default function Profile() {
   const [address, setAddress] = useState('');
 
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState<{
-    type: 'success' | 'danger';
-    text: string;
-  } | null>(null);
-
+  const [formError, setFormError] = useState('');
   const [showLeaveModal, setShowLeaveModal] = useState(false);
 
-  // 初始化表单
   useEffect(() => {
     if (currentUser) {
       setUsername(currentUser.username || '');
@@ -47,7 +36,6 @@ export default function Profile() {
     }
   }, [currentUser]);
 
-  // 检测是否有未保存的改动
   const isDirty = useMemo(() => {
     if (!currentUser) return false;
     return (
@@ -58,7 +46,15 @@ export default function Profile() {
       password !== '' ||
       confirmPassword !== ''
     );
-  }, [currentUser, username, photo, gender, address, password, confirmPassword]);
+  }, [
+    currentUser,
+    username,
+    photo,
+    gender,
+    address,
+    password,
+    confirmPassword,
+  ]);
 
   const handleClose = useCallback(() => {
     if (isDirty) {
@@ -73,23 +69,24 @@ export default function Profile() {
     navigate(-1);
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!currentUser) return;
 
-    // 密码校验（与 Signup 保持一致）
+    // Same rules as Signup
     if (password) {
       if (password.length < 3) {
-        setMessage({ type: 'danger', text: 'Password must be at least 3 characters' });
+        setFormError('Password must be at least 3 characters');
         return;
       }
       if (password !== confirmPassword) {
-        setMessage({ type: 'danger', text: 'Passwords do not match' });
+        setFormError('Passwords do not match');
         return;
       }
     }
 
     setLoading(true);
-    setMessage(null);
+    setFormError('');
     try {
       const payload: Record<string, unknown> = {
         username,
@@ -101,7 +98,6 @@ export default function Profile() {
 
       await axios.put(`/users/${currentUser.id}`, payload);
 
-      // 更新 store 中的用户信息
       setCurrentUser({
         ...currentUser,
         username,
@@ -115,185 +111,139 @@ export default function Profile() {
 
       setPassword('');
       setConfirmPassword('');
-      setMessage({
-        type: 'success',
-        text: 'Personal information updated successfully!',
-      });
+      success('Profile saved');
     } catch (err: any) {
       const msg =
         err.response?.data?.message || 'Update failed. Please try again later.';
-      setMessage({
-        type: 'danger',
-        text: Array.isArray(msg) ? msg.join(', ') : msg,
-      });
+      setFormError(Array.isArray(msg) ? msg.join(', ') : msg);
     } finally {
       setLoading(false);
     }
   };
 
   if (!currentUser) {
-    return (
-      <div className='text-center mt-5'>
-        <Spinner animation='border' />
-      </div>
-    );
+    return <p className='prof-loading'>Loading…</p>;
   }
 
   return (
-    <div className='d-flex justify-content-center'>
-      <Card style={{ width: '100%', maxWidth: 560 }}>
-        <Card.Header className='d-flex justify-content-between align-items-center'>
-          <h5 className='mb-0'>My Profile</h5>
-          <button
-            type='button'
-            className='btn-close'
-            aria-label='Close'
-            onClick={handleClose}
-          />
-        </Card.Header>
-        <Card.Body>
-          {message && (
-            <Alert
-              variant={message.type}
-              dismissible
-              onClose={() => setMessage(null)}
-            >
-              {message.text}
-            </Alert>
-          )}
+    <div className='prof-page'>
+      <PageTitle
+        title='Profile'
+        actions={
+          <Button variant='quiet' onClick={handleClose}>
+            Close
+          </Button>
+        }
+      />
 
-          {/* Avatar preview */}
-          <div className='text-center mb-4'>
-            <Image
-              src={photo || PLACEHOLDER_PHOTO}
-              roundedCircle
-              style={{
-                width: 100,
-                height: 100,
-                objectFit: 'cover',
-                border: '3px solid #dee2e6',
-              }}
+      <div className='prof-avatar'>
+        <UserAvatar size={72} />
+      </div>
+
+      <form className='prof-form' onSubmit={handleSubmit} noValidate>
+        <div className='prof-field'>
+          <label htmlFor='prof-username'>Username</label>
+          <input
+            id='prof-username'
+            type='text'
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+          />
+        </div>
+
+        <div className='prof-pair'>
+          <div className='prof-field'>
+            <label htmlFor='prof-password'>New password</label>
+            <input
+              id='prof-password'
+              type='password'
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder='Leave blank to keep current'
             />
           </div>
+          <div className='prof-field'>
+            <label htmlFor='prof-confirm'>Confirm password</label>
+            <input
+              id='prof-confirm'
+              type='password'
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+            />
+          </div>
+        </div>
 
-          <Form>
-            {/* Username */}
-            <Form.Group className='mb-3'>
-              <Form.Label>Username</Form.Label>
-              <Form.Control
-                type='text'
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-              />
-            </Form.Group>
+        <div className='prof-field'>
+          <label htmlFor='prof-photo'>Photo link</label>
+          <input
+            id='prof-photo'
+            type='text'
+            value={photo}
+            onChange={(e) => setPhoto(e.target.value)}
+            placeholder='https://example.com/avatar.jpg'
+          />
+        </div>
 
-            {/* Password */}
-            <Row className='mb-3'>
-              <Col>
-                <Form.Group>
-                  <Form.Label>New Password</Form.Label>
-                  <Form.Control
-                    type='password'
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder='Leave blank to keep current'
-                  />
-                </Form.Group>
-              </Col>
-              <Col>
-                <Form.Group>
-                  <Form.Label>Confirm Password</Form.Label>
-                  <Form.Control
-                    type='password'
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder='Confirm new password'
-                  />
-                </Form.Group>
-              </Col>
-            </Row>
+        <fieldset className='prof-field'>
+          <legend>Gender</legend>
+          <label className='prof-radio'>
+            <input
+              type='radio'
+              name='prof-gender'
+              checked={gender === '1'}
+              onChange={() => setGender('1')}
+            />
+            Female
+          </label>
+          <label className='prof-radio'>
+            <input
+              type='radio'
+              name='prof-gender'
+              checked={gender === '2'}
+              onChange={() => setGender('2')}
+            />
+            Male
+          </label>
+        </fieldset>
 
-            {/* Photo URL */}
-            <Form.Group className='mb-3'>
-              <Form.Label>Photo URL</Form.Label>
-              <Form.Control
-                type='text'
-                value={photo}
-                onChange={(e) => setPhoto(e.target.value)}
-                placeholder='https://example.com/avatar.jpg'
-              />
-            </Form.Group>
+        <div className='prof-field'>
+          <label htmlFor='prof-address'>Address</label>
+          <input
+            id='prof-address'
+            type='text'
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
+          />
+        </div>
 
-            {/* Gender */}
-            <Form.Group className='mb-3'>
-              <Form.Label>Gender</Form.Label>
-              <div>
-                <Form.Check
-                  inline
-                  type='radio'
-                  label='Female'
-                  checked={gender === '1'}
-                  onChange={() => setGender('1')}
-                />
-                <Form.Check
-                  inline
-                  type='radio'
-                  label='Male'
-                  checked={gender === '2'}
-                  onChange={() => setGender('2')}
-                />
-              </div>
-            </Form.Group>
+        <div className='prof-field'>
+          <span className='prof-label'>Roles</span>
+          <p className='prof-roles'>
+            {currentUser.roles.map((r) => r.roleName).join(' · ')}
+            <span className='prof-hint'> — only an admin can change these</span>
+          </p>
+        </div>
 
-            {/* Address */}
-            <Form.Group className='mb-3'>
-              <Form.Label>Address</Form.Label>
-              <Form.Control
-                type='text'
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-              />
-            </Form.Group>
+        {formError && <p className='form-error'>{formError}</p>}
 
-            {/* Roles (read-only) */}
-            <Form.Group className='mb-3'>
-              <Form.Label>Roles</Form.Label>
-              <div>
-                {currentUser.roles.map((r) => (
-                  <span key={r.id} className='badge bg-secondary me-1'>
-                    {r.roleName}
-                  </span>
-                ))}
-              </div>
-              <Form.Text className='text-muted'>
-                Roles can only be changed by admin
-              </Form.Text>
-            </Form.Group>
-
-            <div className='d-grid'>
-              <Button
-                variant='primary'
-                onClick={handleSubmit}
-                disabled={loading || !username.trim() || !isDirty}
-              >
-                {loading ? (
-                  <Spinner animation='border' size='sm' />
-                ) : (
-                  'Save Changes'
-                )}
-              </Button>
-            </div>
-          </Form>
-        </Card.Body>
-      </Card>
+        <Button
+          variant='primary'
+          type='submit'
+          busy={loading}
+          disabled={!username.trim() || !isDirty}
+        >
+          Save changes
+        </Button>
+      </form>
 
       <ConfirmModal
         show={showLeaveModal}
-        title='Unsaved Changes'
+        title='Unsaved changes'
         message='You have unsaved changes. Are you sure you want to leave? Your changes will be lost.'
         onCancel={() => setShowLeaveModal(false)}
         onConfirm={handleConfirmLeave}
       />
+      <AppToast {...toast} />
     </div>
   );
 }

@@ -12,7 +12,9 @@ import { usePreferencesStore } from '../../store/usePreferencesStore';
 import { createSerialSaver } from '../../utils/preferences';
 import { useToast } from '../../hooks/useToast';
 import AppToast from '../../components/AppToast';
-import PageHeader from '../../components/PageHeader';
+import PageTitle from '../../components/ui/PageTitle';
+import Button from '../../components/ui/Button';
+import DishPhoto from '../../components/ui/DishPhoto';
 import DietPicker from '../../components/preferences/DietPicker';
 import AvoidPicker from '../../components/preferences/AvoidPicker';
 import '../../styles/pages/preferences.css';
@@ -64,7 +66,9 @@ export default function Preferences() {
       if (!pending) setSaved(true);
       const n = res.sync.replacedPlans + res.sync.removedPlans;
       if (n > 0) {
-        success(`Updated ${n} meals in your saved plans to match your preferences.`);
+        success(
+          `Updated ${n} meals in your saved plans to match your preferences.`,
+        );
       }
     },
     onError: () => {
@@ -114,7 +118,7 @@ export default function Preferences() {
   if (!loaded || !options || !prefs || !draft) {
     return (
       <div className='pref-page'>
-        <div className='pref-sub'>
+        <div className='pref-loading'>
           {loadFailed ? "Couldn't load preferences." : 'Loading…'}
         </div>
       </div>
@@ -123,14 +127,16 @@ export default function Preferences() {
 
   return (
     <div className='pref-page'>
-      <PageHeader title='My Preferences' />
-      <div className='pref-sub'>
-        Every suggestion — random, shuffle and AI — follows these.{' '}
-        {saved && <span className='pref-saved'>✓ Saved</span>}
-      </div>
+      <PageTitle
+        title='Preferences'
+        status={saved ? <span className='pref-saved'>✓ Saved</span> : undefined}
+      />
+      <p className='pref-sub'>
+        Every suggestion — random, shuffle and AI — follows these.
+      </p>
 
       <section className='pref-sec'>
-        <h4>Diet</h4>
+        <h2>Diet</h2>
         <p>Pick the one that fits you best.</p>
         <DietPicker
           layout='segmented'
@@ -141,7 +147,7 @@ export default function Preferences() {
       </section>
 
       <section className='pref-sec'>
-        <h4>Avoid</h4>
+        <h2>Avoid</h2>
         <p>Allergies, religion, or just “not for me”.</p>
         <AvoidPicker
           tagOptions={options.tags}
@@ -151,23 +157,27 @@ export default function Preferences() {
       </section>
 
       <section className='pref-sec'>
-        <h4>Hidden meals ({prefs.hiddenMeals.length})</h4>
+        <h2>Hidden meals ({prefs.hiddenMeals.length})</h2>
         <p>Meals you marked “not for me”. We won't suggest them.</p>
         {prefs.hiddenMeals.length === 0 ? (
           <div className='pref-empty'>No hidden meals.</div>
         ) : (
           prefs.hiddenMeals.map((m) => (
             <div key={m.id} className='pref-hidden'>
-              <img className='pref-hidden-th' src={m.imageUrl} alt='' />
-              <span>{m.name}</span>
-              <button
-                type='button'
+              <DishPhoto
+                className='pref-hidden-th'
+                url={m.imageUrl}
+                name={m.name}
+              />
+              <span className='pref-hidden-name'>{m.name}</span>
+              <Button
+                variant='quiet'
                 className='pref-hidden-undo'
                 disabled={unhiding.includes(m.id)}
                 onClick={() => showAgain(m.id)}
               >
                 Show again
-              </button>
+              </Button>
             </div>
           ))
         )}
