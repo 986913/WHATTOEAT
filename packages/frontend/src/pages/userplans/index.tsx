@@ -45,7 +45,11 @@ export default function UserPlans() {
           ))}
           {history.hasMore && (
             <div className='hist-more'>
-              <Button variant='quiet' onClick={() => void history.loadMore()}>
+              <Button
+                variant='quiet'
+                busy={history.loadingMore}
+                onClick={() => void history.loadMore()}
+              >
                 Show earlier weeks
               </Button>
             </div>

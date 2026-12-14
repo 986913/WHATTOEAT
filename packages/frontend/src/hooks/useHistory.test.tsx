@@ -101,3 +101,19 @@ test('load failure reports an error', async () => {
   const { onError } = await setup();
   expect(onError).toHaveBeenCalledWith('Failed to load your history');
 });
+
+test('a double click on loadMore loads the next weeks once', async () => {
+  serve('2026-01-05');
+  const { result } = await setup();
+  const callsBefore = mockedGet.mock.calls.length;
+  await act(async () => {
+    const a = result.current.loadMore();
+    const b = result.current.loadMore();
+    await Promise.all([a, b]);
+  });
+  expect(mockedGet.mock.calls.length - callsBefore).toBe(1);
+  const keys = result.current.groups.map((g) => g.week.key);
+  expect(new Set(keys).size).toBe(keys.length);
+  expect(result.current.groups).toHaveLength(4);
+  expect(result.current.loadingMore).toBe(false);
+});

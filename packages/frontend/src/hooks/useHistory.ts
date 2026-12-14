@@ -20,13 +20,17 @@ export function useHistory(
   hasMore: boolean;
   /** true when the user has no past plans at all */
   empty: boolean;
+  /** true while "Show earlier weeks" is fetching */
+  loadingMore: boolean;
   loadMore: () => Promise<void>;
 } {
   const yesterday = dayjs(today).subtract(1, 'day').format('YYYY-MM-DD');
   const [groups, setGroups] = useState<HistoryGroup[]>([]);
   const [oldest, setOldest] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const nextIndex = useRef(0);
+  const inFlight = useRef(false);
   const onError = useRef(opts.onError);
   onError.current = opts.onError;
 
@@ -79,11 +83,18 @@ export function useHistory(
   }, [fetchWindow, yesterday]);
 
   const loadMore = useCallback(async () => {
+    // A second click while loading would fetch (and append) the same weeks
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setLoadingMore(true);
     try {
       const more = await fetchWindow();
       setGroups((prev) => [...prev, ...more]);
     } catch {
       onError.current('Failed to load your history');
+    } finally {
+      inFlight.current = false;
+      setLoadingMore(false);
     }
   }, [fetchWindow]);
 
@@ -95,6 +106,7 @@ export function useHistory(
     loading,
     hasMore: oldest !== null && earliest !== null && oldest < earliest,
     empty: !loading && oldest === null,
+    loadingMore,
     loadMore,
   };
 }
