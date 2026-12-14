@@ -12,7 +12,7 @@ import { SlackService } from 'src/slack/slack.service';
 import { ConfigService } from '@nestjs/config';
 
 // ── helpers ──────────────────────────────────────────────
-function createMockQueryBuilder(resultData: any[] = []) {
+function createMockQueryBuilder(resultData: any[] = [], one: unknown = null) {
   return {
     leftJoin: jest.fn().mockReturnThis(),
     leftJoinAndSelect: jest.fn().mockReturnThis(),
@@ -23,6 +23,7 @@ function createMockQueryBuilder(resultData: any[] = []) {
     take: jest.fn().mockReturnThis(),
     skip: jest.fn().mockReturnThis(),
     getMany: jest.fn().mockResolvedValue(resultData),
+    getOne: jest.fn().mockResolvedValue(one),
     getManyAndCount: jest
       .fn()
       .mockResolvedValue([resultData, resultData.length]),
@@ -355,6 +356,8 @@ describe('MealService', () => {
     it('creates unknown ingredients unreviewed and notifies Slack once per new ingredient', async () => {
       userRepo.findOne.mockResolvedValue({ id: 4, username: 'alice' });
       typeRepo.findOne = jest.fn().mockResolvedValue({ id: 1 });
+      // the user has no dish with this name yet
+      mealRepo.createQueryBuilder.mockReturnValue(createMockQueryBuilder());
       ingredientRepo.findOne.mockImplementation(({ where }) =>
         Promise.resolve(where.name === 'Rice' ? { id: 1, name: 'Rice' } : null),
       );
@@ -366,6 +369,64 @@ describe('MealService', () => {
       expect(slackNotify).toHaveBeenCalledTimes(1);
       expect(slackNotify).toHaveBeenCalledWith(
         'New ingredient needs review: "Bacon" (by alice)',
+      );
+    });
+
+    it("returns the user's own dish with the same name instead of creating one", async () => {
+      userRepo.findOne.mockResolvedValue({ id: 4, username: 'alice' });
+      typeRepo.findOne = jest.fn().mockResolvedValue({ id: 2, name: 'lunch' });
+      const existing = {
+        id: 77,
+        name: 'Bacon Rice',
+        imageUrl: 'https://img/b.jpg',
+        types: [{ id: 2, name: 'lunch' }],
+      };
+      const qb = createMockQueryBuilder([], existing);
+      mealRepo.createQueryBuilder.mockReturnValue(qb);
+
+      const res = await service.saveAiSuggestion(4, 2, '  bacon rice ', [
+        'Rice',
+      ]);
+
+      expect(res).toEqual({
+        id: 77,
+        name: 'Bacon Rice',
+        imageUrl: 'https://img/b.jpg',
+      });
+      expect(mealRepo.create).not.toHaveBeenCalled();
+      expect(mealRepo.save).not.toHaveBeenCalled();
+      expect(ingredientRepo.create).not.toHaveBeenCalled();
+      // scoped to this user, case-insensitive
+      expect(qb.where).toHaveBeenCalledWith('meal.creator_id = :userId', {
+        userId: 4,
+      });
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        'LOWER(meal.name) = LOWER(:name)',
+        { name: 'bacon rice' },
+      );
+    });
+
+    it('reuse adds a missing meal type', async () => {
+      userRepo.findOne.mockResolvedValue({ id: 4, username: 'alice' });
+      const dinner = { id: 3, name: 'dinner' };
+      typeRepo.findOne = jest.fn().mockResolvedValue(dinner);
+      const existing = {
+        id: 77,
+        name: 'Bacon Rice',
+        imageUrl: '',
+        types: [{ id: 2, name: 'lunch' }],
+      };
+      mealRepo.createQueryBuilder.mockReturnValue(
+        createMockQueryBuilder([], existing),
+      );
+
+      await service.saveAiSuggestion(4, 3, 'Bacon Rice', []);
+
+      expect(mealRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 77,
+          types: [{ id: 2, name: 'lunch' }, dinner],
+        }),
       );
     });
   });
