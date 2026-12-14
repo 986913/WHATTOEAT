@@ -12,7 +12,7 @@ import {
   type SyncResult,
 } from '../api/preferences';
 import { usePreferencesStore } from '../store/usePreferencesStore';
-import type { MealCardPlan } from '../components/MealCard';
+import type { MealCardPlan } from '../types/plan';
 import { withReplacedMeal } from '../utils/mealPlan';
 
 type UndoOffer = {

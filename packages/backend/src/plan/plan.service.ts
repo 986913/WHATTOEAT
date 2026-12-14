@@ -341,7 +341,7 @@ export class PlanService {
   // ================================
   // Weekly Preview (Draft Only)
   // ================================
-  async generateWeeklyPreview(userId: number, startDate?: string) {
+  async generateWeeklyPreview(userId: number, startDate?: string, days = 7) {
     const user = await this.userRepo.findOne({
       where: { id: userId },
     });
@@ -349,7 +349,7 @@ export class PlanService {
       throw new BadRequestException(`User ${userId} not found`);
     }
 
-    const dates = this.getNextDays(startDate);
+    const dates = this.getNextDays(startDate, days);
     const mealTypeIds = [1, 2, 3]; // breakfast/lunch/dinner
 
     // Resolve exclusions once, then pre-fetch eligible meals for all 3 types
@@ -556,6 +556,9 @@ export class PlanService {
      * 2. Resolve date range
      ========================= */
       const dates = plans.map((p) => p.date).sort();
+      if (dto.startDate) dates.push(dto.startDate);
+      if (dto.endDate) dates.push(dto.endDate);
+      dates.sort();
       const startDate = dates[0];
       const endDate = dates[dates.length - 1];
 

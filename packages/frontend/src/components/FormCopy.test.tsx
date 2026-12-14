@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import MealFormModal from './MealFormModal';
-import AiGenerateModal from './AiGenerateModal';
+import PlanAroundDialog from './PlanAroundDialog';
 import { usePreferencesStore } from '../store/usePreferencesStore';
 import type { PreferenceOptions, PreferencesView } from '../api/preferences';
 
@@ -53,7 +53,9 @@ const warning =
   "Contains Beef, which you avoid. This dish won't appear in your suggestions.";
 
 describe('MealFormModal avoid warning', () => {
-  beforeEach(() => usePreferencesStore.setState({ options, prefs, loaded: true }));
+  beforeEach(() =>
+    usePreferencesStore.setState({ options, prefs, loaded: true }),
+  );
 
   test('shows exact copy and keeps Save enabled', async () => {
     const onSubmit = jest.fn();
@@ -71,19 +73,31 @@ describe('MealFormModal avoid warning', () => {
   });
 });
 
-describe('AiGenerateModal', () => {
-  beforeEach(() => usePreferencesStore.setState({ options, prefs, loaded: true }));
+describe('PlanAroundDialog', () => {
+  beforeEach(() =>
+    usePreferencesStore.setState({ options, prefs, loaded: true }),
+  );
 
-  test('generate works with empty text; helper and placeholder shown', async () => {
+  test('planning works with empty text; hint and placeholder shown', async () => {
     const onGenerate = jest.fn();
-    render(<AiGenerateModal isLoading={false} onGenerate={onGenerate} onClose={jest.fn()} />);
+    render(
+      <PlanAroundDialog
+        isLoading={false}
+        onGenerate={onGenerate}
+        onClose={jest.fn()}
+      />,
+    );
     expect(
       screen.getByText(
-        'Your saved preferences are always applied. Add anything extra for this week.',
+        'Your food preferences always apply. Add anything for this week, in any language.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('e.g. lighter meals this week')).toBeInTheDocument();
-    const btn = screen.getByRole('button', { name: /Generate/ });
+    expect(
+      screen.getByPlaceholderText(
+        'e.g. lighter this week, more fish, 20-minute dinners',
+      ),
+    ).toBeInTheDocument();
+    const btn = screen.getByRole('button', { name: 'Plan my week' });
     expect(btn).toBeEnabled();
     await userEvent.click(btn);
     expect(onGenerate).toHaveBeenCalledWith('');

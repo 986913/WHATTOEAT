@@ -1,0 +1,47 @@
+import {
+  planRange,
+  displayRange,
+  datesInRange,
+  formatRangeLabel,
+  rangeTitle,
+} from './week';
+
+test.each([
+  ['2026-12-14', '2026-12-14', '2026-12-20', 7], // Mon
+  ['2026-12-17', '2026-12-17', '2026-12-20', 4], // Thu
+  ['2026-12-19', '2026-12-19', '2026-12-27', 9], // Sat
+  ['2026-12-20', '2026-12-20', '2026-12-27', 8], // Sun
+  ['2026-12-31', '2026-12-31', '2027-01-03', 4], // Thu, year boundary
+])('planRange(%s)', (today, start, end, days) =>
+  expect(planRange(today)).toEqual({ start, end, days }),
+);
+
+test('displayRange mid-week starts Monday', () =>
+  expect(displayRange('2026-12-17')).toEqual({
+    start: '2026-12-14',
+    end: '2026-12-20',
+    days: 7,
+  }));
+
+test('displayRange on Saturday equals planRange', () =>
+  expect(displayRange('2026-12-19')).toEqual(planRange('2026-12-19')));
+
+test('labels', () => {
+  expect(formatRangeLabel(planRange('2026-12-17'))).toBe('Thu 17 – Sun 20');
+  expect(formatRangeLabel(planRange('2026-12-31'))).toBe(
+    'Thu Dec 31 – Sun Jan 3',
+  );
+});
+
+test('datesInRange', () =>
+  expect(datesInRange(planRange('2026-12-31'))).toEqual([
+    '2026-12-31',
+    '2027-01-01',
+    '2027-01-02',
+    '2027-01-03',
+  ]));
+
+test('rangeTitle', () => {
+  expect(rangeTitle('2026-12-17')).toBe('This week');
+  expect(rangeTitle('2026-12-20')).toBe('Coming up');
+});

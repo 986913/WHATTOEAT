@@ -1,0 +1,82 @@
+/* Week grid — small multiples: 7 (or up to 9) days × breakfast/lunch/dinner */
+.wg {
+  border-radius: var(--radius-2);
+  padding: var(--space-4);
+  margin: 0 calc(-1 * var(--space-4));
+}
+.wg.is-scratch {
+  background: var(--scratch);
+  background-color: var(--surface);
+}
+
+.wg-grid {
+  display: grid;
+  grid-template-columns: 5.5rem repeat(var(--days, 7), minmax(0, 1fr));
+  column-gap: var(--space-3);
+  row-gap: var(--space-4);
+  align-items: start;
+}
+
+.wg-head {
+  font-size: 12px;
+  color: var(--pencil);
+  padding-bottom: var(--space-1);
+}
+.wg-head.is-today {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.wg-type-label {
+  font-size: 12px;
+  color: var(--pencil);
+}
+.wg-row-label {
+  align-self: center;
+}
+
+/* today's column: one quiet outline, not a fill */
+.wg-cell.is-today .tile-photo {
+  outline: 1.5px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* where next week starts in a weekend range */
+.wg-week-break,
+.wg-week-break-col {
+  position: relative;
+}
+.wg-week-break::before,
+.wg-week-break-col::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(-1 * var(--space-3) / 2);
+  border-left: 1px solid var(--rule);
+}
+
+/* ── mobile: one day per section ── */
+.wg-day + .wg-day {
+  margin-top: var(--space-5);
+}
+.wg-day.is-past {
+  display: none;
+}
+.wg-day-title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  margin: 0 0 var(--space-3);
+}
+.wg-today-tag {
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--pencil);
+}
+.wg-day-meals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}

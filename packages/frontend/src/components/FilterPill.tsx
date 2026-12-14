@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { usePreferencesStore } from '../store/usePreferencesStore';
 import { summarizePreferences } from '../utils/preferences';
 
-/** Shows which food preferences filter the suggestions; links to settings. */
+/** Quiet status line: which food preferences shape the suggestions. */
 export default function FilterPill() {
   const options = usePreferencesStore((s) => s.options);
   const prefs = usePreferencesStore((s) => s.prefs);
@@ -16,7 +16,7 @@ export default function FilterPill() {
       <Link to='/home/preferences' className='filter-pill'>
         {summary ? (
           <>
-            Filtered for
+            Following
             {summary.diet && (
               <>
                 {' '}
@@ -24,7 +24,8 @@ export default function FilterPill() {
               </>
             )}
             {summary.diet && summary.avoid && ' ·'}
-            {summary.avoid && ` ${summary.avoid}`}{' '}
+            {summary.avoid && ` ${summary.avoid}`}
+            {' · '}
             <span className='filter-pill-edit'>Edit</span>
           </>
         ) : (

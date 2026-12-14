@@ -24,7 +24,7 @@ export default function DietPicker({
             className={`pref-seg-item${value === d.value ? ' sel' : ''}`}
             onClick={() => onChange(d.value)}
           >
-            {d.value === 'none' ? d.label : `${d.emoji} ${d.label}`}
+            {d.label}
           </button>
         ))}
       </div>
@@ -42,7 +42,6 @@ export default function DietPicker({
           className={`pref-tile${value === d.value ? ' sel' : ''}`}
           onClick={() => onChange(d.value)}
         >
-          <span className='pref-tile-em'>{d.emoji}</span>
           <span>
             <b>{d.label}</b>
             <small>{d.caption}</small>

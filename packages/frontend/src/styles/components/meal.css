@@ -1,0 +1,222 @@
+/* ── MealTile: layer 1 is the photo and name; nothing else competes ── */
+.tile {
+  position: relative;
+  min-width: 0;
+}
+.tile-open {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+button.tile-open {
+  cursor: pointer;
+}
+button.tile-open:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+  border-radius: var(--radius-1);
+}
+.tile-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-1);
+}
+.tile-photo--blank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--rule);
+  opacity: 0.6;
+}
+.tile-empty-text {
+  font-size: 12px;
+  color: var(--ink);
+  padding: 0 var(--space-2);
+  text-align: center;
+}
+.tile-name {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.tile-caption {
+  font-size: 11px;
+  color: var(--pencil);
+}
+.tile--large .tile-name {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+}
+.tile.is-dimmed {
+  opacity: 0.4;
+}
+.tile.is-busy .tile-photo {
+  opacity: 0.5;
+}
+.tile-dirty-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.tile-shuffle {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--radius-1);
+  background: rgba(251, 249, 245, 0.92);
+  color: var(--ink);
+  font-size: 12px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.tile:hover .tile-shuffle,
+.tile-shuffle:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .tile-shuffle {
+    display: none;
+  }
+}
+
+/* ── row: the compact phone week list (thumbnail · label + name · shuffle) ── */
+.tile--row .tile-open {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-3);
+  padding-right: 44px;
+}
+.tile--row .tile-photo {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  aspect-ratio: auto;
+}
+.tile-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.tile-label {
+  font-size: 12px;
+  color: var(--pencil);
+}
+.tile--row .tile-name {
+  font-size: 16px;
+}
+.tile-name.is-empty {
+  font-weight: 400;
+  color: var(--pencil);
+}
+.tile--row .tile-dirty-dot {
+  top: 2px;
+  left: 56px;
+  right: auto;
+}
+.tile-shuffle.tile-shuffle--inline {
+  top: 50%;
+  left: auto;
+  right: 0;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  background: none;
+  color: var(--pencil);
+  font-size: 14px;
+  opacity: 1;
+}
+@media (hover: none) {
+  .tile-shuffle.tile-shuffle--inline {
+    display: block;
+  }
+}
+
+/* ── MealDetail drawer ── */
+.meal-detail.offcanvas {
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-ui);
+}
+.meal-detail.offcanvas-end {
+  width: min(420px, 100vw);
+}
+.meal-detail.offcanvas-bottom {
+  height: auto;
+  max-height: 88vh;
+  border-radius: var(--radius-2) var(--radius-2) 0 0;
+}
+.md-photo {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-1);
+  margin-bottom: var(--space-4);
+}
+.md-name {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0 0 var(--space-1);
+}
+.md-meta {
+  font-size: 13px;
+  color: var(--pencil);
+  margin-bottom: var(--space-3);
+}
+.md-ingredients {
+  font-size: 14px;
+  color: var(--ink);
+  margin: 0 0 var(--space-3);
+}
+.md-reason {
+  font-size: 14px;
+  color: var(--pencil);
+  font-style: italic;
+  margin: 0 0 var(--space-3);
+}
+.md-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: center;
+  padding: var(--space-2) 0;
+}
+.md-actions a {
+  color: var(--pencil);
+  font-size: 14px;
+  text-decoration: none;
+}
+.md-actions a:hover {
+  color: var(--ink);
+}
+.md-hide {
+  margin-top: var(--space-5);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--rule);
+}
+.md-hide-reason {
+  font-size: 12px;
+  color: var(--pencil);
+}

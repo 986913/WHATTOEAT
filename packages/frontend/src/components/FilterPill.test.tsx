@@ -38,14 +38,14 @@ test('renders nothing before options are loaded', () => {
 test('shows the diet and avoid summary and links to settings', () => {
   renderPill(options, prefs);
   const link = screen.getByRole('link');
-  expect(link).toHaveTextContent('Filtered for 🥗 Vegetarian · no nuts Edit');
+  expect(link).toHaveTextContent('Following Vegetarian · no nuts · Edit');
   expect(link).toHaveAttribute('href', '/home/preferences');
-  expect(screen.getByText('🥗 Vegetarian').tagName).toBe('B');
+  expect(screen.getByText('Vegetarian').tagName).toBe('B');
 });
 
 test('omits the missing part and its separator', () => {
   renderPill(options, { ...prefs, dietType: 'none' });
-  expect(screen.getByRole('link')).toHaveTextContent(/^Filtered for no nuts Edit$/);
+  expect(screen.getByRole('link')).toHaveTextContent(/^Following no nuts · Edit$/);
 });
 
 test('falls back to a prompt when nothing is set', () => {

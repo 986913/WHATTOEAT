@@ -45,7 +45,7 @@ describe('summarizePreferences', () => {
       avoidTags: ['pork', 'shellfish', 'nuts'],
     });
     expect(summarizePreferences(p, options)).toEqual({
-      diet: '🥗 Vegetarian',
+      diet: 'Vegetarian',
       avoid: 'no pork, shellfish +1',
     });
   });

@@ -31,7 +31,11 @@ export function useAiMealPlan(callbacks: Callbacks) {
   const [isConnecting, setIsConnecting] = useState(false);
   const esRef = useRef<EventSource | null>(null);
 
-  const startGeneration = async (preference: string, startDate: string) => {
+  const startGeneration = async (
+    preference: string,
+    startDate: string,
+    days: number,
+  ) => {
     // Close any existing connection
     esRef.current?.close();
 
@@ -40,6 +44,7 @@ export function useAiMealPlan(callbacks: Callbacks) {
       const res = await axiosInstance.post<{ taskId: string }>('/ai/generate', {
         preference,
         startDate,
+        days,
       });
       const { taskId } = res.data;
 

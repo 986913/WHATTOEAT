@@ -27,6 +27,8 @@ function runGeneration(
   taskId: string,
   userId: number,
   prompt: string | undefined,
+  startDate?: string,
+  days?: number,
 ): Promise<void> {
   return (
     service as {
@@ -34,9 +36,11 @@ function runGeneration(
         t: string,
         u: number,
         p: string | undefined,
+        s?: string,
+        d?: number,
       ) => Promise<void>;
     }
-  ).runGeneration(taskId, userId, prompt);
+  ).runGeneration(taskId, userId, prompt, startDate, days);
 }
 
 function makeService() {
@@ -114,6 +118,29 @@ describe('AiService preferences', () => {
       'USER PREFERENCE: (none — rely on saved preferences)',
     );
     expect(redis.setTaskStatus).toHaveBeenCalledWith('t1', 'done');
+  });
+
+  it('runGeneration plans the given number of days from startDate', async () => {
+    const { service } = makeService();
+    stream.mockReturnValue((async function* () {})());
+
+    await runGeneration(service, 't3', 1, undefined, '2026-12-19', 9);
+
+    const content = stream.mock.calls[0][0].messages[0].content;
+    expect(content).toContain('2026-12-19');
+    expect(content).toContain('2026-12-27');
+    expect(content).not.toContain('2026-12-28');
+  });
+
+  it('runGeneration defaults to 7 days', async () => {
+    const { service } = makeService();
+    stream.mockReturnValue((async function* () {})());
+
+    await runGeneration(service, 't4', 1, undefined, '2026-12-14');
+
+    const content = stream.mock.calls[0][0].messages[0].content;
+    expect(content).toContain('2026-12-20');
+    expect(content).not.toContain('2026-12-21');
   });
 
   it('omits the constraints block when describeForPrompt returns null', async () => {

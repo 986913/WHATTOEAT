@@ -10,7 +10,7 @@ jest.mock('../utils/axios', () => ({
   default: { get: jest.fn() },
 }));
 jest.mock('../components/SidebarNav', () => () => <div />);
-jest.mock('../components/HeaderNav', () => () => <div />);
+jest.mock('../components/MobileTabBar', () => () => <div />);
 
 const mockedAxios = axios as jest.Mocked<typeof axios>;
 const options = { dietTypes: [], tags: [] } as PreferenceOptions;

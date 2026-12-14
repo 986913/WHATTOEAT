@@ -180,6 +180,21 @@ describe('PlanService', () => {
       }
     });
 
+    it('returns days x 3 slots when days is given', async () => {
+      userRepo.findOne.mockResolvedValue(makeUser());
+      mealRepo.createQueryBuilder.mockReturnValue(
+        createMockQueryBuilder([makeMeal({ id: 1 })]),
+      );
+      const result = await service.generateWeeklyPreview(1, '2026-12-17', 4);
+      expect(result.draftPlans).toHaveLength(12);
+      expect([...new Set(result.draftPlans.map((p) => p.date))]).toEqual([
+        '2026-12-17',
+        '2026-12-18',
+        '2026-12-19',
+        '2026-12-20',
+      ]);
+    });
+
     it('should throw BadRequestException if user not found', async () => {
       userRepo.findOne.mockResolvedValue(null);
 
@@ -742,6 +757,43 @@ describe('PlanService', () => {
 
       expect(deleteQb.delete).toHaveBeenCalled();
       expect(deleteQb.execute).toHaveBeenCalled();
+    });
+
+    it('clears the explicit startDate..endDate range, not just the dates sent', async () => {
+      const breakfast = makeType({ id: 1, name: MealType.BREAKFAST });
+      const meal = makeMeal({ id: 1, types: [breakfast] });
+      const deleteQb = {
+        delete: jest.fn().mockReturnThis(),
+        from: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        execute: jest.fn().mockResolvedValue({ affected: 9 }),
+      };
+      const mockManager = {
+        findOne: jest.fn().mockResolvedValue(makeUser()),
+        find: jest
+          .fn()
+          .mockResolvedValueOnce([breakfast])
+          .mockResolvedValueOnce([meal]),
+        createQueryBuilder: jest
+          .fn()
+          .mockReturnValueOnce(deleteQb)
+          .mockReturnValueOnce(createMockQueryBuilder([])),
+        create: jest.fn((_, data) => data),
+        save: jest.fn().mockResolvedValue([]),
+      };
+      dataSource.transaction.mockImplementation(async (cb) => cb(mockManager));
+
+      await service.commitWeeklyPlans(1, {
+        startDate: '2026-03-16',
+        endDate: '2026-03-22',
+        plans: [{ date: '2026-03-16', typeId: 1, mealId: 1 }],
+      });
+
+      expect(deleteQb.andWhere).toHaveBeenCalledWith(
+        'date BETWEEN :start AND :end',
+        { start: '2026-03-16', end: '2026-03-22' },
+      );
     });
   });
 

@@ -13,6 +13,8 @@ import { needsOnboarding } from '../../utils/preferences';
 import DietPicker from '../../components/preferences/DietPicker';
 import AvoidPicker from '../../components/preferences/AvoidPicker';
 import '../../styles/pages/onboarding.css';
+import Wordmark from '../../components/ui/Wordmark';
+import Button from '../../components/ui/Button';
 
 const DEFAULTS: PreferencesDraft = {
   dietType: 'none',
@@ -33,7 +35,8 @@ export default function Onboarding() {
   const setCurrentUser = useCurrentUserStore((s) => s.setCurrentUser);
 
   const [step, setStep] = useState<1 | 2>(1);
-  const [dietType, setDietType] = useState<PreferencesDraft['dietType']>('none');
+  const [dietType, setDietType] =
+    useState<PreferencesDraft['dietType']>('none');
   const [avoidTags, setAvoidTags] = useState<PreferencesDraft['avoidTags']>([]);
   const [count, setCount] = useState<PreviewCount | null>(null);
   const [saving, setSaving] = useState(false);
@@ -122,7 +125,7 @@ export default function Onboarding() {
   return (
     <div className='ob-page'>
       <div className='ob-hello'>
-        <span className='ob-logo'>🎲 MealDice</span>
+        <Wordmark size='lg' />
       </div>
       <div className='ob-card'>
         <div className='ob-progress'>
@@ -134,7 +137,7 @@ export default function Onboarding() {
         {step === 1 ? (
           <>
             <div className='ob-h'>
-              Hi {currentUser?.username ?? 'there'} 👋 How do you eat?
+              Hi {currentUser?.username ?? 'there'}. How do you eat?
             </div>
             <div className='ob-sub'>
               We'll only suggest meals that fit. You can change this anytime in
@@ -189,33 +192,30 @@ export default function Onboarding() {
               >
                 Skip for now
               </button>
-              <button
-                type='button'
-                className='ob-btn'
+              <Button
+                variant='primary'
                 disabled={saving}
                 onClick={() => setStep(2)}
               >
-                Next →
-              </button>
+                Continue
+              </Button>
             </>
           ) : (
             <>
-              <button
-                type='button'
-                className='ob-btn-ghost'
+              <Button
+                variant='quiet'
                 disabled={saving}
                 onClick={() => setStep(1)}
               >
                 ← Back
-              </button>
-              <button
-                type='button'
-                className='ob-btn'
-                disabled={saving}
+              </Button>
+              <Button
+                variant='primary'
+                busy={saving}
                 onClick={() => finish(draft)}
               >
-                Start planning 🎲
-              </button>
+                Start planning
+              </Button>
             </>
           )}
         </div>
