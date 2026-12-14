@@ -5,19 +5,20 @@
 }
 
 .btn-search:hover {
-  background-color: #e55a28;
+  background-color: var(--accent);
+  filter: brightness(0.92);
 }
 
 /* ================= Clear Button ================= */
 .btn-clear.disabled {
-  background-color: #f9fafb;
-  color: #9ca3af;
-  border: 1px solid #e5e7eb;
+  background-color: var(--paper);
+  color: var(--pencil);
+  border: 1px solid var(--rule);
   cursor: not-allowed;
 }
 
 .btn-clear.active {
-  background-color: #fff;
+  background-color: var(--surface);
   color: #b91c1c;
   border: 1px solid #fca5a5;
   cursor: pointer;
@@ -27,7 +28,7 @@
 .auth-badge {
   display: inline-block;
   padding: 2px 8px;
-  border-radius: 12px;
+  border-radius: var(--radius-2);
   font-size: 12px;
   font-weight: 500;
 }
@@ -38,8 +39,8 @@
 }
 
 .auth-badge.password {
-  background-color: #f0f0f0;
-  color: #555;
+  background-color: var(--rule);
+  color: var(--pencil);
 }
 
 /* ================= Avatar ================= */

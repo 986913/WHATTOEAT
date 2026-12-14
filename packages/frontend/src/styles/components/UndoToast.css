@@ -8,12 +8,12 @@
   align-items: center;
   gap: 12px;
   max-width: calc(100vw - 32px);
-  background: #1d1d1f;
-  color: #fff;
+  background: var(--ink);
+  color: var(--surface);
   font-size: 14px;
-  border-radius: 10px;
+  border-radius: var(--radius-2);
   padding: 10px 16px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  box-shadow: none;
   animation: undoToastIn 0.2s ease-out;
 }
 
@@ -21,7 +21,8 @@
   border: none;
   background: none;
   padding: 0;
-  color: #ffb38f;
+  color: var(--paper);
+  text-decoration: underline;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;

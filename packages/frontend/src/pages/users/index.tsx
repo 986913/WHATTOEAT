@@ -157,7 +157,7 @@ export default function Users() {
       fetchUsers(currentPage);
     } catch (err) {
       console.error(err);
-      error('Failed to edit user ❌');
+      error('Failed to edit user');
     }
   };
 
@@ -171,7 +171,7 @@ export default function Users() {
       fetchUsers(currentPage);
     } catch (err) {
       console.error(err);
-      error('Failed to delete user ❌');
+      error('Failed to delete user');
     }
   };
 
@@ -195,7 +195,7 @@ export default function Users() {
       fetchUsers(1);
     } catch (err) {
       console.error(err);
-      error('Failed to create user ❌');
+      error('Failed to create user');
     }
   };
 

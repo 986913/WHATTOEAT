@@ -98,9 +98,9 @@ export default function Meals() {
       const msg =
         err.response?.data?.mysqlErrMsg || err?.response?.data?.errorMessage;
       if (isAxiosError(err)) {
-        error(`Fetch Meal failed ❌, reason: ${msg}`);
+        error(`Fetch Meal failed, reason: ${msg}`);
       } else {
-        error('❌ Unexpected error');
+        error('Unexpected error');
       }
       console.error('Error fetching meals:', msg);
       setMeals([]);
@@ -119,9 +119,9 @@ export default function Meals() {
       const msg =
         err.response?.data?.mysqlErrMsg || err?.response?.data?.errorMessage;
       if (isAxiosError(err)) {
-        error(`Fetch Ingredients failed ❌, reason: ${msg}`);
+        error(`Fetch Ingredients failed, reason: ${msg}`);
       } else {
-        error('❌ Unexpected error');
+        error('Unexpected error');
       }
       console.error('Error fetching ingredients:', msg);
       setIngredientOptions([]);
@@ -209,9 +209,9 @@ export default function Meals() {
       const msg =
         err.response?.data?.mysqlErrMsg || err?.response?.data?.errorMessage;
       if (isAxiosError(err)) {
-        error(`Meal created failed ❌, reason: ${msg}`);
+        error(`Meal created failed, reason: ${msg}`);
       } else {
-        error('❌ Unexpected error');
+        error('Unexpected error');
       }
     }
   };
@@ -246,9 +246,9 @@ export default function Meals() {
       const msg =
         err.response?.data?.mysqlErrMsg || err?.response?.data?.errorMessage;
       if (isAxiosError(err)) {
-        error(`Update Meal failed ❌, reason: ${msg}`);
+        error(`Update Meal failed, reason: ${msg}`);
       } else {
-        error('❌ Unexpected error');
+        error('Unexpected error');
       }
       console.error('Error Updating Meal:', msg);
     }
@@ -272,9 +272,9 @@ export default function Meals() {
       const msg =
         err.response?.data?.mysqlErrMsg || err?.response?.data?.errorMessage;
       if (isAxiosError(err)) {
-        error(`Delete Meal failed ❌, reason: ${msg}`);
+        error(`Delete Meal failed, reason: ${msg}`);
       } else {
-        error('❌ Unexpected error');
+        error('Unexpected error');
       }
       console.error('Error Deleting Meal:', msg);
     }
