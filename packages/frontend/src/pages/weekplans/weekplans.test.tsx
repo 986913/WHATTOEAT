@@ -136,7 +136,7 @@ test('draft: italic title, scratch paper and Save week', async () => {
   expect(
     await screen.findByRole('heading', {
       level: 1,
-      name: 'Draft · Mon 14 – Sun 20',
+      name: 'Draft · Thu 17 – Sun 20',
     }),
   ).toBeInTheDocument();
   expect(screen.getByText('Draft · not saved')).toHaveClass('stamp--draft');

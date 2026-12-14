@@ -98,3 +98,60 @@ test('row tile: type label and name in one tappable line, shuffle always shown',
   fireEvent.click(shuffle);
   expect(onShuffle).toHaveBeenCalledTimes(1);
 });
+
+test('a meal without a photo shows its letter, not a stock image', () => {
+  const { container } = render(
+    <MealTile plan={{ ...plan, mealImageUrl: undefined }} size='grid' />,
+  );
+  expect(container.querySelector('img[src*="placeholder-288"]')).toBeNull();
+  expect(container.querySelectorAll('.dish-letter')).toHaveLength(1);
+});
+
+const own = { ...plan, isOwnMeal: true };
+
+test('own dish says Yours under the name on grid and large tiles', () => {
+  const { rerender } = render(<MealTile plan={own} size='grid' />);
+  expect(screen.getByText('Yours')).toHaveClass('tile-caption');
+  rerender(<MealTile plan={own} size='large' />);
+  expect(screen.getByText('Yours')).toBeInTheDocument();
+});
+
+test('a built-in dish has no Yours', () => {
+  render(<MealTile plan={plan} size='grid' />);
+  expect(screen.queryByText(/Yours/)).toBeNull();
+});
+
+test('row puts Yours on the label line', () => {
+  render(<MealTile plan={own} size='row' label='Lunch' />);
+  expect(screen.getByText('Lunch · Yours')).toHaveClass('tile-label');
+});
+
+test('row without a label still says Yours', () => {
+  render(<MealTile plan={own} size='row' />);
+  expect(screen.getByText('Yours')).toBeInTheDocument();
+});
+
+test('empty and skeleton tiles never say Yours', () => {
+  const { rerender } = render(
+    <MealTile
+      plan={{ ...own, mealId: null, mealName: undefined }}
+      size='grid'
+    />,
+  );
+  expect(screen.queryByText(/Yours/)).toBeNull();
+  rerender(
+    <MealTile plan={{ ...own, isSkeleton: true }} size='row' label='Lunch' />,
+  );
+  expect(screen.queryByText(/Yours/)).toBeNull();
+});
+
+test('an AI suggestion says New idea, not Yours', () => {
+  render(
+    <MealTile
+      plan={{ ...own, mealId: null, isAiSuggestion: true }}
+      size='grid'
+    />,
+  );
+  expect(screen.getByText('New idea')).toBeInTheDocument();
+  expect(screen.queryByText(/Yours/)).toBeNull();
+});

@@ -14,7 +14,12 @@ jest.mock('../../components/AppToast', () => ({
   default: ({ show, message }: { show: boolean; message: string }) =>
     show ? <div role='alert'>{message}</div> : null,
 }));
-jest.mock('../../components/VideoPreviewModal', () => () => null);
+jest.mock(
+  '../../components/VideoPreviewModal',
+  () =>
+    ({ url }: { url: string | null }) =>
+      url ? <div>preview {url}</div> : null,
+);
 jest.mock('../../utils/date', () => ({ localToday: () => '2026-12-17' }));
 jest.mock('../../api/preferences');
 jest.mock('../../utils/axios', () => ({
@@ -180,4 +185,16 @@ test('planned today shows the onboarding sync toast here', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Updated 3 meals in your saved plans to match your preferences.',
   );
+});
+
+test('a meal with a video shows a Video link that opens the preview', async () => {
+  const withVideo = {
+    ...TODAY_ROWS[1],
+    meal: { ...TODAY_ROWS[1].meal, videoUrl: 'https://youtu.be/x' },
+  };
+  renderToday([TODAY_ROWS[0], withVideo, TODAY_ROWS[2]]);
+  fireEvent.click(await screen.findByRole('button', { name: 'Video' }));
+  expect(screen.getByText('preview https://youtu.be/x')).toBeInTheDocument();
+  // only the meal that has a video gets the link
+  expect(screen.getAllByRole('button', { name: 'Video' })).toHaveLength(1);
 });

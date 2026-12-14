@@ -32,7 +32,7 @@ export function useToast() {
    * toast.error(err)
    */
   const error = (err: unknown, header = 'Error') => {
-    let msg = 'Something went wrong ❌';
+    let msg = 'Something went wrong';
     /** axios error */
     if (axios.isAxiosError(err)) {
       msg =

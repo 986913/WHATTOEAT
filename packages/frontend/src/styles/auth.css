@@ -1,6 +1,9 @@
+/* Auth pages — the kitchen-notebook frame: paper page, one surface card. */
 .auth-page {
-  position: relative;
   min-height: 100vh;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui);
 }
 
 .auth-center {
@@ -8,50 +11,87 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: var(--space-5) var(--space-4);
 }
 
 .auth-card {
-  width: 380px;
-  padding: 32px;
-  border-radius: 12px;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12);
+  width: 100%;
+  max-width: 380px;
+  padding: var(--space-6) var(--space-5);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-2);
 }
 
 .auth-header {
   text-align: center;
-  margin-bottom: 24px;
-}
-
-.auth-logo {
-  font-size: 36px;
+  margin-bottom: var(--space-5);
 }
 
 .auth-title {
+  font-family: var(--font-display);
   font-size: 24px;
-  font-weight: 600;
-  margin-top: 6px;
+  font-weight: 500;
+  margin: var(--space-4) 0 var(--space-1);
 }
 
 .auth-subtitle {
   font-size: 14px;
-  color: #6c757d;
+  color: var(--pencil);
+  margin: 0;
+}
+
+.auth-card .form-label {
+  font-size: 13px;
+  color: var(--pencil);
+  margin-bottom: var(--space-1);
+}
+
+.auth-card .form-control {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-1);
+  color: var(--ink);
+}
+
+.auth-card .form-control:focus {
+  border-color: var(--ink);
+  box-shadow: none;
+  outline: 1px solid var(--ink);
+}
+
+.auth-card .btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  border-radius: var(--radius-1);
+  font-weight: 500;
+}
+
+.auth-card .btn-primary:hover,
+.auth-card .btn-primary:focus,
+.auth-card .btn-primary:active,
+.auth-card .btn-primary:disabled {
+  background: var(--accent);
+  border-color: var(--accent);
+  filter: brightness(0.92);
 }
 
 .auth-error {
-  background: #ffeaea;
-  border: 1px solid #ffb3b3;
-  padding: 10px;
-  border-radius: 6px;
-  margin-bottom: 16px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-1);
+  margin-bottom: var(--space-4);
+  font-size: 14px;
 }
 
 .auth-success {
-  background: #e8f5e9;
-  border: 1px solid #a5d6a7;
-  color: #2e7d32;
-  padding: 10px;
-  border-radius: 6px;
-  margin-bottom: 16px;
+  border: 1px solid var(--rule);
+  color: var(--ink);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-1);
+  margin-bottom: var(--space-4);
+  font-size: 14px;
 }
 
 .auth-forgot-password {
@@ -59,26 +99,30 @@
   font-size: 13px;
 }
 
-.auth-forgot-password span {
-  color: #FF6B35;
+.auth-forgot-password span,
+.auth-switch span {
+  color: var(--pencil);
+  text-decoration: underline;
+  text-underline-offset: 2px;
   cursor: pointer;
+}
+
+.auth-forgot-password span:hover,
+.auth-switch span:hover {
+  color: var(--ink);
 }
 
 .auth-switch {
   text-align: center;
   font-size: 14px;
-}
-
-.auth-switch span {
-  color: #FF6B35;
-  cursor: pointer;
+  color: var(--pencil);
 }
 
 .auth-divider {
   display: flex;
   align-items: center;
-  margin-bottom: 16px;
-  color: #6c757d;
+  margin-bottom: var(--space-4);
+  color: var(--pencil);
   font-size: 13px;
 }
 
@@ -86,58 +130,33 @@
 .auth-divider::after {
   content: '';
   flex: 1;
-  border-bottom: 1px solid #dee2e6;
+  border-bottom: 1px solid var(--rule);
 }
 
 .auth-divider span {
-  padding: 0 12px;
+  padding: 0 var(--space-3);
 }
 
-.google-btn {
+.google-btn.btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
   font-weight: 500;
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-1);
+  color: var(--ink);
 }
 
-.google-btn:hover {
-  background-color: #f8f9fa;
+.google-btn.btn:hover,
+.google-btn.btn:focus,
+.google-btn.btn:active {
+  background: var(--paper);
+  border-color: var(--ink);
+  color: var(--ink);
 }
 
 .google-icon {
   flex-shrink: 0;
-}
-
-.auth-bg-pattern {
-  position: fixed;
-  top: -50%;
-  left: -50%;
-  width: 200%;
-  height: 200%;
-  z-index: -2;
-
-  background-image: url('../../public/food-pattern.png');
-  background-repeat: repeat;
-  background-size: 500px;
-
-  opacity: 0.5;
-
-  animation: pan 90s linear infinite;
-}
-
-.auth-bg-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: rgba(255, 255, 255, 0.7);
-}
-
-@keyframes pan {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-500px);
-  }
 }

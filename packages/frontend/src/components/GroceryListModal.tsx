@@ -1,6 +1,7 @@
 import '../styles/components/GroceryListModal.css';
 import { useState } from 'react';
 import type { MealCardPlan } from '../types/plan';
+import Button from './ui/Button';
 
 const TYPE_LABELS: Record<number, string> = {
   1: 'Breakfast',
@@ -51,7 +52,9 @@ function generateDownloadText(
   for (const g of groups) {
     const qty = g.count > 1 ? ` x${g.count}` : '';
     lines.push(`${g.mealName} (${g.typeLabel})${qty}`);
-    lines.push('-'.repeat(g.mealName.length + g.typeLabel.length + qty.length + 3));
+    lines.push(
+      '-'.repeat(g.mealName.length + g.typeLabel.length + qty.length + 3),
+    );
     for (const ing of g.ingredients) {
       const mark = checked.has(`${g.mealName}-${ing.id}`) ? 'x' : ' ';
       const ingQty = g.count > 1 ? ` x${g.count}` : '';
@@ -102,43 +105,36 @@ export default function GroceryListModal({
 
   return (
     <div className='gl-backdrop' onClick={onClose}>
-      <div className='gl-modal' onClick={(e) => e.stopPropagation()}>
-        <button className='gl-close' onClick={onClose}>
-          <i className='fa-solid fa-xmark'></i>
-        </button>
-
+      <div
+        className='gl-modal'
+        role='dialog'
+        aria-modal='true'
+        aria-labelledby='gl-title'
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className='gl-header'>
-          <div className='gl-header-icon'>🛒</div>
-          <h2>Grocery List</h2>
-          <p>Tap items to mark as bought</p>
+          <h2 id='gl-title'>Grocery list</h2>
+          <button
+            type='button'
+            className='gl-close'
+            aria-label='Close grocery list'
+            onClick={onClose}
+          >
+            ×
+          </button>
         </div>
-
-        {/* Progress */}
-        {totalItems > 0 && (
-          <div className='gl-progress'>
-            <div className='gl-progress-bar'>
-              <div
-                className='gl-progress-fill'
-                style={{
-                  width: `${(checkedCount / totalItems) * 100}%`,
-                }}
-              />
-            </div>
-            <div className='gl-progress-text'>
-              {checkedCount} / {totalItems} bought
-            </div>
-          </div>
-        )}
+        <p className='gl-progress-text'>
+          {checkedCount} of {totalItems} bought
+        </p>
 
         <div className='gl-body'>
           {groups.map((g, gi) => (
-            <div key={gi} className='gl-meal-group'>
-              <div className='gl-meal-name'>
-                {g.mealName}
-                <span className='gl-meal-type-badge'>{g.typeLabel}</span>
-                {g.count > 1 && (
-                  <span className='gl-meal-count-badge'>x{g.count}</span>
-                )}
+            <section key={gi} className='gl-meal-group'>
+              <h3 className='gl-meal-name'>{g.mealName}</h3>
+              <div className='gl-meal-meta'>
+                {[g.typeLabel, g.count > 1 ? `×${g.count}` : '']
+                  .filter(Boolean)
+                  .join(' · ')}
               </div>
               <ul className='gl-items'>
                 {g.ingredients.map((ing) => {
@@ -147,44 +143,38 @@ export default function GroceryListModal({
                   return (
                     <li
                       key={key}
-                      className={`gl-item ${isChecked ? 'gl-item-checked' : ''}`}
-                      onClick={() => toggle(key)}
+                      className={`gl-item${isChecked ? ' gl-item-checked' : ''}`}
                     >
-                      <span className='gl-checkbox'>
-                        {isChecked && (
-                          <i className='fa-solid fa-check'></i>
-                        )}
-                      </span>
-                      <span className='gl-item-name'>
-                        {ing.name}
+                      <label>
+                        <input
+                          type='checkbox'
+                          checked={isChecked}
+                          onChange={() => toggle(key)}
+                        />
+                        <span className='gl-item-name'>{ing.name}</span>
                         {g.count > 1 && (
-                          <span className='gl-item-qty'>x{g.count}</span>
+                          <span className='gl-item-qty'>×{g.count}</span>
                         )}
-                      </span>
-                      {isChecked && (
-                        <span className='gl-item-bought-label'>bought</span>
-                      )}
+                      </label>
                     </li>
                   );
                 })}
               </ul>
-              {gi < groups.length - 1 && <div className='gl-divider' />}
-            </div>
+            </section>
           ))}
         </div>
 
         <div className='gl-footer'>
-          <button
-            className='gl-btn-download'
+          <Button
+            variant='quiet'
             onClick={handleDownload}
             disabled={checkedCount >= totalItems}
           >
-            <i className='fa-solid fa-download'></i>
-            {checkedCount >= totalItems ? 'All Bought!' : 'Download List'}
-          </button>
-          <button className='gl-btn-close' onClick={onClose}>
+            {checkedCount >= totalItems ? 'All bought' : 'Download list'}
+          </Button>
+          <Button variant='quiet' onClick={onClose}>
             Close
-          </button>
+          </Button>
         </div>
       </div>
     </div>

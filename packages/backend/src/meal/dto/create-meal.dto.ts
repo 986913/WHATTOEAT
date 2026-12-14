@@ -1,6 +1,5 @@
 import { MealType } from '../../type/entities/type.entity';
 import {
-  IsOptional,
   IsString,
   IsNotEmpty,
   IsUrl,
@@ -9,7 +8,9 @@ import {
   IsEnum,
   ArrayNotEmpty,
   IsInt,
+  ValidateIf,
 } from 'class-validator';
+import { isLinkGiven } from './link';
 import { Type } from 'class-transformer';
 
 export class CreateMealDTO {
@@ -17,11 +18,11 @@ export class CreateMealDTO {
   @IsString()
   name: string;
 
+  @ValidateIf(isLinkGiven)
   @IsUrl()
-  @IsOptional()
   videoUrl?: string;
 
-  @IsOptional()
+  @ValidateIf(isLinkGiven)
   @IsUrl()
   imageUrl?: string;
 

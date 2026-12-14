@@ -41,9 +41,9 @@ export default function Ingredients() {
       const msg =
         err.response?.data?.mysqlErrMsg || err?.response?.data?.errorMessage;
       if (isAxiosError(err)) {
-        error(`Fetch Ingredients failed ❌, reason: ${msg}`);
+        error(`Fetch Ingredients failed, reason: ${msg}`);
       } else {
-        error('❌ Unexpected error');
+        error('Unexpected error');
       }
       console.error('Error fetching ingredients:', msg);
       setIngredients([]);
@@ -77,9 +77,9 @@ export default function Ingredients() {
         const msg =
           err.response?.data?.mysqlErrMsg || err?.response?.data?.errorMessage;
         if (isAxiosError(err)) {
-          error(`Updating Ingredients failed ❌, reason: ${msg}`);
+          error(`Updating Ingredients failed, reason: ${msg}`);
         } else {
-          error('❌ Unexpected error');
+          error('Unexpected error');
         }
         console.error('Error Updating ingredient:', msg);
       }
@@ -91,9 +91,9 @@ export default function Ingredients() {
         const msg =
           err.response?.data?.mysqlErrMsg || err?.response?.data?.errorMessage;
         if (isAxiosError(err)) {
-          error(`Creating Ingredients failed ❌, reason: ${msg}`);
+          error(`Creating Ingredients failed, reason: ${msg}`);
         } else {
-          error('❌ Unexpected error');
+          error('Unexpected error');
         }
         console.error('Error Creating ingredient:', msg);
       }
@@ -113,9 +113,9 @@ export default function Ingredients() {
       const msg =
         err.response?.data?.mysqlErrMsg || err?.response?.data?.errorMessage;
       if (isAxiosError(err)) {
-        error(`Delete Ingredients failed ❌, reason: ${msg}`);
+        error(`Delete Ingredients failed, reason: ${msg}`);
       } else {
-        error('❌ Unexpected error');
+        error('Unexpected error');
       }
       console.error('Error deleting ingredient:', msg);
     }

@@ -282,7 +282,7 @@
 }
 
 .type-pill-btn {
-  border-radius: 20px !important;
+  border-radius: var(--radius-2) !important;
   padding: 4px 14px !important;
 }
 

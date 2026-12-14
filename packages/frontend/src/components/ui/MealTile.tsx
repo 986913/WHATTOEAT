@@ -1,8 +1,6 @@
 import '../../styles/components/meal.css';
 import type { MealCardPlan } from '../../types/plan';
-
-export const PLACEHOLDER_IMG =
-  'https://thetac.tech/wp-content/uploads/2024/09/placeholder-288.png';
+import DishPhoto from './DishPhoto';
 
 interface MealTileProps {
   plan: MealCardPlan;
@@ -60,8 +58,14 @@ export default function MealTile({
   const emptyText = plan.noMatch
     ? 'No dish fits your preferences'
     : 'Not planned';
-  const caption = plan.isAiSuggestion && (
+  // Dishes the user added: "Yours" (on the label line in a labelled row)
+  const own =
+    !empty && !plan.isSkeleton && !plan.isAiSuggestion && !!plan.isOwnMeal;
+  const ownOnLabel = own && row && !!label;
+  const caption = plan.isAiSuggestion ? (
     <span className='tile-caption'>New idea</span>
+  ) : (
+    own && !ownOnLabel && <span className='tile-caption'>Yours</span>
   );
   const body = (
     <>
@@ -70,16 +74,19 @@ export default function MealTile({
           {!row && <span className='tile-empty-text'>{emptyText}</span>}
         </div>
       ) : (
-        <img
+        <DishPhoto
           className='tile-photo'
-          src={plan.mealImageUrl || PLACEHOLDER_IMG}
-          alt=''
-          loading='lazy'
+          url={plan.mealImageUrl}
+          name={plan.mealName ?? ''}
         />
       )}
       {row ? (
         <span className='tile-text'>
-          {label && <span className='tile-label'>{label}</span>}
+          {label && (
+            <span className='tile-label'>
+              {ownOnLabel ? `${label} · Yours` : label}
+            </span>
+          )}
           <span className={`tile-name${empty ? ' is-empty' : ''}`}>
             {empty ? emptyText : plan.mealName}
           </span>

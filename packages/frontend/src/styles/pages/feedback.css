@@ -1,89 +1,59 @@
+/* Feedback — one box, one Send. */
 .feedback-page {
-  display: flex;
-  justify-content: center;
-  padding-top: 20px;
-}
-
-.feedback-card {
-  width: 100%;
-  max-width: 520px;
-  border-radius: 12px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
-}
-
-.feedback-header {
-  text-align: center;
-  margin-bottom: 28px;
-}
-
-.feedback-title {
-  font-size: 24px;
-  font-weight: 700;
-  color: #1a1a1a;
-  margin-bottom: 6px;
+  max-width: 560px;
 }
 
 .feedback-subtitle {
+  margin: 0 0 var(--space-5);
   font-size: 14px;
-  color: #888;
-  margin: 0;
+  color: var(--pencil);
+}
+
+.feedback-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 
 .feedback-textarea {
+  width: 100%;
   resize: vertical;
-  border-radius: 10px;
-  border: 1px solid #eee;
-  font-size: 14px;
-  padding: 12px 16px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-1);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
 }
 
-.feedback-textarea:focus {
-  border-color: #FF6B35;
-  box-shadow: 0 0 0 0.2rem rgba(255, 107, 53, 0.15);
+.feedback-textarea:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
 }
 
 .feedback-char-count {
   text-align: right;
   font-size: 12px;
-  color: #aaa;
-  margin-top: 4px;
+  color: var(--pencil);
 }
 
-.feedback-submit-btn {
-  width: 100%;
-  background: #FF6B35;
-  border: none;
-  border-radius: 10px;
-  padding: 10px;
-  font-weight: 600;
-  font-size: 15px;
-}
-
-.feedback-submit-btn:hover:not(:disabled) {
-  background: #e55a28;
-}
-
-.feedback-submit-btn:disabled {
-  background: #ffa880;
-  cursor: not-allowed;
+.feedback-form .ui-btn {
+  align-self: flex-start;
 }
 
 .feedback-footer {
-  text-align: center;
-  margin-top: 28px;
-}
-
-.feedback-footer p {
+  margin: var(--space-6) 0 0;
   font-size: 13px;
-  color: #aaa;
-  margin: 0;
+  color: var(--pencil);
 }
 
 .feedback-footer a {
-  color: #FF6B35;
-  text-decoration: none;
+  color: var(--pencil);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .feedback-footer a:hover {
-  text-decoration: underline;
+  color: var(--ink);
 }

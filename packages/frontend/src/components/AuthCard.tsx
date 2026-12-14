@@ -1,5 +1,5 @@
 import React from 'react';
-import Card from 'react-bootstrap/Card';
+import Wordmark from './ui/Wordmark';
 
 export default function AuthCard({
   title,
@@ -11,18 +11,14 @@ export default function AuthCard({
   children: React.ReactNode;
 }) {
   return (
-    <Card className='auth-card'>
-      <Card.Body>
-        <div className='auth-header'>
-          <div className='auth-logo'>🍽</div>
+    <div className='auth-card'>
+      <div className='auth-header'>
+        <Wordmark size='lg' />
+        <h1 className='auth-title'>{title}</h1>
+        {subtitle && <p className='auth-subtitle'>{subtitle}</p>}
+      </div>
 
-          <h2 className='auth-title'>{title}</h2>
-
-          {subtitle && <p className='auth-subtitle'>{subtitle}</p>}
-        </div>
-
-        {children}
-      </Card.Body>
-    </Card>
+      {children}
+    </div>
   );
 }

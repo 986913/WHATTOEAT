@@ -11,6 +11,7 @@ import PageTitle from '../../components/ui/PageTitle';
 import PlanStamp from '../../components/ui/PlanStamp';
 import MealTile from '../../components/ui/MealTile';
 import MealDetail from '../../components/ui/MealDetail';
+import Button from '../../components/ui/Button';
 import { useToast } from '../../hooks/useToast';
 import { useHideMeal } from '../../hooks/useHideMeal';
 import { useSyncCountToast } from '../../hooks/useSyncCountToast';
@@ -126,6 +127,15 @@ export default function Today() {
               />
               {hasMeal && ingredients.length > 0 && (
                 <p className='td-ingredients'>{ingredients.join(' · ')}</p>
+              )}
+              {hasMeal && plan.mealVideoUrl && (
+                <Button
+                  variant='quiet'
+                  className='td-video'
+                  onClick={() => setVideoUrl(plan.mealVideoUrl!)}
+                >
+                  <i className='fa-solid fa-play' aria-hidden='true' /> Video
+                </Button>
               )}
               {!hasMeal && (
                 <Link className='td-plan-link' to='/home/wkplans'>

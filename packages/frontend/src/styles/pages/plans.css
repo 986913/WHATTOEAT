@@ -8,18 +8,18 @@
 /* Left Panel */
 .plans-left {
   flex: 2;
-  border: 1px solid #ddd;
+  border: 1px solid var(--rule);
   padding: 15px;
-  border-radius: 12px;
+  border-radius: var(--radius-2);
   overflow-y: auto;
 }
 
 /* Right Panel */
 .plans-right {
   flex: 1;
-  border: 1px solid #ddd;
+  border: 1px solid var(--rule);
   padding: 15px;
-  border-radius: 12px;
+  border-radius: var(--radius-2);
   overflow-y: auto;
 }
 
@@ -45,18 +45,18 @@
 }
 
 .plans-date-card {
-  border: 1px solid #e0e0e0;
-  border-radius: 8px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-2);
   overflow: hidden;
 }
 
 .plans-date-header {
-  background: #f0f4f8;
+  background: var(--paper);
   padding: 8px 14px;
   font-weight: 600;
   font-size: 15px;
-  color: #333;
-  border-bottom: 1px solid #e0e0e0;
+  color: var(--ink);
+  border-bottom: 1px solid var(--rule);
 }
 
 /* ======================== */
@@ -69,19 +69,19 @@
 }
 
 .plans-grid-table th {
-  background: #fafafa;
+  background: var(--paper);
   padding: 6px 10px;
   text-align: left;
   font-weight: 600;
   font-size: 13px;
-  color: #555;
-  border-bottom: 1px solid #eee;
+  color: var(--pencil);
+  border-bottom: 1px solid var(--rule);
   text-transform: capitalize;
 }
 
 .plans-grid-table td {
   padding: 6px 10px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--rule);
   vertical-align: middle;
 }
 
@@ -90,7 +90,7 @@
 }
 
 .plans-grid-table tbody tr:hover {
-  background: #f8f9fa;
+  background: var(--paper);
 }
 
 .plans-grid-table.compact {
@@ -117,22 +117,22 @@
 }
 
 .plans-grid-empty {
-  color: #ccc;
+  color: var(--pencil);
 }
 
 .plans-grid-dash {
-  color: #ccc;
+  color: var(--pencil);
 }
 
 /* Inline delete button */
 .plans-delete-btn {
   background: none;
   border: none;
-  color: #ccc;
+  color: var(--pencil);
   cursor: pointer;
   padding: 2px 4px;
   font-size: 12px;
-  border-radius: 4px;
+  border-radius: var(--radius-1);
   line-height: 1;
   opacity: 0;
   transition: opacity 0.15s, color 0.15s;

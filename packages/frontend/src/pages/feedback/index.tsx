@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Card, Form, Button } from 'react-bootstrap';
 import axios from '../../utils/axios';
 import { useToast } from '../../hooks/useToast';
 import AppToast from '../../components/AppToast';
+import PageTitle from '../../components/ui/PageTitle';
+import Button from '../../components/ui/Button';
 import '../../styles/pages/feedback.css';
 
 export default function Feedback() {
@@ -28,56 +29,45 @@ export default function Feedback() {
 
   return (
     <div className='feedback-page'>
-      <Card className='feedback-card'>
-        <Card.Body>
-          <div className='feedback-header'>
-            <h2 className='feedback-title'>Feedback</h2>
-            <p className='feedback-subtitle'>
-              Found a bug? Have a feature idea? I'd love to hear from you!
-            </p>
-          </div>
+      <PageTitle title='Feedback' />
+      <p className='feedback-subtitle'>
+        Found a bug? Have a feature idea? I'd love to hear from you!
+      </p>
 
-          <Form onSubmit={handleSubmit}>
-            <Form.Group className='mb-3'>
-              <Form.Control
-                as='textarea'
-                rows={5}
-                placeholder='Tell me what you think...'
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                maxLength={1000}
-                className='feedback-textarea'
-              />
-              <div className='feedback-char-count'>
-                {message.length} / 1000
-              </div>
-            </Form.Group>
+      <form className='feedback-form' onSubmit={handleSubmit}>
+        <textarea
+          aria-label='Your feedback'
+          rows={6}
+          placeholder='Tell me what you think…'
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          maxLength={1000}
+          className='feedback-textarea'
+        />
+        <div className='feedback-char-count'>{message.length} / 1000</div>
 
-            <Button
-              type='submit'
-              className='feedback-submit-btn'
-              disabled={submitting || !message.trim()}
-            >
-              {submitting ? 'Sending...' : 'Send Feedback'}
-            </Button>
-          </Form>
+        <Button
+          variant='primary'
+          type='submit'
+          busy={submitting}
+          disabled={!message.trim()}
+        >
+          Send
+        </Button>
+      </form>
 
-          <div className='feedback-footer'>
-            <p>
-              Or reach out directly at{' '}
-              <a href='mailto:merylliu1994@gmail.com'>merylliu1994@gmail.com</a>
-              {' / '}
-              <a
-                href='https://www.linkedin.com/in/mingyue-liu-22b37612a/'
-                target='_blank'
-                rel='noopener noreferrer'
-              >
-                LinkedIn
-              </a>
-            </p>
-          </div>
-        </Card.Body>
-      </Card>
+      <p className='feedback-footer'>
+        Or reach out directly at{' '}
+        <a href='mailto:merylliu1994@gmail.com'>merylliu1994@gmail.com</a>
+        {' / '}
+        <a
+          href='https://www.linkedin.com/in/mingyue-liu-22b37612a/'
+          target='_blank'
+          rel='noopener noreferrer'
+        >
+          LinkedIn
+        </a>
+      </p>
       <AppToast {...toast} />
     </div>
   );
