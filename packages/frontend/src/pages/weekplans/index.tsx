@@ -215,7 +215,9 @@ export default function WeekPlans() {
   const label = formatRangeLabel(week.range);
   const n = dirtyKeys.size;
   const title =
-    status === 'draft' ? `Draft · ${label}` : `${rangeTitle(today)} · ${label}`;
+    status === 'draft'
+      ? `Draft · ${formatRangeLabel(editable)}`
+      : `${rangeTitle(today)} · ${label}`;
   const statusLine = planning ? (
     <div>
       {`${preference ? `Planning around “${preference}”` : 'Planning your week'} · ${planning.daysReady} of ${editable.days} days`}

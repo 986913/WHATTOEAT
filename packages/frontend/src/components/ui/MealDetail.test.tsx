@@ -75,3 +75,35 @@ test('null plan renders nothing', () => {
   render(<MealDetail plan={null} {...base} />);
   expect(screen.queryByRole('dialog')).toBeNull();
 });
+
+test('an empty slot is titled Not planned and offers Pick a meal', () => {
+  const { container } = render(
+    <MealDetail
+      plan={{ date: '2026-12-18', typeId: 2, mealId: null }}
+      {...base}
+      onShuffle={() => {}}
+    />,
+  );
+  expect(
+    screen.getByRole('heading', { name: 'Not planned' }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: /Pick a meal/ }),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^Shuffle$/ })).toBeNull();
+  expect(document.querySelector('.md-photo')).toBeNull();
+  expect(container.querySelector('.dish-letter')).toBeNull();
+});
+
+test('a no-match slot is titled with its reason', () => {
+  render(
+    <MealDetail
+      plan={{ date: '2026-12-18', typeId: 2, mealId: null, noMatch: true }}
+      {...base}
+      onShuffle={() => {}}
+    />,
+  );
+  expect(
+    screen.getByRole('heading', { name: 'No dish fits your preferences' }),
+  ).toBeInTheDocument();
+});

@@ -58,3 +58,7 @@
     gap: var(--space-5);
   }
 }
+
+.td-video {
+  margin-top: calc(-1 * var(--space-2));
+}

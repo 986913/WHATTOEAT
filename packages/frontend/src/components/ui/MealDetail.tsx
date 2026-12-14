@@ -35,6 +35,8 @@ export default function MealDetail({
   const isMobile = useIsMobile();
   if (!plan) return null;
 
+  /** an unfilled slot: "Not planned" or "No dish fits your preferences" */
+  const empty = plan.mealId === null && !plan.isAiSuggestion;
   const ingredients =
     plan.mealIngredients?.map((i) => i.name) ??
     plan.suggestionIngredients ??
@@ -50,7 +52,7 @@ export default function MealDetail({
     >
       <Offcanvas.Header closeButton />
       <Offcanvas.Body>
-        {(plan.mealImageUrl || !plan.isAiSuggestion) && (
+        {!empty && (plan.mealImageUrl || !plan.isAiSuggestion) && (
           <DishPhoto
             className='md-photo'
             url={plan.mealImageUrl}
@@ -58,7 +60,11 @@ export default function MealDetail({
           />
         )}
         <h2 id='meal-detail-title' className='md-name'>
-          {plan.mealName}
+          {empty
+            ? plan.noMatch
+              ? 'No dish fits your preferences'
+              : 'Not planned'
+            : plan.mealName}
         </h2>
         <div className='md-meta'>{`${typeLabel} · ${dateLabel}`}</div>
         {ingredients.length > 0 && (
@@ -74,7 +80,8 @@ export default function MealDetail({
           )}
           {onShuffle && (
             <Button variant='quiet' onClick={onShuffle}>
-              <i className='fa-solid fa-shuffle' aria-hidden='true' /> Shuffle
+              <i className='fa-solid fa-shuffle' aria-hidden='true' />{' '}
+              {empty ? 'Pick a meal' : 'Shuffle'}
             </Button>
           )}
           {onSaveToLibrary && plan.isAiSuggestion && plan.mealId === null && (
