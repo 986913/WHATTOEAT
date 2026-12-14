@@ -98,7 +98,15 @@ export function useWeekPlan(
       ).map(planRowToSlot);
       setSaved(rows);
       if (hasSavedPlan(rows, today)) {
-        setSlots(expand(dates, rows));
+        // days from today on with nothing saved get a ready draft, shown as unsaved
+        const empty = new Set(
+          dates.filter((d) => d >= today && !rows.some((p) => p.date === d)),
+        );
+        const draft = empty.size > 0 ? await preview() : [];
+        const filled = new Map(
+          draft.filter((p) => empty.has(p.date)).map((p) => [slotKey(p), p]),
+        );
+        setSlots(expand(dates, rows).map((p) => filled.get(slotKey(p)) ?? p));
       } else {
         const past = expand(dates, rows).filter((p) => p.date < today);
         setSlots([...past, ...(await preview())]);
@@ -158,7 +166,11 @@ export function useWeekPlan(
     if (plans.length === 0) return [];
     setSaving(true);
     try {
-      await axios.post('/plans/weekly-commit', { plans });
+      await axios.post('/plans/weekly-commit', {
+        startDate: editable.start,
+        endDate: editable.end,
+        plans,
+      });
       setSaved(slots);
     } catch {
       onError.current('Failed to save your week');
@@ -166,7 +178,7 @@ export function useWeekPlan(
       setSaving(false);
     }
     return [];
-  }, [slots, today]);
+  }, [editable, slots, today]);
 
   const setSynced: Dispatch<SetStateAction<MealCardPlan[]>> = useCallback(
     (update) => {

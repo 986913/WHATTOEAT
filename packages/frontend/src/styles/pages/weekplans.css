@@ -57,4 +57,8 @@
     padding: 14px;
     font-size: 16px;
   }
+  /* keep the last row scrollable out from under the fixed Save button */
+  .wk-page--primary {
+    padding-bottom: calc(52px + var(--space-3));
+  }
 }

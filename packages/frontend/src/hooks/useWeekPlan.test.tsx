@@ -82,6 +82,27 @@ test('saved rows → planned, 21 slots Mon–Sun, no preview call', async () => 
   expect(mockedAxios.post).not.toHaveBeenCalled();
 });
 
+test('weekend with only Sat–Sun saved → drafts the empty Mon–Sun, unsaved', async () => {
+  const SAT = '2026-12-19';
+  serve(
+    [19, 20].flatMap((d, i) =>
+      [1, 2, 3].map((t) => row(`2026-12-${d}`, t, 100 + i * 3 + t)),
+    ),
+    draftFor(datesInRange(displayRange(SAT))),
+  );
+  const { result } = await setup(SAT);
+  const slot = (date: string, typeId: number) =>
+    result.current.slots.find((p) => p.date === date && p.typeId === typeId)!;
+  // saved weekend kept
+  expect(slot('2026-12-19', 1).mealId).toBe(101);
+  expect(slot('2026-12-20', 3).mealId).toBe(106);
+  // empty next week filled from the preview
+  expect(slot('2026-12-21', 1).mealName).toMatch(/^Draft/);
+  expect(slot('2026-12-27', 3).mealName).toMatch(/^Draft/);
+  expect(result.current.status).toBe('edited');
+  expect(result.current.dirtyKeys.size).toBe(21);
+});
+
 test('shuffle in planned → edited with one dirty key; discard → planned', async () => {
   serve(fullWeek(THU));
   const { result } = await setup();
@@ -110,7 +131,15 @@ test('save posts all editable slots and no past ones', async () => {
   const commit = mockedAxios.post.mock.calls.find(
     ([url]) => url === '/plans/weekly-commit',
   )!;
-  const plans = (commit[1] as { plans: { date: string }[] }).plans;
+  const body = commit[1] as {
+    plans: { date: string }[];
+    startDate: string;
+    endDate: string;
+  };
+  // the whole editable range is replaced, even days with nothing to send
+  expect(body.startDate).toBe('2026-12-17');
+  expect(body.endDate).toBe('2026-12-20');
+  const plans = body.plans;
   expect(plans).toHaveLength(12);
   expect(Array.from(new Set(plans.map((p) => p.date)))).toEqual([
     '2026-12-17',

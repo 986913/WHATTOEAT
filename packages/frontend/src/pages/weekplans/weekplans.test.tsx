@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -24,12 +25,17 @@ jest.mock('../../components/AppToast', () => ({
 }));
 jest.mock('../../components/GroceryListModal', () => () => null);
 jest.mock('../../components/VideoPreviewModal', () => () => null);
+/** the page's AI callbacks, so a test can stream days into it */
+const mockAi: { callbacks?: any } = {};
 jest.mock('../../hooks/useAiMealPlan', () => ({
-  useAiMealPlan: () => ({
-    startGeneration: jest.fn(),
-    isConnecting: false,
-    cancel: jest.fn(),
-  }),
+  useAiMealPlan: (callbacks: any) => {
+    mockAi.callbacks = callbacks;
+    return {
+      startGeneration: jest.fn(),
+      isConnecting: false,
+      cancel: jest.fn(),
+    };
+  },
 }));
 jest.mock('../../utils/date', () => ({ localToday: () => '2026-12-17' }));
 jest.mock('../../api/preferences');
@@ -104,9 +110,11 @@ const serve = ({ saved = [] as unknown[], preview = draftWeek } = {}) => {
   });
 };
 
-const renderPage = (state?: unknown) =>
+const renderPage = (state?: unknown, search = '') =>
   render(
-    <MemoryRouter initialEntries={[{ pathname: '/home/wkplans', state }]}>
+    <MemoryRouter
+      initialEntries={[{ pathname: '/home/wkplans', search, state }]}
+    >
       <WeekPlans />
     </MemoryRouter>,
   );
@@ -134,6 +142,20 @@ test('draft: italic title, scratch paper and Save week', async () => {
   expect(screen.getByText('Rolled just now · not saved')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Save week' })).toBeEnabled();
   expect(container.querySelector('.wg')).toHaveClass('is-scratch');
+});
+
+test('page reserves room for the floating Save only while it is shown', async () => {
+  serve();
+  const { container, unmount } = renderPage();
+  await screen.findByRole('button', { name: 'Save week' });
+  expect(container.querySelector('.wk-page')).toHaveClass('wk-page--primary');
+  unmount();
+  serve({ saved: savedWeek });
+  const planned = renderPage();
+  await screen.findByText('✓ Planned');
+  expect(planned.container.querySelector('.wk-page')).not.toHaveClass(
+    'wk-page--primary',
+  );
 });
 
 test('planned: no accent action at all', async () => {
@@ -233,6 +255,8 @@ test('saving a draft skips no-match slots and turns planned', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Save week' }));
   await waitFor(() =>
     expect(mockedAxios.post).toHaveBeenCalledWith('/plans/weekly-commit', {
+      startDate: '2026-12-17',
+      endDate: '2026-12-20',
       plans: [
         { date: '2026-12-17', typeId: 2, mealId: 12 },
         { date: '2026-12-17', typeId: 3, mealId: 13 },
@@ -240,6 +264,34 @@ test('saving a draft skips no-match slots and turns planned', async () => {
     }),
   );
   expect(await screen.findByText('✓ Planned')).toBeInTheDocument();
+});
+
+test('Plan around… ending early leaves no stuck skeletons and says which days', async () => {
+  serve({ saved: savedWeek });
+  renderPage(undefined, '?ai=true');
+  fireEvent.change(
+    await screen.findByLabelText('What should this week be planned around?'),
+    { target: { value: 'more fish' } },
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Plan my week' }));
+  await waitFor(() =>
+    expect(document.querySelectorAll('[aria-busy="true"]')).toHaveLength(12),
+  );
+  act(() => {
+    for (const date of ['2026-12-17', '2026-12-18'])
+      mockAi.callbacks.onDay({
+        date,
+        meals: [1, 2, 3].map((typeId) => ({
+          typeId,
+          mealId: 700 + typeId,
+          mealName: `Fish ${date.slice(8)}-${typeId}`,
+        })),
+      });
+    mockAi.callbacks.onDone();
+  });
+  expect(document.querySelectorAll('[aria-busy="true"]')).toHaveLength(0);
+  expect(screen.getAllByText('Not planned')).toHaveLength(6);
+  expect(screen.getByRole('alert')).toHaveTextContent("Couldn't plan Sat–Sun");
 });
 
 test('Save week is disabled when nothing can be saved', async () => {

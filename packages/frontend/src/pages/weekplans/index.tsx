@@ -1,5 +1,5 @@
 import '../../styles/pages/weekplans.css';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import dayjs from 'dayjs';
 import axios from '../../utils/axios';
@@ -49,10 +49,13 @@ export default function WeekPlans() {
   const [preference, setPreference] = useState<string | null>(null);
   const [planning, setPlanning] = useState<{ daysReady: number } | null>(null);
   const [aiBusyKey, setAiBusyKey] = useState<string | null>(null);
+  /** days the current "Plan around…" run has delivered */
+  const aiDays = useRef<Set<string>>(new Set());
 
   // ── AI: "Plan around…" ──
   const { startGeneration, isConnecting } = useAiMealPlan({
     onDay: (day: AiDay) => {
+      aiDays.current.add(day.date);
       setPlanning((p) => (p ? { daysReady: p.daysReady + 1 } : p));
       setSlots((prev) => {
         const meals: MealCardPlan[] = (day.meals ?? []).map((m) => ({
@@ -73,7 +76,25 @@ export default function WeekPlans() {
         );
       });
     },
-    onDone: () => setPlanning(null),
+    onDone: () => {
+      setPlanning(null);
+      // a run cut short leaves days undelivered: turn them into empty slots
+      const missing = datesInRange(editable).filter(
+        (d) => !aiDays.current.has(d),
+      );
+      if (missing.length === 0) return;
+      setSlots((prev) =>
+        prev.map((p) =>
+          p.isSkeleton ? { date: p.date, typeId: p.typeId, mealId: null } : p,
+        ),
+      );
+      const day = (d: string) => dayjs(d).format('ddd');
+      const first = day(missing[0]);
+      const last = day(missing[missing.length - 1]);
+      error(
+        `Couldn't plan ${missing.length === 1 ? first : `${first}–${last}`} · shuffle those meals or try again`,
+      );
+    },
     onError: (msg: string) => {
       setPlanning(null);
       error(msg);
@@ -85,6 +106,7 @@ export default function WeekPlans() {
     setShowPlanAround(false);
     setPreference(wish);
     setPlanning({ daysReady: 0 });
+    aiDays.current = new Set();
     setSlots((prev) => [
       ...prev.filter((p) => p.date < today),
       ...buildSkeletonPlans(editable.start, editable.days),
@@ -202,6 +224,7 @@ export default function WeekPlans() {
         : '✓ Planned';
   const canSave = commitPayload(slots, today).length > 0;
 
+  const showPrimary = !planning && status !== 'planned';
   const actions = planning ? null : (
     <>
       {status === 'edited' ? (
@@ -221,7 +244,7 @@ export default function WeekPlans() {
       <Button variant='quiet' onClick={() => setShowGrocery(true)}>
         Grocery list
       </Button>
-      {status !== 'planned' && (
+      {showPrimary && (
         <Button
           variant='primary'
           className='wk-primary'
@@ -250,7 +273,7 @@ export default function WeekPlans() {
   }
 
   return (
-    <div className='wk-page'>
+    <div className={`wk-page${showPrimary ? ' wk-page--primary' : ''}`}>
       <PageTitle
         title={title}
         italic={status === 'draft'}
