@@ -61,3 +61,22 @@ test('PageTitle renders an italic h1 with status and actions', () => {
   expect(screen.getByText('Rolled just now')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Save week' })).toBeInTheDocument();
 });
+
+test('PageTitle uses its own ui-page-title classes, not the legacy admin .page-title', () => {
+  const { container } = render(
+    <PageTitle
+      title='This week'
+      status={<span>Planned</span>}
+      actions={<button>Grocery list</button>}
+    />,
+  );
+  const header = container.querySelector('header')!;
+  expect(header).toHaveClass('ui-page-title');
+  expect(header).not.toHaveClass('page-title');
+  expect(screen.getByText('Planned').parentElement).toHaveClass(
+    'ui-page-title-status',
+  );
+  expect(
+    screen.getByRole('button', { name: 'Grocery list' }).parentElement,
+  ).toHaveClass('ui-page-title-actions');
+});

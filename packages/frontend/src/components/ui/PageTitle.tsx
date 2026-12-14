@@ -16,12 +16,12 @@ export default function PageTitle({
   actions,
 }: PageTitleProps) {
   return (
-    <header className='page-title'>
+    <header className='ui-page-title'>
       <div>
         <h1 className={italic ? 'is-italic' : undefined}>{title}</h1>
-        {status && <div className='page-title-status'>{status}</div>}
+        {status && <div className='ui-page-title-status'>{status}</div>}
       </div>
-      {actions && <div className='page-title-actions'>{actions}</div>}
+      {actions && <div className='ui-page-title-actions'>{actions}</div>}
     </header>
   );
 }
