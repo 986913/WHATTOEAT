@@ -14,17 +14,6 @@ export function getMealType(typeId: number): { label: string } {
   return { label: 'Meal' };
 }
 
-export function formatDayHeader(dateStr: string): {
-  weekday: string;
-  date: string;
-} {
-  const d = new Date(dateStr + 'T00:00:00');
-  return {
-    weekday: d.toLocaleDateString('en-US', { weekday: 'long' }),
-    date: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-  };
-}
-
 export function groupPlansByDate(
   plans: MealCardPlan[],
 ): Record<string, MealCardPlan[]> {
@@ -70,25 +59,6 @@ export function withReplacedMeal(
     reason: undefined,
     suggestionIngredients: undefined,
   };
-}
-
-/** A slot for a meal type that nothing fits. */
-export const noMatchSlot = (date: string, typeId: number): MealCardPlan => ({
-  date,
-  typeId,
-  mealId: null,
-  noMatch: true,
-});
-
-/** Fills missing breakfast/lunch/dinner slots of a date with no-match cards. */
-export function withNoMatchSlots(
-  date: string,
-  plans: MealCardPlan[],
-): MealCardPlan[] {
-  return [1, 2, 3].map(
-    (typeId) =>
-      plans.find((p) => p.typeId === typeId) ?? noMatchSlot(date, typeId),
-  );
 }
 
 /** A saved plan row from `GET /plans/me` as a slot. */
