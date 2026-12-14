@@ -76,7 +76,7 @@ export default function Signup() {
 
   return (
     <AuthLayout>
-      <AuthCard title='Create Account' subtitle='Start planning your meals'>
+      <AuthCard title='Create Account' subtitle='Plan the week. Cook today.'>
         <Form onSubmit={handleSubmit}>
           {errorMsg && <div className='auth-error'>{errorMsg}</div>}
 

@@ -7,9 +7,6 @@ export default function AuthLayout({
 }) {
   return (
     <div className='auth-page'>
-      <div className='auth-bg-pattern' />
-      <div className='auth-bg-overlay' />
-
       <div className='auth-center'>{children}</div>
     </div>
   );

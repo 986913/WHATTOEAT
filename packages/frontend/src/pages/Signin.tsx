@@ -54,7 +54,7 @@ export default function Signin() {
 
   return (
     <AuthLayout>
-      <AuthCard title='WhatToEat' subtitle='Plan your meals effortlessly'>
+      <AuthCard title='Sign in' subtitle='Plan the week. Cook today.'>
         <Form onSubmit={handleSubmit}>
           {errorMsg && <div className='auth-error'>{errorMsg}</div>}
 
