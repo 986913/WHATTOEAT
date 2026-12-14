@@ -1,0 +1,134 @@
+/* DishForm: name → when → ingredients; links folded away. */
+.dish-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.df-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+}
+.df-label {
+  font-size: 12px;
+  color: var(--pencil);
+}
+.df-input {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-1);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+}
+.df-input:focus {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.df-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.df-chip {
+  padding: 6px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-1);
+  background: var(--surface);
+  color: var(--pencil);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.df-chip[aria-pressed='true'] {
+  border-color: var(--ink);
+  color: var(--ink);
+  font-weight: 600;
+}
+.df-ingredients {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.df-ing {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 4px 4px 10px;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-1);
+  font-size: 14px;
+  color: var(--ink);
+}
+.df-ing-remove {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pencil);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.df-ing-remove:hover {
+  color: var(--ink);
+}
+.df-ing-input {
+  position: relative;
+  flex: 1 1 180px;
+}
+.df-suggest {
+  position: absolute;
+  z-index: 10;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  margin: 0;
+  padding: var(--space-1) 0;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-1);
+}
+.df-suggest li {
+  padding: 6px 12px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.df-suggest li:hover {
+  background: var(--paper);
+}
+.df-links {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+.df-more {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pencil);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.df-more:hover {
+  color: var(--ink);
+}
+.df-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-4);
+}
+@media (max-width: 768px) {
+  .df-links {
+    grid-template-columns: 1fr;
+  }
+}
