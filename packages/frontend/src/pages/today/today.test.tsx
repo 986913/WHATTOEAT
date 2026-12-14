@@ -87,6 +87,11 @@ test('planned: today and its three meals, nothing to save or shuffle', async () 
   expect(
     await screen.findByRole('heading', { level: 1, name: 'Thursday, Dec 17' }),
   ).toBeInTheDocument();
+  expect(screen.getByText('✓ Planned')).toHaveClass('stamp--planned');
+  expect(screen.getByRole('link', { name: /see the week/ })).toHaveAttribute(
+    'href',
+    '/home/wkplans',
+  );
   expect(screen.getByRole('button', { name: 'Jam toast' })).toBeInTheDocument();
   expect(
     screen.getByRole('button', { name: 'Braised shrimp' }),

@@ -12,6 +12,7 @@ import PlanAroundDialog from '../../components/PlanAroundDialog';
 import WeekGrid from '../../components/WeekGrid';
 import Button from '../../components/ui/Button';
 import PageTitle from '../../components/ui/PageTitle';
+import PlanStamp from '../../components/ui/PlanStamp';
 import MealDetail from '../../components/ui/MealDetail';
 import { useToast } from '../../hooks/useToast';
 import { useHideMeal } from '../../hooks/useHideMeal';
@@ -215,13 +216,20 @@ export default function WeekPlans() {
   const n = dirtyKeys.size;
   const title =
     status === 'draft' ? `Draft · ${label}` : `${rangeTitle(today)} · ${label}`;
-  const statusLine = planning
-    ? `${preference ? `Planning around “${preference}”` : 'Planning your week'} · ${planning.daysReady} of ${editable.days} days`
-    : status === 'draft'
-      ? 'Rolled just now · not saved'
-      : status === 'edited'
-        ? `✓ Planned · ${n} unsaved ${n === 1 ? 'change' : 'changes'}`
-        : '✓ Planned';
+  const statusLine = planning ? (
+    <div>
+      {`${preference ? `Planning around “${preference}”` : 'Planning your week'} · ${planning.daysReady} of ${editable.days} days`}
+    </div>
+  ) : (
+    <div className='plan-status'>
+      <PlanStamp state={status === 'draft' ? 'draft' : 'planned'} />
+      {status === 'edited' && (
+        <span className='plan-status-unsaved'>
+          {`${n} unsaved ${n === 1 ? 'change' : 'changes'}`}
+        </span>
+      )}
+    </div>
+  );
   const canSave = commitPayload(slots, today).length > 0;
 
   const showPrimary = !planning && status !== 'planned';
@@ -279,7 +287,7 @@ export default function WeekPlans() {
         italic={status === 'draft'}
         status={
           <>
-            <div>{statusLine}</div>
+            {statusLine}
             <FilterPill />
           </>
         }

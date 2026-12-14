@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import Wordmark from './Wordmark';
 import Button from './Button';
 import PageTitle from './PageTitle';
+import PlanStamp from './PlanStamp';
 
 test('Wordmark is labelled MealDice with a decorative pip', () => {
   render(<Wordmark />);
@@ -79,4 +80,14 @@ test('PageTitle uses its own ui-page-title classes, not the legacy admin .page-t
   expect(
     screen.getByRole('button', { name: 'Grocery list' }).parentElement,
   ).toHaveClass('ui-page-title-actions');
+});
+
+test('PlanStamp: planned is a solid stamp, draft a dashed one', () => {
+  const { rerender } = render(<PlanStamp state='planned' />);
+  expect(screen.getByText('✓ Planned')).toHaveClass('stamp', 'stamp--planned');
+  rerender(<PlanStamp state='draft' />);
+  expect(screen.getByText('Draft · not saved')).toHaveClass(
+    'stamp',
+    'stamp--draft',
+  );
 });

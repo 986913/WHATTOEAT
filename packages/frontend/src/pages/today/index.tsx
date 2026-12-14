@@ -8,6 +8,7 @@ import UndoToast from '../../components/UndoToast';
 import FilterPill from '../../components/FilterPill';
 import VideoPreviewModal from '../../components/VideoPreviewModal';
 import PageTitle from '../../components/ui/PageTitle';
+import PlanStamp from '../../components/ui/PlanStamp';
 import MealTile from '../../components/ui/MealTile';
 import MealDetail from '../../components/ui/MealDetail';
 import { useToast } from '../../hooks/useToast';
@@ -96,8 +97,9 @@ export default function Today() {
         title={dayjs(today).format('dddd, MMM D')}
         status={
           <>
-            <div>
-              Planned · <Link to='/home/wkplans'>see the week</Link>
+            <div className='plan-status'>
+              <PlanStamp state='planned' />
+              <Link to='/home/wkplans'>see the week →</Link>
             </div>
             <FilterPill />
           </>

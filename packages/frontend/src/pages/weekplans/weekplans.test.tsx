@@ -139,7 +139,7 @@ test('draft: italic title, scratch paper and Save week', async () => {
       name: 'Draft · Mon 14 – Sun 20',
     }),
   ).toBeInTheDocument();
-  expect(screen.getByText('Rolled just now · not saved')).toBeInTheDocument();
+  expect(screen.getByText('Draft · not saved')).toHaveClass('stamp--draft');
   expect(screen.getByRole('button', { name: 'Save week' })).toBeEnabled();
   expect(container.querySelector('.wg')).toHaveClass('is-scratch');
 });
@@ -167,7 +167,7 @@ test('planned: no accent action at all', async () => {
       name: 'This week · Mon 14 – Sun 20',
     }),
   ).toBeInTheDocument();
-  expect(screen.getByText('✓ Planned')).toBeInTheDocument();
+  expect(screen.getByText('✓ Planned')).toHaveClass('stamp--planned');
   expect(screen.queryByRole('button', { name: /save/i })).toBeNull();
 });
 
@@ -182,7 +182,9 @@ test('edited: shuffling one meal offers Save 1 change, Discard goes back', async
   expect(
     await screen.findByRole('button', { name: 'Save 1 change' }),
   ).toBeInTheDocument();
-  expect(screen.getByText('✓ Planned · 1 unsaved change')).toBeInTheDocument();
+  // the stamp stays: the saved plan still stands, with one change on top
+  expect(screen.getByText('✓ Planned')).toHaveClass('stamp--planned');
+  expect(screen.getByText('1 unsaved change')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
   expect(await screen.findByText('✓ Planned')).toBeInTheDocument();
 });

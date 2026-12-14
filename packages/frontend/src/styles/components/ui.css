@@ -103,3 +103,54 @@
     width: 100%;
   }
 }
+
+/* ── PlanStamp: the saved-or-not answer, the one status that is never quiet ── */
+.plan-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: var(--space-2) 0 var(--space-2);
+}
+.stamp {
+  display: inline-block;
+  padding: 3px 10px 2px;
+  border-radius: 3px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.stamp--planned {
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  transform: rotate(-2deg);
+}
+.stamp--draft {
+  color: var(--pencil);
+  border: 1.5px dashed var(--pencil);
+}
+.plan-status-unsaved {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink);
+}
+.plan-status-unsaved::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.plan-status a {
+  font-size: 13px;
+  color: var(--pencil);
+}
+.plan-status a:hover {
+  color: var(--ink);
+}
