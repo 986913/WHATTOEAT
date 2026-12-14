@@ -90,3 +90,20 @@ export function withNoMatchSlots(
       plans.find((p) => p.typeId === typeId) ?? noMatchSlot(date, typeId),
   );
 }
+
+/** A saved plan row from `GET /plans/me` as a slot. */
+export function planRowToSlot(p: any): MealCardPlan {
+  return {
+    date: p.date,
+    typeId: p.type?.id ?? TYPE_NAME_TO_ID[p.type?.name?.toLowerCase()] ?? 0,
+    mealId: p.meal?.id ?? null,
+    mealName: p.meal?.name,
+    mealVideoUrl: p.meal?.videoUrl,
+    mealImageUrl: p.meal?.imageUrl,
+    mealIngredients: p.meal?.ingredients?.map((ing: any) => ({
+      id: ing.id,
+      name: ing.name,
+    })),
+    isOwnMeal: !!p.meal?.isOwnMeal,
+  };
+}
