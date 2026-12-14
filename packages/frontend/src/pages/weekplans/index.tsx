@@ -27,7 +27,7 @@ import {
   withSavedIdea,
 } from '../../utils/mealPlan';
 import { saveAiIdea } from '../../api/meals';
-import { commitPayload } from '../../utils/planState';
+import { commitPayload, unresolvedSuggestions } from '../../utils/planState';
 import { datesInRange, formatRangeLabel, rangeTitle } from '../../utils/week';
 
 const plural = (n: number) => `${n} change${n === 1 ? '' : 's'}`;
@@ -184,12 +184,18 @@ export default function WeekPlans() {
   });
 
   const save = useCallback(async () => {
-    const { blocked } = await week.save();
+    const { blocked, added, saved } = await week.save();
     if (blocked.length > 0) {
       setOpenKey(slotKey(blocked[0]));
       error('Add or replace the new ideas before saving');
+    } else if (saved && added > 0) {
+      success(
+        added === 1
+          ? 'Added 1 new idea to your dishes'
+          : `Added ${added} new ideas to your dishes`,
+      );
     }
-  }, [week, error]);
+  }, [week, error, success]);
 
   const reshuffleAll = () => {
     hide.dismissUndo();
@@ -218,7 +224,9 @@ export default function WeekPlans() {
       )}
     </div>
   );
-  const canSave = commitPayload(slots, today).length > 0;
+  const canSave =
+    commitPayload(slots, today).length > 0 ||
+    unresolvedSuggestions(slots, today).length > 0;
 
   const showPrimary = !planning && status !== 'planned';
   const actions = planning ? null : (
