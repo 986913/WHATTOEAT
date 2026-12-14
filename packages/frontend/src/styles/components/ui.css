@@ -1,0 +1,105 @@
+/* ── Wordmark ── */
+.wordmark {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.wordmark--sm {
+  font-size: 20px;
+}
+.wordmark--md {
+  font-size: 26px;
+}
+.wordmark--lg {
+  font-size: 36px;
+}
+.wm-i {
+  position: relative;
+}
+.wm-pip {
+  position: absolute;
+  left: 50%;
+  top: 0.02em;
+  width: 0.22em;
+  height: 0.22em;
+  background: var(--accent);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+/* ── Button ── */
+.ui-btn {
+  font-family: var(--font-ui);
+  font-size: 14px;
+  border: 0;
+  border-radius: var(--radius-1);
+  cursor: pointer;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+.ui-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.ui-btn:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.btn-primary-ink {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  padding: 9px 16px;
+}
+.btn-quiet {
+  background: none;
+  color: var(--pencil);
+  padding: 9px 4px;
+}
+.btn-quiet:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+/* ── PageTitle ── */
+.page-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-5);
+}
+.page-title h1 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 30px;
+  letter-spacing: -0.02em;
+  margin: 0;
+  color: var(--ink);
+}
+.page-title h1.is-italic {
+  font-style: italic;
+  font-weight: 400;
+}
+.page-title-status {
+  margin-top: var(--space-1);
+  font-size: 13px;
+  color: var(--pencil);
+}
+.page-title-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+@media (max-width: 768px) {
+  .page-title h1 {
+    font-size: 24px;
+  }
+  .page-title-actions {
+    width: 100%;
+  }
+}

@@ -1,0 +1,38 @@
+/* ===========================
+   MealDice design tokens — "kitchen notebook"
+   Layers (Tufte): 1 photos + names · 2 the one primary action (accent)
+   · 3 dates/types/ingredients (pencil) · 4 nav/status/secondary (quiet)
+=========================== */
+:root {
+  --paper: #f6f3ee;
+  --surface: #fbf9f5;
+  --ink: #1f1b16;
+  --pencil: #8a8178;
+  --rule: #e8e2d9;
+  --accent: #b5482a;
+
+  --font-display: "Fraunces", Georgia, serif;
+  --font-ui: "Inter Tight", system-ui, -apple-system, sans-serif;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 40px;
+
+  --radius-1: 4px;
+  --radius-2: 8px;
+
+  /* dot-grid "scratch paper" for drafts */
+  --scratch: radial-gradient(rgba(31, 27, 22, 0.14) 0.8px, transparent 0.8px) 0
+    0 / 9px 9px;
+
+  --tabbar-h: 60px;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui);
+}
