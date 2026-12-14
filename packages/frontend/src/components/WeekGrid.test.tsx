@@ -94,3 +94,25 @@ test('on a phone each meal is a compact row labelled with its type', () => {
     screen.getByRole('button', { name: /Dinner.*Meal 2026-12-18 3/ }),
   ).toBeInTheDocument();
 });
+
+test('the week grid marks own dishes, past days included', () => {
+  const dates = ['2026-12-16', '2026-12-17'];
+  const slots = slotsFor(dates).map((s) =>
+    s.typeId === 2 ? { ...s, isOwnMeal: true } : s,
+  );
+  const props = {
+    dates,
+    slots,
+    today: '2026-12-17',
+    dirtyKeys: new Set<string>(),
+    busyKeys: new Set<string>(),
+    scratch: false,
+    onOpen: () => {},
+    onShuffle: () => {},
+  };
+  const { rerender } = render(<WeekGrid {...props} />);
+  expect(screen.getAllByText('Yours')).toHaveLength(2);
+  mockMobile = true;
+  rerender(<WeekGrid {...props} slots={[...slots]} />);
+  expect(screen.getAllByText('Lunch · Yours')).toHaveLength(2);
+});

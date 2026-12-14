@@ -54,6 +54,9 @@ button.tile-open:focus-visible {
   font-size: 11px;
   color: var(--pencil);
 }
+.tile--large .tile-caption {
+  font-size: 13px;
+}
 .tile--large .tile-name {
   font-family: var(--font-display);
   font-size: 20px;
