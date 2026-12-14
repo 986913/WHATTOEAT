@@ -8,7 +8,9 @@ import {
   ArrayUnique,
   IsEnum,
   IsInt,
+  ValidateIf,
 } from 'class-validator';
+import { isLinkGiven } from './link';
 import { Type } from 'class-transformer';
 
 export class UpdateMealDTO {
@@ -17,11 +19,11 @@ export class UpdateMealDTO {
   @IsNotEmpty()
   name?: string;
 
-  @IsOptional()
+  @ValidateIf(isLinkGiven)
   @IsUrl()
   videoUrl?: string;
 
-  @IsOptional()
+  @ValidateIf(isLinkGiven)
   @IsUrl()
   imageUrl?: string;
 
