@@ -101,11 +101,15 @@ const draftWeek: api.DraftPlan[] = EDITABLE.flatMap((date, d) =>
 
 const serve = ({ saved = [] as unknown[], preview = draftWeek } = {}) => {
   mockedAxios.get.mockResolvedValue({ data: saved });
-  mockedAxios.post.mockImplementation(async (url: string) => {
+  mockedAxios.post.mockImplementation(async (url: string, body?: unknown) => {
     if (url === '/plans/weekly-preview')
       return { data: { draftPlans: preview } };
     if (url === '/plans/replace-meal')
       return { data: { mealId: 999, mealName: 'Swapped' } };
+    if (url === '/meals/me/save-ai') {
+      const { name } = body as { name: string };
+      return { data: { id: 900 + name.length, name, imageUrl: '' } };
+    }
     return { data: {} };
   });
 };
@@ -266,6 +270,73 @@ test('saving a draft skips no-match slots and turns planned', async () => {
     }),
   );
   expect(await screen.findByText('✓ Planned')).toBeInTheDocument();
+});
+
+/** Plan around… a week whose meals are new ideas wherever `idea` names one */
+const planIdeas = async (
+  idea: (date: string, typeId: number) => string | null,
+) => {
+  renderPage(undefined, '?ai=true');
+  fireEvent.change(
+    await screen.findByLabelText('What should this week be planned around?'),
+    { target: { value: 'more fish' } },
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Plan my week' }));
+  await waitFor(() =>
+    expect(document.querySelectorAll('[aria-busy="true"]')).toHaveLength(12),
+  );
+  act(() => {
+    for (const date of EDITABLE)
+      mockAi.callbacks.onDay({
+        date,
+        meals: [1, 2, 3].map((typeId) => {
+          const newName = idea(date, typeId);
+          return newName
+            ? {
+                typeId,
+                mealId: null,
+                suggestion: { name: newName, ingredients: ['fish'] },
+              }
+            : { typeId, mealId: 700 + typeId, mealName: name(date, typeId) };
+        }),
+      });
+    mockAi.callbacks.onDone();
+  });
+};
+
+test('saving a week with new ideas adds them and says so', async () => {
+  serve();
+  await planIdeas((date, typeId) =>
+    date === '2026-12-17' && typeId > 1 ? `Idea ${typeId}` : null,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Save week' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Added 2 new ideas to your dishes',
+  );
+  expect(await screen.findByText('✓ Planned')).toBeInTheDocument();
+});
+
+test('Save is enabled when the week holds only new ideas', async () => {
+  serve();
+  await planIdeas((date, typeId) => `Idea ${date}-${typeId}`);
+  expect(screen.getByRole('button', { name: 'Save week' })).toBeEnabled();
+});
+
+test('no success toast when the week itself fails to save', async () => {
+  serve();
+  const served = mockedAxios.post.getMockImplementation()!;
+  mockedAxios.post.mockImplementation(async (url: string, body?: unknown) => {
+    if (url === '/plans/weekly-commit') throw new Error('down');
+    return served(url, body);
+  });
+  await planIdeas((date, typeId) =>
+    date === '2026-12-17' && typeId === 2 ? 'Idea 2' : null,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Save week' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Failed to save your week',
+  );
+  expect(screen.queryByText(/Added .* to your dishes/)).not.toBeInTheDocument();
 });
 
 test('Plan around… ending early leaves no stuck skeletons and says which days', async () => {

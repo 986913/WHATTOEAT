@@ -1,4 +1,5 @@
 import type { MealCardPlan } from '../types/plan';
+import type { SavedIdea } from '../api/meals';
 import dayjs from 'dayjs';
 
 export const TYPE_NAME_TO_ID: Record<string, number> = {
@@ -75,5 +76,21 @@ export function planRowToSlot(p: any): MealCardPlan {
       name: ing.name,
     })),
     isOwnMeal: !!p.meal?.isOwnMeal,
+  };
+}
+
+/** An AI idea slot once its dish exists: now one of the user's own dishes. */
+export function withSavedIdea(p: MealCardPlan, dish: SavedIdea): MealCardPlan {
+  return {
+    ...p,
+    mealId: dish.id,
+    isAiSuggestion: false,
+    isOwnMeal: true,
+    mealImageUrl: dish.imageUrl || undefined,
+    mealVideoUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent(`how to cook ${p.mealName ?? ''}`)}`,
+    mealIngredients: (p.suggestionIngredients ?? []).map((name, idx) => ({
+      id: idx,
+      name,
+    })),
   };
 }

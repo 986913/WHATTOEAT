@@ -303,6 +303,29 @@ export class MealService {
     if (!user) throw new NotFoundException('User not found');
 
     const typeEntity = await this.typeRepo.findOne({ where: { id: typeId } });
+    const trimmed = name.trim();
+
+    // Find-or-create: the same idea saved twice (or on two days) is one dish
+    const existing = await this.mealRepo
+      .createQueryBuilder('meal')
+      .leftJoinAndSelect('meal.types', 'type')
+      .where('meal.creator_id = :userId', { userId })
+      .andWhere('LOWER(meal.name) = LOWER(:name)', { name: trimmed })
+      .getOne();
+    if (existing) {
+      const types = existing.types ?? [];
+      if (typeEntity && !types.some((t) => t.id === typeEntity.id)) {
+        // Offered for this meal type from now on, too
+        existing.types = [...types, typeEntity];
+        await this.mealRepo.save(existing);
+        await this.invalidateMealCaches();
+      }
+      return {
+        id: existing.id,
+        name: existing.name,
+        imageUrl: existing.imageUrl,
+      };
+    }
 
     // Find-or-create each ingredient by name (name is unique)
     const ingredientEntities: IngredientEntity[] = await Promise.all(
@@ -322,14 +345,14 @@ export class MealService {
       }),
     );
 
-    const youtubeSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(`how to cook ${name}`)}`;
+    const youtubeSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(`how to cook ${trimmed}`)}`;
     const imageUrl = await fetchFoodImage(
-      name,
+      trimmed,
       this.configService.get<string>(ConfigEnum.UNSPLASH_ACCESS_KEY) ?? '',
     );
 
     const meal = this.mealRepo.create({
-      name,
+      name: trimmed,
       videoUrl: youtubeSearchUrl,
       imageUrl,
       types: typeEntity ? [typeEntity] : [],

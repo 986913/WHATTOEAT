@@ -21,8 +21,13 @@ import { useSyncCountToast } from '../../hooks/useSyncCountToast';
 import { useAiMealPlan, type AiDay } from '../../hooks/useAiMealPlan';
 import { slotKey, type MealCardPlan } from '../../types/plan';
 import { localToday } from '../../utils/date';
-import { buildSkeletonPlans, getMealType } from '../../utils/mealPlan';
-import { commitPayload } from '../../utils/planState';
+import {
+  buildSkeletonPlans,
+  getMealType,
+  withSavedIdea,
+} from '../../utils/mealPlan';
+import { saveAiIdea } from '../../api/meals';
+import { commitPayload, unresolvedSuggestions } from '../../utils/planState';
 import { datesInRange, formatRangeLabel, rangeTitle } from '../../utils/week';
 
 const plural = (n: number) => `${n} change${n === 1 ? '' : 's'}`;
@@ -152,33 +157,14 @@ export default function WeekPlans() {
   const saveToLibrary = async (p: MealCardPlan) => {
     if (!p.mealName) return;
     try {
-      const res = await axios.post<{
-        id: number;
-        name: string;
-        imageUrl: string;
-      }>('/meals/me/save-ai', {
+      const dish = await saveAiIdea({
         typeId: p.typeId,
         name: p.mealName,
         ingredientNames: p.suggestionIngredients ?? [],
       });
       setSlots((prev) =>
         prev.map((s) =>
-          slotKey(s) === slotKey(p)
-            ? {
-                ...s,
-                mealId: res.data.id,
-                isAiSuggestion: false,
-                isOwnMeal: true,
-                mealImageUrl: res.data.imageUrl || undefined,
-                mealVideoUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent(`how to cook ${p.mealName ?? ''}`)}`,
-                mealIngredients: (p.suggestionIngredients ?? []).map(
-                  (name, idx) => ({
-                    id: idx,
-                    name,
-                  }),
-                ),
-              }
-            : s,
+          slotKey(s) === slotKey(p) ? withSavedIdea(s, dish) : s,
         ),
       );
       success('Added to my dishes');
@@ -198,12 +184,18 @@ export default function WeekPlans() {
   });
 
   const save = useCallback(async () => {
-    const blocked = await week.save();
+    const { blocked, added, saved } = await week.save();
     if (blocked.length > 0) {
       setOpenKey(slotKey(blocked[0]));
       error('Add or replace the new ideas before saving');
+    } else if (saved && added > 0) {
+      success(
+        added === 1
+          ? 'Added 1 new idea to your dishes'
+          : `Added ${added} new ideas to your dishes`,
+      );
     }
-  }, [week, error]);
+  }, [week, error, success]);
 
   const reshuffleAll = () => {
     hide.dismissUndo();
@@ -232,7 +224,9 @@ export default function WeekPlans() {
       )}
     </div>
   );
-  const canSave = commitPayload(slots, today).length > 0;
+  const canSave =
+    commitPayload(slots, today).length > 0 ||
+    unresolvedSuggestions(slots, today).length > 0;
 
   const showPrimary = !planning && status !== 'planned';
   const actions = planning ? null : (
