@@ -53,6 +53,12 @@
   font-weight: 600;
   padding: 9px 16px;
 }
+/* Not ready yet: no accent at all, so the colour only appears once it can be pressed */
+.btn-primary-ink:disabled {
+  background: var(--rule);
+  color: var(--pencil);
+  opacity: 1;
+}
 .btn-quiet {
   background: none;
   color: var(--pencil);
