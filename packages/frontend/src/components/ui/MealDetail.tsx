@@ -66,6 +66,11 @@ export default function MealDetail({
               : 'Not planned'
             : plan.mealName}
         </h2>
+        {!empty && !plan.isAiSuggestion && (
+          <div className='md-source'>
+            {plan.isOwnMeal ? 'Your dish' : 'From MealDice'}
+          </div>
+        )}
         <div className='md-meta'>{`${typeLabel} · ${dateLabel}`}</div>
         {ingredients.length > 0 && (
           <p className='md-ingredients'>{ingredients.join(' · ')}</p>

@@ -107,3 +107,42 @@ test('a no-match slot is titled with its reason', () => {
     screen.getByRole('heading', { name: 'No dish fits your preferences' }),
   ).toBeInTheDocument();
 });
+
+test('own dish says Your dish', () => {
+  render(<MealDetail plan={{ ...plan, isOwnMeal: true }} {...base} />);
+  expect(screen.getByText('Your dish')).toHaveClass('md-source');
+});
+
+test('built-in dish says From MealDice', () => {
+  render(<MealDetail plan={plan} {...base} />);
+  expect(screen.getByText('From MealDice')).toHaveClass('md-source');
+});
+
+test('empty slots and AI suggestions have no source line', () => {
+  const { rerender } = render(
+    <MealDetail
+      plan={{ ...plan, mealId: null, mealName: undefined }}
+      {...base}
+    />,
+  );
+  expect(document.querySelector('.md-source')).toBeNull();
+  rerender(
+    <MealDetail
+      plan={{ ...plan, mealId: null, isAiSuggestion: true, mealName: 'Idea' }}
+      {...base}
+    />,
+  );
+  expect(document.querySelector('.md-source')).toBeNull();
+});
+
+test('read-only detail still shows where the dish is from', () => {
+  // History passes no onShuffle/onHide; onVideo only
+  render(
+    <MealDetail
+      plan={{ ...plan, isOwnMeal: true }}
+      {...base}
+      onVideo={() => {}}
+    />,
+  );
+  expect(screen.getByText('Your dish')).toBeInTheDocument();
+});
