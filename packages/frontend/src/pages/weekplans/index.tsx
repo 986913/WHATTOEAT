@@ -1,254 +1,61 @@
 import '../../styles/pages/weekplans.css';
-import { useState, useEffect, useRef, useCallback } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import dayjs from 'dayjs';
 import axios from '../../utils/axios';
 import AppToast from '../../components/AppToast';
-import { useToast } from '../../hooks/useToast';
-import { Spinner } from 'react-bootstrap';
-import { useCurrentUserStore } from '../../store/useCurrentUserStore';
-import VideoPreviewModal from '../../components/VideoPreviewModal';
-import MealCard, { type MealCardPlan } from '../../components/MealCard';
-import GroceryListModal from '../../components/GroceryListModal';
-import dayjs from 'dayjs';
-import AiGenerateModal from '../../components/AiGenerateModal';
-import { useAiMealPlan, type AiDay } from '../../hooks/useAiMealPlan';
-import {
-  TYPE_NAME_TO_ID,
-  getMealType,
-  formatDayHeader,
-  groupPlansByDate,
-  buildSkeletonPlans,
-  withNoMatchSlots,
-  withReplacedMeal,
-} from '../../utils/mealPlan';
-import FilterPill from '../../components/FilterPill';
 import UndoToast from '../../components/UndoToast';
+import FilterPill from '../../components/FilterPill';
+import GroceryListModal from '../../components/GroceryListModal';
+import VideoPreviewModal from '../../components/VideoPreviewModal';
+import PlanAroundDialog from '../../components/PlanAroundDialog';
+import WeekGrid from '../../components/WeekGrid';
+import Button from '../../components/ui/Button';
+import PageTitle from '../../components/ui/PageTitle';
+import MealDetail from '../../components/ui/MealDetail';
+import { useToast } from '../../hooks/useToast';
 import { useHideMeal } from '../../hooks/useHideMeal';
+import { useWeekPlan } from '../../hooks/useWeekPlan';
+import { useSyncCountToast } from '../../hooks/useSyncCountToast';
+import { useAiMealPlan, type AiDay } from '../../hooks/useAiMealPlan';
+import { slotKey, type MealCardPlan } from '../../types/plan';
+import { localToday } from '../../utils/date';
+import { buildSkeletonPlans, getMealType } from '../../utils/mealPlan';
+import { commitPayload } from '../../utils/planState';
+import { datesInRange, formatRangeLabel, rangeTitle } from '../../utils/week';
 
-type DraftPlan = MealCardPlan;
+const plural = (n: number) => `${n} change${n === 1 ? '' : 's'}`;
 
 export default function WeekPlans() {
+  const today = localToday();
   const { toast, success, error } = useToast();
-  const currentUser = useCurrentUserStore((s) => s.currentUser);
-  const navigate = useNavigate();
+  const week = useWeekPlan(today, { onError: error });
+  const { slots, setSlots, status, dirtyKeys, editable } = week;
+  useSyncCountToast(success);
+
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialized = useRef(false);
-  const hasSavedPlan = useRef(false);
-
-  const [draftPlans, setDraftPlans] = useState<DraftPlan[]>([]);
-  const [isSaved, setIsSaved] = useState(false);
-  const [loadingPreview, setLoadingPreview] = useState(false);
-  const [loadingCommit, setLoadingCommit] = useState(false);
-  const [videoUrl, setVideoUrl] = useState<string | null>(null);
-  const [replacingKey, setReplacingKey] = useState<string | null>(null);
-  const [flippedKey, setFlippedKey] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [showGroceryList, setShowGroceryList] = useState(false);
-  const [saveReady, setSaveReady] = useState(true);
-  const saveReadyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [streamState, setStreamState] = useState<'idle' | 'generating' | 'ai-draft'>('idle');
-  const [daysReady, setDaysReady] = useState(0);
-  const [currentPreference, setCurrentPreference] = useState('');
-  const [showAiModal, setShowAiModal] = useState(false);
-  const [streamText, setStreamText] = useState('');
-  const [attentionKeys, setAttentionKeys] = useState<Set<string>>(new Set());
-  const streamTextRef = useRef<HTMLPreElement>(null);
-  const stickyHeaderRef = useRef<HTMLDivElement>(null);
-  const sentinelRef = useRef<HTMLDivElement>(null);
-  const attentionCardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
-
-  const tomorrow = dayjs().add(1, 'day').format('YYYY-MM-DD');
-
+  const [showPlanAround, setShowPlanAround] = useState(
+    () => searchParams.get('ai') === 'true',
+  );
   useEffect(() => {
-    if (currentUser?.id && !initialized.current) {
-      initialized.current = true;
-      loadWeek();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentUser?.id]);
-
-  // Auto-open AI modal when navigated here with ?ai=true
-  useEffect(() => {
-    if (searchParams.get('ai') === 'true') {
-      setShowAiModal(true);
+    if (searchParams.get('ai') === 'true')
       setSearchParams({}, { replace: true });
-    }
   }, [searchParams, setSearchParams]);
 
-  useEffect(() => {
-    return () => {
-      if (saveReadyTimer.current) clearTimeout(saveReadyTimer.current);
-    };
-  }, []);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [showGrocery, setShowGrocery] = useState(false);
+  /** the wish the current AI draft was planned around ('' = none) */
+  const [preference, setPreference] = useState<string | null>(null);
+  const [planning, setPlanning] = useState<{ daysReady: number } | null>(null);
+  const [aiBusyKey, setAiBusyKey] = useState<string | null>(null);
 
-  // Add .is-stuck when sentinel scrolls out of viewport
-  useEffect(() => {
-    const sentinel = sentinelRef.current;
-    const header = stickyHeaderRef.current;
-    if (!sentinel || !header) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        header.classList.toggle('is-stuck', !entry.isIntersecting);
-      },
-      { threshold: 0 },
-    );
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, []);
-
-  const loadWeek = async () => {
-    if (!currentUser?.id) return;
-    try {
-      setLoadingPreview(true);
-      const res = await axios.get('/plans/me', {
-        params: { from: tomorrow, sort: 'ASC' },
-      });
-      const allPlans: any[] = Array.isArray(res.data) ? res.data : [];
-
-      const upcomingPlans = allPlans.map((p: any) => ({
-        date: p.date,
-        typeId: p.type?.id ?? TYPE_NAME_TO_ID[p.type?.name?.toLowerCase()] ?? 0,
-        mealId: p.meal?.id ?? 0,
-        mealName: p.meal?.name,
-        mealVideoUrl: p.meal?.videoUrl,
-        mealImageUrl: p.meal?.imageUrl,
-        mealIngredients: p.meal?.ingredients?.map((ing: any) => ({
-          id: ing.id,
-          name: ing.name,
-        })),
-        isOwnMeal: !!p.meal?.isOwnMeal,
-      }));
-
-      if (upcomingPlans.length > 0) {
-        setDraftPlans(upcomingPlans);
-        setIsSaved(true);
-        hasSavedPlan.current = true;
-      } else {
-        await generateFresh();
-      }
-    } catch {
-      await generateFresh();
-    } finally {
-      setLoadingPreview(false);
-    }
-  };
-
-  const generateFresh = async () => {
-    if (!currentUser?.id) return;
-    setAttentionKeys(new Set());
-    try {
-      setLoadingPreview(true);
-      setSaveReady(false);
-      if (saveReadyTimer.current) clearTimeout(saveReadyTimer.current);
-      const res = await axios.post('/plans/weekly-preview', {
-        userId: currentUser.id,
-        startDate: tomorrow,
-      });
-      setDraftPlans(res.data.draftPlans || []);
-      setIsSaved(false);
-      dismissUndo();
-      // Give the user time to review meals before showing Save
-      saveReadyTimer.current = setTimeout(() => setSaveReady(true), 3000);
-    } catch {
-      error('Failed to generate weekly plan');
-      setSaveReady(true);
-    } finally {
-      setLoadingPreview(false);
-    }
-  };
-
-  const clearAttentionKey = (date: string, typeId: number) => {
-    const key = `${date}-${typeId}`;
-    setAttentionKeys((prev) => {
-      if (!prev.has(key)) return prev;
-      const next = new Set(prev);
-      next.delete(key);
-      return next;
-    });
-  };
-
-  const handleSaveWeek = async () => {
-    if (!currentUser?.id || !draftPlans.length) return;
-    const unsaved = draftPlans.filter((p) => p.isAiSuggestion && p.mealId === null);
-    if (unsaved.length > 0) {
-      const keys = new Set(unsaved.map((p) => `${p.date}-${p.typeId}`));
-      setAttentionKeys(keys);
-      const firstKey = `${unsaved[0].date}-${unsaved[0].typeId}`;
-      attentionCardRefs.current.get(firstKey)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
-    }
-    setAttentionKeys(new Set());
-    try {
-      setLoadingCommit(true);
-      await axios.post('/plans/weekly-commit', {
-        plans: draftPlans.filter((p) => !p.noMatch).map((p) => ({
-          date: p.date,
-          typeId: p.typeId,
-          mealId: p.mealId,
-          userId: currentUser.id,
-        })),
-      });
-      setSaved(true);
-      setIsSaved(true);
-      hasSavedPlan.current = true;
-    } catch {
-      error('Failed to save weekly plans');
-    } finally {
-      setLoadingCommit(false);
-    }
-  };
-
-  const handleReplaceMeal = async (
-    date: string,
-    typeId: number,
-    currentMealId: number,
-  ) => {
-    const key = `${date}-${typeId}`;
-    try {
-      setReplacingKey(key);
-      const res = await axios.post('/plans/replace-meal', {
-        typeId,
-        excludeMealId: currentMealId,
-      });
-      setDraftPlans((prev) =>
-        prev.map((p) =>
-          p.date === date && p.typeId === typeId
-            ? withReplacedMeal(p, res.data)
-            : p,
-        ),
-      );
-      setIsSaved(false);
-      clearAttentionKey(date, typeId);
-      // Reset from ai-draft so "Back to Saved" becomes visible again
-      setStreamState((prev) => (prev === 'ai-draft' ? 'idle' : prev));
-    } catch {
-      error('No other meals available for this type');
-    } finally {
-      setReplacingKey(null);
-    }
-  };
-
-  const handleChunk = useCallback((text: string) => {
-    setStreamText((prev) => {
-      const next = prev + text;
-      // Keep only last 2000 chars so DOM stays light
-      return next.length > 2000 ? next.slice(-2000) : next;
-    });
-    // Auto-scroll to bottom
-    requestAnimationFrame(() => {
-      if (streamTextRef.current) {
-        streamTextRef.current.scrollTop = streamTextRef.current.scrollHeight;
-      }
-    });
-  }, []);
-
+  // ── AI: "Plan around…" ──
   const { startGeneration, isConnecting } = useAiMealPlan({
-    onChunk: handleChunk,
     onDay: (day: AiDay) => {
-      setDaysReady((prev) => prev + 1);
-      setDraftPlans((prev) => {
-        const withoutThisDay = prev.filter((p) => p.date !== day.date);
-        const newMeals: DraftPlan[] = (day.meals ?? []).map((m) => ({
+      setPlanning((p) => (p ? { daysReady: p.daysReady + 1 } : p));
+      setSlots((prev) => {
+        const meals: MealCardPlan[] = (day.meals ?? []).map((m) => ({
           date: day.date,
           typeId: m.typeId,
           mealId: m.mealId,
@@ -261,73 +68,44 @@ export default function WeekPlans() {
           reason: m.reason,
           suggestionIngredients: m.suggestion?.ingredients,
         }));
-        return [...withoutThisDay, ...newMeals].sort((a, b) =>
-          a.date !== b.date
-            ? a.date.localeCompare(b.date)
-            : a.typeId - b.typeId,
+        return [...prev.filter((p) => p.date !== day.date), ...meals].sort(
+          (a, b) => a.date.localeCompare(b.date) || a.typeId - b.typeId,
         );
       });
     },
-    onDone: () => {
-      setStreamState('ai-draft');
-      setIsSaved(false);
-    },
+    onDone: () => setPlanning(null),
     onError: (msg: string) => {
-      setStreamState('idle');
+      setPlanning(null);
       error(msg);
+      void week.reload();
     },
   });
 
-  const handleSaveToLibrary = async (p: DraftPlan) => {
-    if (!p.mealName) return;
-    try {
-      const res = await axios.post<{ id: number; name: string; imageUrl: string }>(
-        '/meals/me/save-ai',
-        {
-          typeId: p.typeId,
-          name: p.mealName,
-          ingredientNames: p.suggestionIngredients ?? [],
-        },
-      );
-      // Transition card from AI suggestion → My Meal
-      setDraftPlans((prev) =>
-        prev.map((d) =>
-          d.date === p.date && d.typeId === p.typeId
-            ? {
-                ...d,
-                mealId: res.data.id,
-                isAiSuggestion: false,
-                isOwnMeal: true,
-                mealImageUrl: res.data.imageUrl || undefined,
-                mealVideoUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent(`how to cook ${p.mealName ?? ''}`)}`,
-                mealIngredients: (p.suggestionIngredients ?? []).map(
-                  (name, idx) => ({ id: idx, name }),
-                ),
-              }
-            : d,
-        ),
-      );
-      clearAttentionKey(p.date, p.typeId);
-      success('Saved to your library!');
-    } catch {
-      error('Failed to save meal');
-    }
+  const planAround = async (wish: string) => {
+    setShowPlanAround(false);
+    setPreference(wish);
+    setPlanning({ daysReady: 0 });
+    setSlots((prev) => [
+      ...prev.filter((p) => p.date < today),
+      ...buildSkeletonPlans(editable.start, editable.days),
+    ]);
+    await startGeneration(wish, editable.start, editable.days);
   };
 
-  const handleAiRegenerateMeal = async (date: string, typeId: number) => {
-    const key = `${date}-${typeId}`;
+  const aiRegenerate = async (p: MealCardPlan) => {
+    const key = slotKey(p);
+    setAiBusyKey(key);
     try {
-      setReplacingKey(key);
       const res = await axios.post('/ai/regenerate-meal', {
-        typeId,
-        date,
-        preference: currentPreference,
+        typeId: p.typeId,
+        date: p.date,
+        preference,
       });
-      setDraftPlans((prev) =>
-        prev.map((p) =>
-          p.date === date && p.typeId === typeId
+      setSlots((prev) =>
+        prev.map((s) =>
+          slotKey(s) === key
             ? {
-                ...p,
+                ...s,
                 mealId: res.data.mealId,
                 mealName: res.data.mealName,
                 mealImageUrl: res.data.mealImageUrl,
@@ -338,328 +116,203 @@ export default function WeekPlans() {
                 reason: res.data.reason,
                 suggestionIngredients: res.data.suggestion?.ingredients,
               }
-            : p,
+            : s,
         ),
       );
-      // If Claude picked a library meal, the card is now resolved
-      if (!res.data.isAiSuggestion) {
-        clearAttentionKey(date, typeId);
-      }
-      setIsSaved(false);
-      setStreamState((prev) => (prev === 'ai-draft' ? 'idle' : prev));
     } catch {
-      error('Failed to regenerate meal');
+      error('Failed to find another idea');
     } finally {
-      setReplacingKey(null);
+      setAiBusyKey(null);
     }
   };
 
-  const handleAiGenerate = async (preference: string) => {
-    setShowAiModal(false);
-    setAttentionKeys(new Set());
-    setCurrentPreference(preference);
-    setStreamState('generating');
-    setDaysReady(0);
-    setStreamText('');
-    setIsSaved(false);
-    dismissUndo();
-    setDraftPlans(buildSkeletonPlans(tomorrow));
-    await startGeneration(preference, tomorrow);
+  const saveToLibrary = async (p: MealCardPlan) => {
+    if (!p.mealName) return;
+    try {
+      const res = await axios.post<{
+        id: number;
+        name: string;
+        imageUrl: string;
+      }>('/meals/me/save-ai', {
+        typeId: p.typeId,
+        name: p.mealName,
+        ingredientNames: p.suggestionIngredients ?? [],
+      });
+      setSlots((prev) =>
+        prev.map((s) =>
+          slotKey(s) === slotKey(p)
+            ? {
+                ...s,
+                mealId: res.data.id,
+                isAiSuggestion: false,
+                isOwnMeal: true,
+                mealImageUrl: res.data.imageUrl || undefined,
+                mealVideoUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent(`how to cook ${p.mealName ?? ''}`)}`,
+                mealIngredients: (p.suggestionIngredients ?? []).map(
+                  (name, idx) => ({
+                    id: idx,
+                    name,
+                  }),
+                ),
+              }
+            : s,
+        ),
+      );
+      success('Added to my dishes');
+    } catch {
+      error('Failed to add to my dishes');
+    }
   };
 
-  const { dismissUndo, onHideFor, isHiding, undoToast } = useHideMeal({
-    plans: draftPlans,
-    setPlans: setDraftPlans,
-    isSaved,
-    reloadSaved: loadWeek,
+  // ── "Don't suggest again" ──
+  const hide = useHideMeal({
+    plans: slots,
+    // On a saved week the server already swapped the meal: keep the snapshot in step
+    setPlans: status === 'planned' ? week.setSynced : setSlots,
+    isSaved: status === 'planned',
+    reloadSaved: week.reload,
     onError: error,
   });
-  const nothingToSave = !draftPlans.some((p) => !p.noMatch);
 
-  const grouped = groupPlansByDate(draftPlans);
+  const save = useCallback(async () => {
+    const blocked = await week.save();
+    if (blocked.length > 0) {
+      setOpenKey(slotKey(blocked[0]));
+      error('Add or replace the new ideas before saving');
+    }
+  }, [week, error]);
 
-  if (loadingPreview && draftPlans.length === 0) {
-    return (
-      <div className='wk-loading'>
-        <div className='wk-loading-icon'>📅</div>
-        <p>Loading your week...</p>
-        <Spinner animation='border' variant='warning' />
-      </div>
-    );
+  const reshuffleAll = () => {
+    hide.dismissUndo();
+    setPreference(null);
+    void week.reshuffleAll();
+  };
+
+  // ── title row ──
+  const label = formatRangeLabel(week.range);
+  const n = dirtyKeys.size;
+  const title =
+    status === 'draft' ? `Draft · ${label}` : `${rangeTitle(today)} · ${label}`;
+  const statusLine = planning
+    ? `${preference ? `Planning around “${preference}”` : 'Planning your week'} · ${planning.daysReady} of ${editable.days} days`
+    : status === 'draft'
+      ? 'Rolled just now · not saved'
+      : status === 'edited'
+        ? `✓ Planned · ${n} unsaved ${n === 1 ? 'change' : 'changes'}`
+        : '✓ Planned';
+  const canSave = commitPayload(slots, today).length > 0;
+
+  const actions = planning ? null : (
+    <>
+      {status === 'edited' ? (
+        <Button variant='quiet' onClick={week.discard}>
+          Discard
+        </Button>
+      ) : (
+        <>
+          <Button variant='quiet' onClick={reshuffleAll}>
+            ↻ Reshuffle all
+          </Button>
+          <Button variant='quiet' onClick={() => setShowPlanAround(true)}>
+            Plan around…
+          </Button>
+        </>
+      )}
+      <Button variant='quiet' onClick={() => setShowGrocery(true)}>
+        Grocery list
+      </Button>
+      {status !== 'planned' && (
+        <Button
+          variant='primary'
+          className='wk-primary'
+          onClick={save}
+          busy={week.saving}
+          disabled={!canSave}
+        >
+          {status === 'draft' ? 'Save week' : `Save ${plural(n)}`}
+        </Button>
+      )}
+    </>
+  );
+
+  const openSlot = openKey
+    ? (slots.find((p) => slotKey(p) === openKey) ?? null)
+    : null;
+  const busyKeys = aiBusyKey
+    ? new Set([...Array.from(week.busyKeys), aiBusyKey])
+    : week.busyKeys;
+  const shuffleSlot = (p: MealCardPlan) =>
+    p.isAiSuggestion && preference ? aiRegenerate(p) : week.shuffle(p);
+  const onHide = openSlot ? hide.onHideFor(openSlot) : undefined;
+
+  if (week.loading && slots.length === 0) {
+    return <p className='wk-loading'>Loading your week…</p>;
   }
 
   return (
     <div className='wk-page'>
-      {/* Hero */}
-      <div className='wk-hero'>
-        <h1 className='wk-hero-title'>Plan Your Week</h1>
-        <p className='wk-hero-subtitle'>
-          {new Date(tomorrow + 'T00:00:00').toLocaleDateString('en-US', {
-            month: 'long',
-            day: 'numeric',
-          })}{' '}
-          —{' '}
-          {draftPlans.length > 0
-            ? new Date(
-                draftPlans[draftPlans.length - 1].date + 'T00:00:00',
-              ).toLocaleDateString('en-US', {
-                month: 'long',
-                day: 'numeric',
-              })
-            : '...'}
-        </p>
-        <FilterPill />
-      </div>
+      <PageTitle
+        title={title}
+        italic={status === 'draft'}
+        status={
+          <>
+            <div>{statusLine}</div>
+            <FilterPill />
+          </>
+        }
+        actions={actions}
+      />
 
-      {/* Sentinel — when this scrolls out, the header becomes stuck */}
-      <div ref={sentinelRef} style={{ height: 1, marginBottom: -1 }} />
+      <WeekGrid
+        dates={datesInRange(week.range)}
+        slots={slots}
+        today={today}
+        dirtyKeys={dirtyKeys}
+        busyKeys={busyKeys}
+        scratch={status === 'draft'}
+        onOpen={(p) => setOpenKey(slotKey(p))}
+        onShuffle={(p) => void shuffleSlot(p)}
+      />
 
-      {/* ── Sticky Banner + Save CTA ─────────────────── */}
-      <div className='wk-sticky-header' ref={stickyHeaderRef}>
-      {streamState === 'generating' ? (
-        <>
-          <div className='wk-banner wk-banner--generating'>
-            <div className='wk-banner-generating-dot' />
-            <div className='wk-banner-body'>
-              <div className='wk-banner-eyebrow'>GENERATING</div>
-              <div className='wk-banner-title'>AI is planning your week…</div>
-              <div className='wk-banner-meta'>{daysReady} of 7 days ready · {currentPreference ? `"${currentPreference}"` : 'your saved preferences'}</div>
-            </div>
-          </div>
-          <div className='ai-stream-panel'>
-            <div className='ai-stream-panel-header'>
-              <span className='ai-stream-panel-dot' />
-              <span className='ai-stream-panel-label'>Claude is thinking</span>
-            </div>
-            <pre ref={streamTextRef} className='ai-stream-panel-text'>
-              {streamText}
-              <span className='ai-stream-cursor'>▌</span>
-            </pre>
-          </div>
-        </>
-      ) : isSaved ? (
-        <div className='wk-banner wk-banner--saved'>
-          <div className='wk-banner-icon'><i className='fa-solid fa-circle-check' /></div>
-          <div className='wk-banner-body'>
-            <div className='wk-banner-eyebrow'>SAVED PLAN</div>
-            <div className='wk-banner-title'>Your week is locked in</div>
-            <div className='wk-banner-meta'>{draftPlans.length} meals · shuffle anytime to explore changes</div>
-          </div>
-          <div className='wk-banner-actions'>
-            <button className='plan-banner-btn' onClick={() => setShowGroceryList(true)}>
-              <i className='fa-solid fa-cart-shopping'></i> Grocery List
-            </button>
-            <button className='plan-banner-btn' onClick={() => generateFresh()} disabled={loadingPreview}>
-              <i className='fa-solid fa-arrows-rotate'></i> Regenerate
-            </button>
-            <button className='plan-banner-btn-ai' onClick={() => setShowAiModal(true)}>
-              <i className='fa-solid fa-wand-magic-sparkles'></i> AI Generate
-            </button>
-          </div>
-        </div>
-      ) : streamState === 'ai-draft' ? (
-        <div className='wk-banner wk-banner--ai'>
-          <div className='wk-banner-icon'>✨</div>
-          <div className='wk-banner-body'>
-            <div className='wk-banner-eyebrow'>AI PLAN READY</div>
-            <div className='wk-banner-title'>{currentPreference ? `"${currentPreference}"` : 'Based on your saved preferences'}</div>
-            <div className='wk-banner-meta'>Shuffle what you want to change, then save below</div>
-          </div>
-          <div className='wk-banner-actions'>
-            {hasSavedPlan.current && (
-              <button className='plan-banner-btn' onClick={loadWeek}>
-                <i className='fa-solid fa-rotate-left'></i> Restore Saved Plan
-              </button>
-            )}
-            <button className='plan-banner-btn' onClick={() => generateFresh()} disabled={loadingPreview}>
-              <i className='fa-solid fa-arrows-rotate'></i> Reshuffle
-            </button>
-            <button className='plan-banner-btn-ai' onClick={() => setShowAiModal(true)}>
-              <i className='fa-solid fa-wand-magic-sparkles'></i> AI Generate
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className='wk-banner wk-banner--draft'>
-          <div className='wk-banner-icon'><i className='fa-solid fa-dice' /></div>
-          <div className='wk-banner-body'>
-            <div className='wk-banner-eyebrow'>DRAFT PREVIEW</div>
-            <div className='wk-banner-title'>Randomly picked for you</div>
-            <div className='wk-banner-meta'>Shuffle meals you don't like, or let AI plan smarter</div>
-          </div>
-          <div className='wk-banner-actions'>
-            {hasSavedPlan.current && (
-              <button className='plan-banner-btn' onClick={loadWeek}>
-                <i className='fa-solid fa-rotate-left'></i> Restore Saved Plan
-              </button>
-            )}
-            <button className='plan-banner-btn' onClick={() => generateFresh()} disabled={loadingPreview}>
-              <i className='fa-solid fa-arrows-rotate'></i> Reshuffle
-            </button>
-            <button className='plan-banner-btn-ai' onClick={() => setShowAiModal(true)}>
-              <i className='fa-solid fa-wand-magic-sparkles'></i> AI Generate
-            </button>
-          </div>
-        </div>
+      <MealDetail
+        plan={openSlot}
+        typeLabel={openSlot ? getMealType(openSlot.typeId).label : ''}
+        dateLabel={openSlot ? dayjs(openSlot.date).format('ddd MMM D') : ''}
+        onClose={() => setOpenKey(null)}
+        onVideo={setVideoUrl}
+        onShuffle={openSlot ? () => void shuffleSlot(openSlot) : undefined}
+        onHide={
+          onHide
+            ? () => {
+                setOpenKey(null);
+                onHide();
+              }
+            : undefined
+        }
+        hideDisabledReason={
+          status === 'edited' ? 'Save or discard your changes first' : undefined
+        }
+        onSaveToLibrary={
+          openSlot ? () => void saveToLibrary(openSlot) : undefined
+        }
+      />
+
+      {showPlanAround && (
+        <PlanAroundDialog
+          isLoading={isConnecting}
+          onGenerate={planAround}
+          onClose={() => setShowPlanAround(false)}
+        />
       )}
-
-      {/* ── Save Week CTA (separated from explore actions) ── */}
-      {!isSaved && streamState !== 'generating' && (
-        <div className='wk-save-cta'>
-          <button
-            className={`wk-save-cta-btn${attentionKeys.size > 0 ? ' wk-save-cta-btn--attention' : ''}`}
-            onClick={() => { void handleSaveWeek(); }}
-            disabled={loadingCommit || nothingToSave || !saveReady}
-          >
-            {loadingCommit ? (
-              <><Spinner animation='border' size='sm' /> Saving…</>
-            ) : attentionKeys.size > 0 ? (
-              <><i className='fa-solid fa-circle-exclamation'></i> Shuffle or save {attentionKeys.size} AI suggestion{attentionKeys.size > 1 ? 's' : ''} before saving ↑</>
-            ) : !saveReady ? (
-              <><i className='fa-solid fa-eye'></i> Review your meals first…</>
-            ) : (
-              <><i className='fa-solid fa-bookmark'></i> Save This Week's Plan</>
-            )}
-          </button>
-        </div>
-      )}
-      </div>{/* end wk-sticky-header */}
-
-      {/* Day Cards */}
-      <div className='wk-days'>
-        {Object.entries(grouped).map(([date, plans]) => {
-          const { weekday, date: dateLabel } = formatDayHeader(date);
-          return (
-            <div key={date} className='wk-day-card'>
-              <div className='wk-day-card-header'>
-                <span className='wk-day-card-weekday'>{weekday}</span>
-                <span className='wk-day-card-date'>{dateLabel}</span>
-              </div>
-
-              <div className='wk-day-card-meals'>
-                {withNoMatchSlots(date, plans).map((p) => {
-                  const t = getMealType(p.typeId);
-                  const key = `${p.date}-${p.typeId}`;
-                  const isReplacing = replacingKey === key;
-                  const isFlipped = flippedKey === key;
-
-                  return (
-                    <div
-                      key={key}
-                      ref={(el) => {
-                        if (el) attentionCardRefs.current.set(key, el);
-                        else attentionCardRefs.current.delete(key);
-                      }}
-                    >
-                      <MealCard
-                        plan={p}
-                        typeLabel={t.label}
-                        typeIcon={t.icon}
-                        compact
-                        isShuffling={isReplacing}
-                        isFlipped={isFlipped}
-                        isAttention={attentionKeys.has(key)}
-                        onFlip={() => setFlippedKey(isFlipped ? null : key)}
-                        onShuffle={
-                          p.isAiSuggestion
-                            ? () => { void handleAiRegenerateMeal(p.date, p.typeId); }
-                            : () => { void handleReplaceMeal(p.date, p.typeId, p.mealId ?? 0); }
-                        }
-                        onVideo={(url) => setVideoUrl(url)}
-                        onSaveToLibrary={
-                          p.isAiSuggestion
-                            ? () => { void handleSaveToLibrary(p); }
-                            : undefined
-                        }
-                        onHide={onHideFor(p)}
-                        isHiding={isHiding(p)}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Bottom */}
-      <div className='wk-bottom'>
-        <button
-          className='wk-bottom-link'
-          onClick={() => navigate('/home/today')}
-        >
-          <i className='fa-solid fa-arrow-left'></i> Back to Today
-        </button>
-      </div>
-
-      {/* Save Success Overlay */}
-      {saved && (
-        <div className='wk-saved-backdrop' onClick={() => setSaved(false)}>
-          <div className='wk-saved-modal' onClick={(e) => e.stopPropagation()}>
-            <button className='wk-saved-close' onClick={() => setSaved(false)} aria-label='Close'>
-              <i className='fa-solid fa-xmark' />
-            </button>
-            <div className='wk-saved-check'>
-              <i className='fa-solid fa-check'></i>
-            </div>
-            <h2>Week Saved!</h2>
-            <p>Your meal plan is locked in. Here's what you can do next:</p>
-            <div className='wk-saved-actions'>
-              <button
-                className='wk-saved-btn-primary'
-                onClick={() => navigate('/home/today')}
-              >
-                <i className='fa-solid fa-house'></i>
-                See Today's Meals
-              </button>
-              <button
-                className='wk-saved-btn-outline'
-                onClick={() => {
-                  setSaved(false);
-                  setShowGroceryList(true);
-                }}
-              >
-                <i className='fa-solid fa-cart-shopping'></i>
-                View Grocery List
-              </button>
-              <button
-                className='wk-saved-btn-outline'
-                onClick={() => navigate('/home/userplans')}
-              >
-                <i className='fa-solid fa-clock-rotate-left'></i>
-                View Meal History
-              </button>
-              <button
-                className='wk-saved-btn-text'
-                onClick={() => {
-                  setSaved(false);
-                  generateFresh();
-                }}
-              >
-                or generate a new week
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {showGroceryList && (
+      {showGrocery && (
         <GroceryListModal
-          plans={draftPlans}
-          onClose={() => setShowGroceryList(false)}
+          plans={slots.filter((p) => p.date >= today)}
+          onClose={() => setShowGrocery(false)}
         />
       )}
       <VideoPreviewModal url={videoUrl} onClose={() => setVideoUrl(null)} />
-      {showAiModal && (
-        <AiGenerateModal
-          isLoading={isConnecting}
-          onGenerate={(pref) => { void handleAiGenerate(pref); }}
-          onClose={() => setShowAiModal(false)}
-        />
-      )}
       <AppToast {...toast} />
-      <UndoToast {...undoToast} />
+      <UndoToast {...hide.undoToast} />
     </div>
   );
 }

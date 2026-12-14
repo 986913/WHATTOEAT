@@ -32,6 +32,8 @@ export type WeekPlan = {
   editable: DateRange;
   slots: MealCardPlan[];
   setSlots: Dispatch<SetStateAction<MealCardPlan[]>>;
+  /** apply a change the server already made: slots and saved snapshot together */
+  setSynced: Dispatch<SetStateAction<MealCardPlan[]>>;
   status: PlanStatus;
   dirtyKeys: Set<string>;
   loading: boolean;
@@ -166,6 +168,16 @@ export function useWeekPlan(
     return [];
   }, [slots, today]);
 
+  const setSynced: Dispatch<SetStateAction<MealCardPlan[]>> = useCallback(
+    (update) => {
+      const apply = (prev: MealCardPlan[]) =>
+        typeof update === 'function' ? update(prev) : update;
+      setSlots(apply);
+      setSaved(apply);
+    },
+    [],
+  );
+
   const discard = useCallback(() => {
     setSlots(expand(dates, saved));
   }, [dates, saved]);
@@ -184,6 +196,7 @@ export function useWeekPlan(
     editable,
     slots,
     setSlots,
+    setSynced,
     status,
     dirtyKeys,
     loading,

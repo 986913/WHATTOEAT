@@ -117,8 +117,8 @@ test('👎 on a draft lunch swaps it via replace-meal, and Undo restores it', as
   mockedApi.unhideMeal.mockResolvedValue({ preferences: prefs });
   renderPage();
 
-  expect(await screen.findByText(/Filtered for/)).toHaveTextContent(
-    'Filtered for 🥗 Vegetarian · no nuts Edit',
+  expect(await screen.findByText(/Following/)).toHaveTextContent(
+    'Following Vegetarian · no nuts · Edit',
   );
   fireEvent.click(hideButton(2));
 

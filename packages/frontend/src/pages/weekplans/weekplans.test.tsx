@@ -1,13 +1,21 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import dayjs from 'dayjs';
 import WeekPlans from './index';
 import * as api from '../../api/preferences';
 import axios from '../../utils/axios';
 import { usePreferencesStore } from '../../store/usePreferencesStore';
 import { useCurrentUserStore } from '../../store/useCurrentUserStore';
 
-jest.mock('axios', () => ({ __esModule: true, default: { isAxiosError: () => false } }));
+jest.mock('axios', () => ({
+  __esModule: true,
+  default: { isAxiosError: () => false },
+}));
 // The real toast animates via react-transition-group, which triggers act() warnings
 jest.mock('../../components/AppToast', () => ({
   __esModule: true,
@@ -16,6 +24,14 @@ jest.mock('../../components/AppToast', () => ({
 }));
 jest.mock('../../components/GroceryListModal', () => () => null);
 jest.mock('../../components/VideoPreviewModal', () => () => null);
+jest.mock('../../hooks/useAiMealPlan', () => ({
+  useAiMealPlan: () => ({
+    startGeneration: jest.fn(),
+    isConnecting: false,
+    cancel: jest.fn(),
+  }),
+}));
+jest.mock('../../utils/date', () => ({ localToday: () => '2026-12-17' }));
 jest.mock('../../api/preferences');
 jest.mock('../../utils/axios', () => ({
   __esModule: true,
@@ -25,11 +41,27 @@ jest.mock('../../utils/axios', () => ({
 const mockedApi = api as jest.Mocked<typeof api>;
 const mockedAxios = axios as jest.Mocked<typeof axios>;
 
-const tomorrow = dayjs().add(1, 'day').format('YYYY-MM-DD');
-const later = dayjs().add(4, 'day').format('YYYY-MM-DD');
+const WEEK = [
+  '2026-12-14',
+  '2026-12-15',
+  '2026-12-16',
+  '2026-12-17',
+  '2026-12-18',
+  '2026-12-19',
+  '2026-12-20',
+];
+const EDITABLE = WEEK.slice(3);
 
 const options: api.PreferenceOptions = {
-  dietTypes: [{ value: 'none', emoji: '🍽️', label: 'No restrictions', caption: '', excludedTags: [] }],
+  dietTypes: [
+    {
+      value: 'none',
+      emoji: '',
+      label: 'No restrictions',
+      caption: '',
+      excludedTags: [],
+    },
+  ],
   tags: [],
 };
 const prefs: api.PreferencesView = {
@@ -38,259 +70,207 @@ const prefs: api.PreferencesView = {
   hiddenMeals: [],
   onboardingCompletedAt: '2026-12-01T00:00:00.000Z',
 };
-const prefsHidden: api.PreferencesView = {
-  ...prefs,
-  hiddenMeals: [{ id: 12, name: 'Tofu Salad', imageUrl: '' }],
+
+const name = (date: string, typeId: number) =>
+  `Meal ${date.slice(8)}-${typeId}`;
+const savedWeek = WEEK.flatMap((date, d) =>
+  [1, 2, 3].map((typeId) => ({
+    date,
+    type: { id: typeId },
+    meal: {
+      id: 100 + d * 3 + typeId,
+      name: name(date, typeId),
+      ingredients: [],
+    },
+  })),
+);
+const draftWeek: api.DraftPlan[] = EDITABLE.flatMap((date, d) =>
+  [1, 2, 3].map((typeId) => ({
+    date,
+    typeId,
+    mealId: 500 + d * 3 + typeId,
+    mealName: `Draft ${date.slice(8)}-${typeId}`,
+  })),
+);
+
+const serve = ({ saved = [] as unknown[], preview = draftWeek } = {}) => {
+  mockedAxios.get.mockResolvedValue({ data: saved });
+  mockedAxios.post.mockImplementation(async (url: string) => {
+    if (url === '/plans/weekly-preview')
+      return { data: { draftPlans: preview } };
+    if (url === '/plans/replace-meal')
+      return { data: { mealId: 999, mealName: 'Swapped' } };
+    return { data: {} };
+  });
 };
 
-const savedRow = (date: string, typeId: number, id: number, name: string) => ({
-  date,
-  type: { id: typeId },
-  meal: { id, name, ingredients: [] },
-});
-const SAVED = [
-  savedRow(tomorrow, 1, 11, 'Avocado Toast'),
-  savedRow(tomorrow, 2, 12, 'Tofu Salad'),
-  savedRow(tomorrow, 3, 13, 'Paneer Curry'),
-  savedRow(later, 1, 14, 'Oatmeal'),
-  savedRow(later, 2, 12, 'Tofu Salad'),
-  savedRow(later, 3, 15, 'Veggie Pasta'),
-];
+const renderPage = (state?: unknown) =>
+  render(
+    <MemoryRouter initialEntries={[{ pathname: '/home/wkplans', state }]}>
+      <WeekPlans />
+    </MemoryRouter>,
+  );
 
-/** Meal names on the cards (from the image alt text), in page order. */
-const cardNames = () =>
-  screen.queryAllByRole('img').map((img) => img.getAttribute('alt'));
-
-beforeAll(() => {
-  // jsdom has no IntersectionObserver (used for the sticky header)
-  (global as any).IntersectionObserver = class {
-    observe() {}
-    disconnect() {}
-  };
-});
+const openTile = (mealName: string) =>
+  fireEvent.click(screen.getByRole('button', { name: mealName }));
 
 beforeEach(() => {
   jest.resetAllMocks();
-  useCurrentUserStore.setState({ currentUser: { id: 1, username: 'u', roles: [] } });
+  useCurrentUserStore.setState({
+    currentUser: { id: 1, username: 'u', roles: [] } as any,
+  });
   usePreferencesStore.setState({ options, prefs, loaded: true });
-  mockedAxios.get.mockResolvedValue({ data: SAVED });
 });
 
-test('👎 on a saved meal on two dates updates both slots, and Undo restores only those', async () => {
+test('draft: italic title, scratch paper and Save week', async () => {
+  serve();
+  const { container } = renderPage();
+  expect(
+    await screen.findByRole('heading', {
+      level: 1,
+      name: 'Draft · Mon 14 – Sun 20',
+    }),
+  ).toBeInTheDocument();
+  expect(screen.getByText('Rolled just now · not saved')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Save week' })).toBeEnabled();
+  expect(container.querySelector('.wg')).toHaveClass('is-scratch');
+});
+
+test('planned: no accent action at all', async () => {
+  serve({ saved: savedWeek });
+  renderPage();
+  expect(
+    await screen.findByRole('heading', {
+      level: 1,
+      name: 'This week · Mon 14 – Sun 20',
+    }),
+  ).toBeInTheDocument();
+  expect(screen.getByText('✓ Planned')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /save/i })).toBeNull();
+});
+
+test('edited: shuffling one meal offers Save 1 change, Discard goes back', async () => {
+  serve({ saved: savedWeek });
+  renderPage();
+  await screen.findByText('✓ Planned');
+  openTile(name('2026-12-18', 2));
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Shuffle' }),
+  );
+  expect(
+    await screen.findByRole('button', { name: 'Save 1 change' }),
+  ).toBeInTheDocument();
+  expect(screen.getByText('✓ Planned · 1 unsaved change')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+  expect(await screen.findByText('✓ Planned')).toBeInTheDocument();
+});
+
+test("edited: Don't suggest again is disabled until changes are saved or discarded", async () => {
+  serve({ saved: savedWeek });
+  renderPage();
+  await screen.findByText('✓ Planned');
+  openTile(name('2026-12-18', 2));
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Shuffle' }),
+  );
+  await screen.findByRole('button', { name: 'Save 1 change' });
+  expect(
+    within(screen.getByRole('dialog')).getByRole('button', {
+      name: "Don't suggest again",
+    }),
+  ).toBeDisabled();
+  expect(
+    screen.getByText('Save or discard your changes first'),
+  ).toBeInTheDocument();
+});
+
+test("planned: Don't suggest again applies the server swap and stays planned", async () => {
+  serve({ saved: savedWeek });
   mockedApi.hideMeal.mockResolvedValue({
-    preferences: prefsHidden,
+    preferences: {
+      ...prefs,
+      hiddenMeals: [{ id: 0, name: 'x', imageUrl: '' }],
+    },
     sync: {
-      replacedPlans: 2,
+      replacedPlans: 1,
       removedPlans: 0,
       replacements: [
         {
-          planId: 2,
-          date: tomorrow,
+          planId: 1,
+          date: '2026-12-18',
           typeId: 2,
-          previousMealId: 12,
-          newMeal: { date: tomorrow, typeId: 2, mealId: 22, mealName: 'Lentil Soup' },
-        },
-        {
-          planId: 5,
-          date: later,
-          typeId: 2,
-          previousMealId: 12,
-          newMeal: { date: later, typeId: 2, mealId: 23, mealName: 'Bean Wrap' },
-        },
-        // Conflicts for another reason (e.g. newly tagged); Undo must leave it
-        {
-          planId: 4,
-          date: later,
-          typeId: 1,
-          previousMealId: 14,
-          newMeal: { date: later, typeId: 1, mealId: 24, mealName: 'Granola' },
+          previousMealId: 0,
+          newMeal: {
+            date: '2026-12-18',
+            typeId: 2,
+            mealId: 42,
+            mealName: 'Lentil Soup',
+          },
         },
       ],
     },
   });
-  mockedApi.unhideMeal.mockResolvedValue({ preferences: prefs });
-  mockedApi.upsertSlot.mockResolvedValue({ date: tomorrow, typeId: 2, mealId: 12 });
-  render(
-    <MemoryRouter>
-      <WeekPlans />
-    </MemoryRouter>,
-  );
-
-  expect(await screen.findByText('Set your food preferences →')).toBeInTheDocument();
-  await waitFor(() => expect(cardNames()).toHaveLength(6));
-  // Tomorrow's lunch
-  fireEvent.click(screen.getAllByRole('button', { name: 'Not for me' })[1]);
-
-  await waitFor(() =>
-    expect(cardNames()).toEqual([
-      'Avocado Toast',
-      'Lentil Soup',
-      'Paneer Curry',
-      'Granola',
-      'Bean Wrap',
-      'Veggie Pasta',
-    ]),
-  );
-  expect(mockedApi.hideMeal).toHaveBeenCalledWith(12);
-  expect(mockedAxios.post).not.toHaveBeenCalledWith('/plans/replace-meal', expect.anything());
-  expect(screen.getByRole('status')).toHaveTextContent("We won't suggest Tofu Salad again");
-
-  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-
-  await waitFor(() => expect(mockedAxios.get).toHaveBeenCalledTimes(2));
-  await waitFor(() =>
-    expect(cardNames()).toEqual([
-      'Avocado Toast',
-      'Tofu Salad',
-      'Paneer Curry',
-      'Oatmeal',
-      'Tofu Salad',
-      'Veggie Pasta',
-    ]),
-  );
-  expect(mockedApi.unhideMeal).toHaveBeenCalledWith(12);
-  expect(mockedApi.upsertSlot).toHaveBeenCalledTimes(2);
-  expect(mockedApi.upsertSlot).toHaveBeenNthCalledWith(1, { date: tomorrow, typeId: 2, mealId: 12 });
-  expect(mockedApi.upsertSlot).toHaveBeenNthCalledWith(2, { date: later, typeId: 2, mealId: 12 });
-});
-
-test('👎 on a draft meal repeated on two days replaces both, and Undo restores both', async () => {
-  const DRAFT_WEEK: api.DraftPlan[] = [
-    { date: tomorrow, typeId: 1, mealId: 11, mealName: 'Avocado Toast' },
-    { date: tomorrow, typeId: 2, mealId: 12, mealName: 'Tofu Salad' },
-    { date: tomorrow, typeId: 3, mealId: 13, mealName: 'Paneer Curry' },
-    { date: later, typeId: 1, mealId: 14, mealName: 'Oatmeal' },
-    { date: later, typeId: 2, mealId: 12, mealName: 'Tofu Salad' },
-    { date: later, typeId: 3, mealId: 15, mealName: 'Veggie Pasta' },
-  ];
-  const picks = [
-    { typeId: 2, mealId: 22, mealName: 'Lentil Soup' },
-    { typeId: 2, mealId: null, noMatch: true },
-  ];
-  mockedAxios.get.mockResolvedValue({ data: [] });
-  mockedAxios.post.mockImplementation(async (url: string) => {
-    if (url === '/plans/weekly-preview') return { data: { draftPlans: DRAFT_WEEK } };
-    if (url === '/plans/replace-meal') return { data: picks.shift() };
-    return { data: {} };
-  });
-  mockedApi.hideMeal.mockResolvedValue({
-    preferences: prefsHidden,
-    sync: { replacedPlans: 0, removedPlans: 0, replacements: [] },
-  });
-  mockedApi.unhideMeal.mockResolvedValue({ preferences: prefs });
-  render(
-    <MemoryRouter>
-      <WeekPlans />
-    </MemoryRouter>,
-  );
-
-  await waitFor(() => expect(cardNames()).toHaveLength(6));
-  // Tomorrow's lunch
-  fireEvent.click(screen.getAllByRole('button', { name: 'Not for me' })[1]);
-
-  await waitFor(() =>
-    expect(cardNames()).toEqual([
-      'Avocado Toast',
-      'Lentil Soup',
-      'Paneer Curry',
-      'Oatmeal',
-      'Veggie Pasta',
-    ]),
-  );
-  // The later repeat had nothing left: it is a no-match card, not Tofu Salad
-  expect(screen.getByText('No meals match your preferences for lunch')).toBeInTheDocument();
-  expect(mockedApi.hideMeal).toHaveBeenCalledTimes(1);
-  expect(mockedAxios.post).toHaveBeenCalledWith('/plans/replace-meal', {
-    typeId: 2,
-    excludeMealId: 12,
-  });
+  renderPage();
+  await screen.findByText('✓ Planned');
+  openTile(name('2026-12-18', 2));
+  fireEvent.click(screen.getByRole('button', { name: "Don't suggest again" }));
   expect(
-    mockedAxios.post.mock.calls.filter(([url]) => url === '/plans/replace-meal'),
-  ).toHaveLength(2);
-  expect(screen.getByRole('status')).toHaveTextContent("We won't suggest Tofu Salad again");
-
-  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-
-  await waitFor(() =>
-    expect(cardNames()).toEqual([
-      'Avocado Toast',
-      'Tofu Salad',
-      'Paneer Curry',
-      'Oatmeal',
-      'Tofu Salad',
-      'Veggie Pasta',
-    ]),
-  );
-  expect(mockedApi.unhideMeal).toHaveBeenCalledWith(12);
-  expect(mockedApi.upsertSlot).not.toHaveBeenCalled();
-  // A draft is restored locally, not reloaded from saved plans
-  expect(mockedAxios.get).toHaveBeenCalledTimes(1);
-});
-
-test('a date missing a meal type shows a no-match card for it', async () => {
-  mockedAxios.get.mockResolvedValue({ data: SAVED.filter((_, i) => i !== 0) });
-  render(
-    <MemoryRouter>
-      <WeekPlans />
-    </MemoryRouter>,
-  );
-
-  expect(
-    await screen.findByText('No meals match your preferences for breakfast'),
+    await screen.findByRole('button', { name: 'Lentil Soup' }),
   ).toBeInTheDocument();
-  expect(cardNames()).toHaveLength(5);
+  expect(screen.getByText('✓ Planned')).toBeInTheDocument();
+  expect(screen.getByRole('status')).toHaveTextContent("We won't suggest");
 });
 
-const previewWith = (draftPlans: api.DraftPlan[]) => {
-  mockedAxios.get.mockResolvedValue({ data: [] });
-  mockedAxios.post.mockImplementation(async (url: string) =>
-    url === '/plans/weekly-preview' ? { data: { draftPlans } } : { data: {} },
-  );
-};
-
-const getSaveButtonOnceReady = async () => {
-  jest.useFakeTimers();
-  render(
-    <MemoryRouter>
-      <WeekPlans />
-    </MemoryRouter>,
-  );
-  await screen.findAllByText(/No meals match your preferences/);
-  // Save unlocks 3 s after a fresh draft
-  act(() => {
-    jest.advanceTimersByTime(3000);
+test('saving a draft skips no-match slots and turns planned', async () => {
+  serve({
+    preview: [
+      { date: '2026-12-17', typeId: 1, mealId: null, noMatch: true },
+      { date: '2026-12-17', typeId: 2, mealId: 12, mealName: 'Tofu Salad' },
+      { date: '2026-12-17', typeId: 3, mealId: 13, mealName: 'Paneer Curry' },
+    ],
   });
-  jest.useRealTimers();
-  return screen.getByRole('button', { name: /Save This Week's Plan/ });
-};
-
-test('saving the week skips no-match slots', async () => {
-  previewWith([
-    { date: tomorrow, typeId: 1, mealId: null, noMatch: true },
-    { date: tomorrow, typeId: 2, mealId: 12, mealName: 'Tofu Salad' },
-    { date: tomorrow, typeId: 3, mealId: 13, mealName: 'Paneer Curry' },
-  ]);
-  const saveButton = await getSaveButtonOnceReady();
-
-  expect(saveButton).toBeEnabled();
-  fireEvent.click(saveButton);
-
+  renderPage();
+  fireEvent.click(await screen.findByRole('button', { name: 'Save week' }));
   await waitFor(() =>
     expect(mockedAxios.post).toHaveBeenCalledWith('/plans/weekly-commit', {
       plans: [
-        { date: tomorrow, typeId: 2, mealId: 12, userId: 1 },
-        { date: tomorrow, typeId: 3, mealId: 13, userId: 1 },
+        { date: '2026-12-17', typeId: 2, mealId: 12 },
+        { date: '2026-12-17', typeId: 3, mealId: 13 },
       ],
     }),
   );
-  expect(await screen.findByText('Week Saved!')).toBeInTheDocument();
+  expect(await screen.findByText('✓ Planned')).toBeInTheDocument();
 });
 
-test('saving is disabled when every slot of the week is no-match', async () => {
-  previewWith(
-    [1, 2, 3].map((typeId) => ({ date: tomorrow, typeId, mealId: null, noMatch: true })),
-  );
-  const saveButton = await getSaveButtonOnceReady();
+test('Save week is disabled when nothing can be saved', async () => {
+  serve({
+    preview: [1, 2, 3].map((typeId) => ({
+      date: '2026-12-17',
+      typeId,
+      mealId: null,
+      noMatch: true,
+    })),
+  });
+  renderPage();
+  expect(
+    await screen.findByRole('button', { name: 'Save week' }),
+  ).toBeDisabled();
+});
 
-  expect(saveButton).toBeDisabled();
+test('shows the onboarding sync toast', async () => {
+  serve();
+  renderPage({ syncCount: 2 });
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Updated 2 meals in your saved plans to match your preferences.',
+  );
+});
+
+test('no AI-template copy is left', async () => {
+  serve();
+  const { container } = renderPage();
+  await screen.findByRole('button', { name: 'Save week' });
+  expect(container).not.toHaveTextContent(/AI Generate|Draft Preview|✨/);
+  expect(
+    screen.getByRole('button', { name: 'Plan around…' }),
+  ).toBeInTheDocument();
 });

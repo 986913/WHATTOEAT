@@ -146,6 +146,25 @@ test('save blocked by unresolved AI suggestion', async () => {
   ).toBe(false);
 });
 
+test('setSynced changes slots and the saved snapshot together', async () => {
+  serve(fullWeek(THU));
+  const { result } = await setup();
+  act(() =>
+    result.current.setSynced((prev) =>
+      prev.map((p) =>
+        p.date === '2026-12-18' && p.typeId === 2
+          ? { ...p, mealId: 777, mealName: 'Server swap' }
+          : p,
+      ),
+    ),
+  );
+  expect(
+    result.current.slots.find((p) => p.date === '2026-12-18' && p.typeId === 2)
+      ?.mealName,
+  ).toBe('Server swap');
+  expect(result.current.status).toBe('planned');
+});
+
 test('load failure reports an error', async () => {
   mockedAxios.get.mockRejectedValue(new Error('down'));
   const { onError } = await setup();

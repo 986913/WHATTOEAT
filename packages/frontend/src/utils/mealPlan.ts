@@ -7,11 +7,11 @@ export const TYPE_NAME_TO_ID: Record<string, number> = {
   dinner: 3,
 };
 
-export function getMealType(typeId: number): { label: string; icon: string } {
-  if (typeId === 1) return { label: 'Breakfast', icon: '🍳' };
-  if (typeId === 2) return { label: 'Lunch', icon: '🥗' };
-  if (typeId === 3) return { label: 'Dinner', icon: '🍝' };
-  return { label: 'Unknown', icon: '❓' };
+export function getMealType(typeId: number): { label: string } {
+  if (typeId === 1) return { label: 'Breakfast' };
+  if (typeId === 2) return { label: 'Lunch' };
+  if (typeId === 3) return { label: 'Dinner' };
+  return { label: 'Meal' };
 }
 
 export function formatDayHeader(dateStr: string): {

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import UserMenu from './UserMenu';
 import { useCurrentUserStore } from '../store/useCurrentUserStore';
@@ -16,7 +16,9 @@ test('sidebar menu lists profile, preferences, feedback and signs out', async ()
       <UserMenu variant='sidebar' onLogout={onLogout} />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: /Jessica/ }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: /Jessica/ }));
+  });
   expect(screen.getByRole('link', { name: 'Profile' })).toHaveAttribute(
     'href',
     '/home/profile',

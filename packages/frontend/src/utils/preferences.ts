@@ -16,7 +16,7 @@ export const summarizePreferences = (
       ? null
       : (() => {
           const d = options.dietTypes.find((x) => x.value === prefs.dietType);
-          return d ? `${d.emoji} ${d.label}` : null;
+          return d ? d.label : null;
         })();
 
   const items = options.tags
