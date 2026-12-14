@@ -184,7 +184,7 @@ export default function WeekPlans() {
   });
 
   const save = useCallback(async () => {
-    const blocked = await week.save();
+    const { blocked } = await week.save();
     if (blocked.length > 0) {
       setOpenKey(slotKey(blocked[0]));
       error('Add or replace the new ideas before saving');

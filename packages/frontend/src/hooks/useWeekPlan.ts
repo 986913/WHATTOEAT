@@ -23,7 +23,45 @@ import {
   unresolvedSuggestions,
   type PlanStatus,
 } from '../utils/planState';
-import { planRowToSlot, withReplacedMeal } from '../utils/mealPlan';
+import {
+  planRowToSlot,
+  withReplacedMeal,
+  withSavedIdea,
+} from '../utils/mealPlan';
+import { saveAiIdea, type SavedIdea } from '../api/meals';
+
+export type SaveResult = {
+  /** nameless ideas that could not be added (nothing was posted) */
+  blocked: MealCardPlan[];
+  /** distinct dishes added to My dishes in this save */
+  added: number;
+  /** the week was committed */
+  saved: boolean;
+};
+
+const ideaKey = (p: MealCardPlan) => (p.mealName ?? '').trim().toLowerCase();
+
+const couldNotAdd = (n: number) =>
+  n === 1
+    ? "Couldn't add 1 new idea to your dishes. Try saving again."
+    : `Couldn't add ${n} new ideas to your dishes. Try saving again.`;
+
+/**
+ * Add one idea name to the user's dishes: once per meal type it appears at,
+ * one after another (the server reuses the dish, so they never race).
+ */
+const addIdea = async (group: MealCardPlan[]): Promise<SavedIdea> => {
+  let dish: SavedIdea | undefined;
+  for (const typeId of Array.from(new Set(group.map((p) => p.typeId)))) {
+    const first = group.find((p) => p.typeId === typeId)!;
+    dish = await saveAiIdea({
+      typeId,
+      name: (first.mealName ?? '').trim(),
+      ingredientNames: first.suggestionIngredients ?? [],
+    });
+  }
+  return dish!;
+};
 
 export type WeekPlan = {
   /** what the grid shows */
@@ -42,8 +80,8 @@ export type WeekPlan = {
   reload: () => Promise<void>;
   reshuffleAll: () => Promise<void>;
   shuffle: (slot: MealCardPlan) => Promise<void>;
-  /** [] = saved; otherwise the AI ideas blocking the save (nothing posted) */
-  save: () => Promise<MealCardPlan[]>;
+  /** adds the week's new AI ideas to My dishes, then commits the week */
+  save: () => Promise<SaveResult>;
   discard: () => void;
 };
 
@@ -159,25 +197,62 @@ export function useWeekPlan(
     }
   }, []);
 
-  const save = useCallback(async (): Promise<MealCardPlan[]> => {
-    const blocked = unresolvedSuggestions(slots, today);
-    if (blocked.length > 0) return blocked;
-    const plans = commitPayload(slots, today);
-    if (plans.length === 0) return [];
+  const save = useCallback(async (): Promise<SaveResult> => {
+    const ideas = unresolvedSuggestions(slots, today);
+    const nameless = ideas.filter((p) => ideaKey(p) === '');
+    if (nameless.length > 0)
+      return { blocked: nameless, added: 0, saved: false };
+
     setSaving(true);
     try {
-      await axios.post('/plans/weekly-commit', {
-        startDate: editable.start,
-        endDate: editable.end,
-        plans,
+      // Each distinct idea becomes one dish; different ideas in parallel
+      const groups = new Map<string, MealCardPlan[]>();
+      for (const p of ideas) {
+        groups.set(ideaKey(p), [...(groups.get(ideaKey(p)) ?? []), p]);
+      }
+      const outcomes = await Promise.all(
+        Array.from(groups, async ([key, group]) => {
+          try {
+            return { key, dish: await addIdea(group) };
+          } catch {
+            return { key, dish: null };
+          }
+        }),
+      );
+      const dishes = new Map<string, SavedIdea>();
+      for (const o of outcomes) if (o.dish) dishes.set(o.key, o.dish);
+      const failed = outcomes.length - dishes.size;
+
+      const isIdea = new Set(ideas.map(slotKey));
+      const resolved = slots.map((p) => {
+        const dish = isIdea.has(slotKey(p)) && dishes.get(ideaKey(p));
+        return dish ? withSavedIdea(p, dish) : p;
       });
-      setSaved(slots);
-    } catch {
-      onError.current('Failed to save your week');
+      if (dishes.size > 0) setSlots(resolved);
+      if (failed > 0) {
+        // No half-saved week: the added ones stay converted for the retry
+        onError.current(couldNotAdd(failed));
+        return { blocked: [], added: dishes.size, saved: false };
+      }
+
+      const plans = commitPayload(resolved, today);
+      if (plans.length === 0)
+        return { blocked: [], added: dishes.size, saved: false };
+      try {
+        await axios.post('/plans/weekly-commit', {
+          startDate: editable.start,
+          endDate: editable.end,
+          plans,
+        });
+        setSaved(resolved);
+        return { blocked: [], added: dishes.size, saved: true };
+      } catch {
+        onError.current('Failed to save your week');
+        return { blocked: [], added: dishes.size, saved: false };
+      }
     } finally {
       setSaving(false);
     }
-    return [];
   }, [editable, slots, today]);
 
   const setSynced: Dispatch<SetStateAction<MealCardPlan[]>> = useCallback(

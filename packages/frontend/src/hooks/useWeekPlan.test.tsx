@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import axios from '../utils/axios';
-import { useWeekPlan } from './useWeekPlan';
+import { useWeekPlan, type SaveResult, type WeekPlan } from './useWeekPlan';
+import type { MealCardPlan } from '../types/plan';
 import { datesInRange, displayRange } from '../utils/week';
 
 jest.mock('../utils/axios', () => ({
@@ -33,11 +34,17 @@ const draftFor = (dates: string[]) =>
     })),
   );
 
+/** POST /meals/me/save-ai: ids 901, 902, … per call unless a test overrides it */
+const saveAi: jest.Mock = jest.fn(async (body: any) => ({
+  data: { id: 900 + saveAi.mock.calls.length, name: body.name, imageUrl: '' },
+}));
+
 const serve = (saved: unknown[], preview: unknown[] = []) => {
   mockedAxios.get.mockResolvedValue({ data: saved });
   mockedAxios.post.mockImplementation(async (url: string, body?: any) => {
     if (url === '/plans/weekly-preview')
       return { data: { draftPlans: preview } };
+    if (url === '/meals/me/save-ai') return saveAi(body);
     if (url === '/plans/replace-meal')
       return { data: { mealId: 999, mealName: 'Swapped' } };
     return { data: {} };
@@ -51,7 +58,12 @@ const setup = async (today = THU) => {
   return { ...hook, onError };
 };
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  saveAi.mockImplementation(async (body: any) => ({
+    data: { id: 900 + saveAi.mock.calls.length, name: body.name, imageUrl: '' },
+  }));
+});
 
 test('no saved rows → previews Thu–Sun with days 4, status draft', async () => {
   serve([], draftFor(['2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20']));
@@ -123,11 +135,11 @@ test('save posts all editable slots and no past ones', async () => {
     (p) => p.date === '2026-12-18' && p.typeId === 2,
   )!;
   await act(() => result.current.shuffle(friLunch));
-  let blocked: unknown[] = [];
+  let res!: SaveResult;
   await act(async () => {
-    blocked = await result.current.save();
+    res = await result.current.save();
   });
-  expect(blocked).toEqual([]);
+  expect(res).toEqual({ blocked: [], added: 0, saved: true });
   const commit = mockedAxios.post.mock.calls.find(
     ([url]) => url === '/plans/weekly-commit',
   )!;
@@ -150,29 +162,193 @@ test('save posts all editable slots and no past ones', async () => {
   expect(result.current.status).toBe('planned');
 });
 
-test('save blocked by unresolved AI suggestion', async () => {
-  serve(fullWeek(THU));
-  const { result } = await setup();
-  const idea = {
-    date: '2026-12-19',
-    typeId: 3,
-    mealId: null,
-    isAiSuggestion: true,
-    mealName: 'Pho',
-  };
+type Idea = { date: string; typeId: number; name: string };
+const idea = ({ date, typeId, name }: Idea): MealCardPlan => ({
+  date,
+  typeId,
+  mealId: null,
+  isAiSuggestion: true,
+  mealName: name,
+  suggestionIngredients: ['rice'],
+});
+/** put AI ideas into the loaded week */
+const putIdeas = (result: { current: WeekPlan }, ideas: MealCardPlan[]) =>
   act(() =>
     result.current.setSlots((prev) =>
-      prev.map((p) => (p.date === idea.date && p.typeId === 3 ? idea : p)),
+      prev.map(
+        (p) =>
+          ideas.find((i) => i.date === p.date && i.typeId === p.typeId) ?? p,
+      ),
     ),
   );
-  let blocked: unknown[] = [];
+const saveAiCalls = () =>
+  mockedAxios.post.mock.calls
+    .filter(([url]) => url === '/meals/me/save-ai')
+    .map(([, body]) => body as { typeId: number; name: string });
+const commitPlans = () =>
+  (
+    mockedAxios.post.mock.calls.find(
+      ([url]) => url === '/plans/weekly-commit',
+    )?.[1] as { plans: { date: string; typeId: number; mealId: number }[] }
+  )?.plans;
+const slotAt = (result: { current: WeekPlan }, date: string, typeId: number) =>
+  result.current.slots.find((p) => p.date === date && p.typeId === typeId)!;
+
+test('save adds new ideas once per name, then commits them as your dishes', async () => {
+  serve(fullWeek(THU));
+  const { result } = await setup();
+  putIdeas(result, [
+    idea({ date: '2026-12-19', typeId: 3, name: 'Pho' }),
+    idea({ date: '2026-12-20', typeId: 3, name: ' pho ' }),
+    idea({ date: '2026-12-19', typeId: 2, name: 'Congee' }),
+  ]);
+  let res!: SaveResult;
   await act(async () => {
-    blocked = await result.current.save();
+    res = await result.current.save();
   });
-  expect(blocked).toEqual([idea]);
   expect(
-    mockedAxios.post.mock.calls.some(([url]) => url === '/plans/weekly-commit'),
-  ).toBe(false);
+    saveAiCalls()
+      .map((b) => b.name)
+      .sort(),
+  ).toEqual(['Congee', 'Pho']);
+  expect(res).toEqual({ blocked: [], added: 2, saved: true });
+  const pho = slotAt(result, '2026-12-19', 3).mealId;
+  const congee = slotAt(result, '2026-12-19', 2).mealId;
+  expect(pho).toBeGreaterThan(900);
+  expect(congee).toBeGreaterThan(900);
+  expect(pho).not.toBe(congee);
+  expect(commitPlans()).toEqual(
+    expect.arrayContaining([
+      { date: '2026-12-19', typeId: 3, mealId: pho },
+      { date: '2026-12-20', typeId: 3, mealId: pho },
+      { date: '2026-12-19', typeId: 2, mealId: congee },
+    ]),
+  );
+  for (const [d, t] of [
+    ['2026-12-19', 3],
+    ['2026-12-20', 3],
+    ['2026-12-19', 2],
+  ] as const) {
+    expect(slotAt(result, d, t)).toMatchObject({
+      isOwnMeal: true,
+      isAiSuggestion: false,
+    });
+  }
+  expect(result.current.status).toBe('planned');
+});
+
+test('one name across two meal types makes sequential calls and one dish', async () => {
+  serve(fullWeek(THU));
+  const { result } = await setup();
+  putIdeas(result, [
+    idea({ date: '2026-12-19', typeId: 2, name: 'Pho' }),
+    idea({ date: '2026-12-19', typeId: 3, name: 'Pho' }),
+  ]);
+  let release!: () => void;
+  saveAi.mockImplementationOnce(
+    (body: any) =>
+      new Promise((resolve) => {
+        release = () =>
+          resolve({ data: { id: 950, name: body.name, imageUrl: '' } });
+      }),
+  );
+  saveAi.mockImplementationOnce(async (body: any) => ({
+    data: { id: 950, name: body.name, imageUrl: '' },
+  }));
+  let res!: SaveResult;
+  let pending!: Promise<void>;
+  act(() => {
+    pending = result.current.save().then((r) => {
+      res = r;
+    });
+  });
+  await waitFor(() => expect(saveAiCalls()).toHaveLength(1));
+  expect(saveAiCalls()[0].typeId).toBe(2);
+  await act(async () => {
+    release();
+    await pending;
+  });
+  expect(saveAiCalls().map((b) => b.typeId)).toEqual([2, 3]);
+  expect(res.added).toBe(1);
+  expect(slotAt(result, '2026-12-19', 2).mealId).toBe(950);
+  expect(slotAt(result, '2026-12-19', 3).mealId).toBe(950);
+});
+
+test('a failed add commits nothing and keeps the added ones converted', async () => {
+  serve(fullWeek(THU));
+  const { result, onError } = await setup();
+  putIdeas(result, [
+    idea({ date: '2026-12-19', typeId: 3, name: 'Pho' }),
+    idea({ date: '2026-12-19', typeId: 2, name: 'Congee' }),
+  ]);
+  saveAi.mockImplementation(async (body: any) => {
+    if (body.name === 'Pho') throw new Error('down');
+    return { data: { id: 960, name: body.name, imageUrl: '' } };
+  });
+  let res!: SaveResult;
+  await act(async () => {
+    res = await result.current.save();
+  });
+  expect(res).toEqual({ blocked: [], added: 1, saved: false });
+  expect(commitPlans()).toBeUndefined();
+  expect(onError).toHaveBeenCalledWith(
+    "Couldn't add 1 new idea to your dishes. Try saving again.",
+  );
+  expect(slotAt(result, '2026-12-19', 2)).toMatchObject({
+    mealId: 960,
+    isOwnMeal: true,
+  });
+  expect(slotAt(result, '2026-12-19', 3)).toMatchObject({
+    mealId: null,
+    isAiSuggestion: true,
+  });
+
+  // try again: only Pho is added this time, then the week saves
+  saveAi.mockImplementation(async (body: any) => ({
+    data: { id: 961, name: body.name, imageUrl: '' },
+  }));
+  const before = saveAiCalls().length;
+  await act(async () => {
+    res = await result.current.save();
+  });
+  expect(
+    saveAiCalls()
+      .slice(before)
+      .map((b) => b.name),
+  ).toEqual(['Pho']);
+  expect(res).toEqual({ blocked: [], added: 1, saved: true });
+  expect(commitPlans()).toEqual(
+    expect.arrayContaining([
+      { date: '2026-12-19', typeId: 3, mealId: 961 },
+      { date: '2026-12-19', typeId: 2, mealId: 960 },
+    ]),
+  );
+});
+
+test('ideas on past days are left alone', async () => {
+  serve(fullWeek(THU));
+  const { result } = await setup();
+  putIdeas(result, [idea({ date: '2026-12-16', typeId: 2, name: 'Old idea' })]);
+  let res!: SaveResult;
+  await act(async () => {
+    res = await result.current.save();
+  });
+  expect(saveAiCalls()).toHaveLength(0);
+  expect(res).toEqual({ blocked: [], added: 0, saved: true });
+});
+
+test('a nameless idea still blocks the save', async () => {
+  serve(fullWeek(THU));
+  const { result } = await setup();
+  const nameless = idea({ date: '2026-12-19', typeId: 3, name: '' });
+  putIdeas(result, [nameless]);
+  let res!: SaveResult;
+  await act(async () => {
+    res = await result.current.save();
+  });
+  expect(res).toEqual({ blocked: [nameless], added: 0, saved: false });
+  expect(saveAiCalls()).toHaveLength(0);
+  expect(commitPlans()).toBeUndefined();
 });
 
 test('setSynced changes slots and the saved snapshot together', async () => {
