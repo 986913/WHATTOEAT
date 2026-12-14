@@ -1,4 +1,4 @@
-import { planRowToSlot, withReplacedMeal } from './mealPlan';
+import { planRowToSlot, withReplacedMeal, withSavedIdea } from './mealPlan';
 import type { MealCardPlan } from '../types/plan';
 
 const slot: MealCardPlan = {
@@ -38,4 +38,28 @@ test('planRowToSlot reads isOwnMeal from the saved row', () => {
     planRowToSlot({ date: '2026-12-17', type: { id: 2 }, meal: null })
       .isOwnMeal,
   ).toBe(false);
+});
+
+test('withSavedIdea turns an idea into your own dish', () => {
+  const idea: MealCardPlan = {
+    date: '2026-12-19',
+    typeId: 3,
+    mealId: null,
+    isAiSuggestion: true,
+    mealName: 'Pho',
+    suggestionIngredients: ['rice noodles', 'beef'],
+  };
+  expect(withSavedIdea(idea, { id: 42, name: 'Pho', imageUrl: '' })).toEqual({
+    ...idea,
+    mealId: 42,
+    isAiSuggestion: false,
+    isOwnMeal: true,
+    mealImageUrl: undefined,
+    mealVideoUrl:
+      'https://www.youtube.com/results?search_query=how%20to%20cook%20Pho',
+    mealIngredients: [
+      { id: 0, name: 'rice noodles' },
+      { id: 1, name: 'beef' },
+    ],
+  });
 });
