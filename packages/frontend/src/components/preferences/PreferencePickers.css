@@ -1,14 +1,63 @@
-.pref-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.pref-tile { border: 1.5px solid #eee; border-radius: 12px; padding: 11px 12px; display: flex; gap: 10px; align-items: flex-start; background: #fff; text-align: left; cursor: pointer; font: inherit; color: inherit; }
-.pref-tile.sel { border-color: #EE6A3A; background: #FFF4EE; }
-.pref-tile-em { font-size: 20px; line-height: 1; }
-.pref-tile b { font-size: 13.5px; display: block; }
-.pref-tile small { font-size: 11px; color: #8a8a8a; display: block; }
+/* Choices: pencil until chosen; chosen = ink text + ink border. No fills. */
+.pref-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+.pref-tile {
+  display: block;
+  padding: var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-1);
+  background: none;
+  text-align: left;
+  font: inherit;
+  color: var(--pencil);
+  cursor: pointer;
+}
+.pref-tile b {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+}
+.pref-tile small {
+  display: block;
+  font-size: 12px;
+}
+.pref-tile.sel {
+  border: 1.5px solid var(--ink);
+  color: var(--ink);
+}
 
-.pref-seg { display: flex; flex-wrap: wrap; gap: 6px; }
-.pref-seg-item { border: 1.5px solid #eee; border-radius: 9px; padding: 6px 10px; font-size: 12px; background: #fff; cursor: pointer; color: inherit; }
-.pref-seg-item.sel { border-color: #EE6A3A; background: #FFF4EE; color: #C94E20; font-weight: 600; }
-
-.pref-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-.pref-chip { border: 1.5px solid #e6e6e6; border-radius: 999px; padding: 6px 12px; font-size: 13px; background: #fff; cursor: pointer; color: inherit; }
-.pref-chip.sel { border-color: #EE6A3A; background: #FFF4EE; color: #C94E20; font-weight: 600; }
+.pref-seg,
+.pref-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.pref-chips {
+  margin-bottom: var(--space-3);
+}
+.pref-seg-item,
+.pref-chip {
+  padding: 6px var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-1);
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--pencil);
+  cursor: pointer;
+}
+.pref-seg-item.sel,
+.pref-chip.sel {
+  border: 1.5px solid var(--ink);
+  color: var(--ink);
+  font-weight: 600;
+}
+.pref-tile:focus-visible,
+.pref-seg-item:focus-visible,
+.pref-chip:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}

@@ -18,8 +18,20 @@ const mockedAxios = axios as jest.Mocked<typeof axios>;
 
 const options: api.PreferenceOptions = {
   dietTypes: [
-    { value: 'none', emoji: '🍽️', label: 'No restrictions', caption: 'Show me everything', excludedTags: [] },
-    { value: 'vegetarian', emoji: '🥗', label: 'Vegetarian', caption: 'No meat, poultry or seafood', excludedTags: [] },
+    {
+      value: 'none',
+      emoji: '🍽️',
+      label: 'No restrictions',
+      caption: 'Show me everything',
+      excludedTags: [],
+    },
+    {
+      value: 'vegetarian',
+      emoji: '🥗',
+      label: 'Vegetarian',
+      caption: 'No meat, poultry or seafood',
+      excludedTags: [],
+    },
   ],
   tags: [{ value: 'nuts', emoji: '🥜', label: 'Nuts' }],
 };
@@ -87,7 +99,7 @@ test('Skip for now saves defaults with completeOnboarding and navigates to Today
   setStore(null);
   mockedApi.savePreferences.mockResolvedValue(saved);
   renderPage();
-  expect(screen.getByText('Hi ming 👋 How do you eat?')).toBeInTheDocument();
+  expect(screen.getByText('Hi ming. How do you eat?')).toBeInTheDocument();
   userEvent.click(screen.getByText('Skip for now'));
   await waitFor(() =>
     expect(mockedApi.savePreferences).toHaveBeenCalledWith(
@@ -95,7 +107,9 @@ test('Skip for now saves defaults with completeOnboarding and navigates to Today
       true,
     ),
   );
-  expect(await screen.findByText('Today page {"syncCount":3}')).toBeInTheDocument();
+  expect(
+    await screen.findByText('Today page {"syncCount":3}'),
+  ).toBeInTheDocument();
 });
 
 test('Start planning saves the draft (Vegetarian + Nuts)', async () => {
@@ -103,10 +117,10 @@ test('Start planning saves the draft (Vegetarian + Nuts)', async () => {
   mockedApi.savePreferences.mockResolvedValue(saved);
   renderPage();
   userEvent.click(screen.getByText('Vegetarian'));
-  userEvent.click(screen.getByText('Next →'));
+  userEvent.click(screen.getByText('Continue'));
   expect(screen.getByText('Step 2 of 2')).toBeInTheDocument();
   userEvent.click(screen.getByText(/Nuts/));
-  userEvent.click(screen.getByText('Start planning 🎲'));
+  userEvent.click(screen.getByText('Start planning'));
   await waitFor(() =>
     expect(mockedApi.savePreferences).toHaveBeenCalledWith(
       { dietType: 'vegetarian', avoidTags: ['nuts'] },
@@ -124,7 +138,7 @@ test('shows the no-match warning when a type has 0 meals', async () => {
     byType: { 1: 0, 2: 2, 3: 2 },
   });
   renderPage();
-  userEvent.click(screen.getByText('Next →'));
+  userEvent.click(screen.getByText('Continue'));
   await act(async () => {
     jest.advanceTimersByTime(300);
   });
@@ -136,4 +150,14 @@ test('shows the no-match warning when a type has 0 meals', async () => {
       'No breakfast meals match — you can add your own dishes later.',
     ),
   ).toBeInTheDocument();
+});
+
+test('step 1 uses the new wordmark, no emoji, and one accent action', () => {
+  setStore(null);
+  const { container } = renderPage();
+  expect(screen.getByLabelText('MealDice')).toBeInTheDocument();
+  expect(container).not.toHaveTextContent(/🎲|👋|🥗|🍽️/);
+  const primaries = container.querySelectorAll('.btn-primary-ink');
+  expect(primaries).toHaveLength(1);
+  expect(primaries[0]).toHaveTextContent('Continue');
 });

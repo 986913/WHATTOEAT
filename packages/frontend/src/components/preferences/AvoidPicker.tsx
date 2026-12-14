@@ -12,7 +12,9 @@ export default function AvoidPicker({
 }) {
   const toggleTag = (t: FoodTag) =>
     onTagsChange(
-      avoidTags.includes(t) ? avoidTags.filter((x) => x !== t) : [...avoidTags, t],
+      avoidTags.includes(t)
+        ? avoidTags.filter((x) => x !== t)
+        : [...avoidTags, t],
     );
 
   return (
@@ -27,8 +29,7 @@ export default function AvoidPicker({
             className={`pref-chip${sel ? ' sel' : ''}`}
             onClick={() => toggleTag(t.value)}
           >
-            {t.emoji} {t.label}
-            {sel ? ' ✓' : ''}
+            {t.label}
           </button>
         );
       })}
