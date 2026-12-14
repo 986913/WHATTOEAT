@@ -58,7 +58,7 @@
 
 /* ── mobile: one day per section ── */
 .wg-day + .wg-day {
-  margin-top: var(--space-6);
+  margin-top: var(--space-5);
 }
 .wg-day.is-past {
   display: none;
@@ -78,8 +78,5 @@
 .wg-day-meals {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
-}
-.wg-day-meals .wg-type-label {
-  margin-bottom: var(--space-1);
+  gap: var(--space-3);
 }

@@ -37,7 +37,7 @@ export default function WeekGrid({
       ? dates.findIndex((d, i) => i > 0 && dayjs(d).day() === 1)
       : -1;
 
-  const tile = (date: string, typeId: number, size: 'grid' | 'large') => {
+  const tile = (date: string, typeId: number, size: 'grid' | 'row') => {
     const plan = byKey.get(slotKey({ date, typeId })) ?? {
       date,
       typeId,
@@ -50,6 +50,7 @@ export default function WeekGrid({
         key={key}
         plan={plan}
         size={size}
+        label={size === 'row' ? getMealType(typeId).label : undefined}
         dimmed={past}
         dirty={dirtyKeys.has(key)}
         busy={busyKeys.has(key)}
@@ -79,14 +80,7 @@ export default function WeekGrid({
               {date === today && <span className='wg-today-tag'> · today</span>}
             </h2>
             <div className='wg-day-meals'>
-              {TYPES.map((typeId) => (
-                <div key={typeId}>
-                  <div className='wg-type-label'>
-                    {getMealType(typeId).label}
-                  </div>
-                  {tile(date, typeId, 'large')}
-                </div>
-              ))}
+              {TYPES.map((typeId) => tile(date, typeId, 'row'))}
             </div>
           </section>
         ))}

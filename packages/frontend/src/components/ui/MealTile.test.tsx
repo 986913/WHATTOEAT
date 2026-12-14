@@ -74,3 +74,27 @@ test('onShuffle renders a shuffle control that does not open the tile', () => {
   expect(onShuffle).toHaveBeenCalledTimes(1);
   expect(onOpen).not.toHaveBeenCalled();
 });
+
+test('row tile: type label and name in one tappable line, shuffle always shown', () => {
+  const onShuffle = jest.fn();
+  const { container } = render(
+    <MealTile
+      plan={plan}
+      size='row'
+      label='Lunch'
+      onOpen={() => {}}
+      onShuffle={onShuffle}
+    />,
+  );
+  expect(container.firstChild).toHaveClass('tile--row');
+  expect(
+    screen.getByRole('button', { name: /Lunch.*Braised shrimp/ }),
+  ).toBeInTheDocument();
+  const shuffle = screen.getByRole('button', {
+    name: 'Shuffle Braised shrimp',
+  });
+  // not the hover-only overlay, which is hidden on touch screens
+  expect(shuffle).toHaveClass('tile-shuffle--inline');
+  fireEvent.click(shuffle);
+  expect(onShuffle).toHaveBeenCalledTimes(1);
+});

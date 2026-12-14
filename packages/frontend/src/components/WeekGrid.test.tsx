@@ -2,6 +2,12 @@ import { render, screen } from '@testing-library/react';
 import WeekGrid from './WeekGrid';
 import type { MealCardPlan } from '../types/plan';
 
+let mockMobile = false;
+jest.mock('../hooks/useIsMobile', () => ({ useIsMobile: () => mockMobile }));
+afterEach(() => {
+  mockMobile = false;
+});
+
 const slotsFor = (dates: string[]): MealCardPlan[] =>
   dates.flatMap((date, d) =>
     [1, 2, 3].map((typeId) => ({
@@ -77,4 +83,14 @@ test('a 9-day weekend range marks where next week starts', () => {
   ];
   const { container } = renderGrid(dates);
   expect(container.querySelector('.wg-week-break')).toHaveTextContent('Mon 21');
+});
+
+test('on a phone each meal is a compact row labelled with its type', () => {
+  mockMobile = true;
+  const { container } = renderGrid(THU_SUN);
+  expect(container.querySelectorAll('.tile--row')).toHaveLength(12);
+  expect(container.querySelectorAll('.tile--large')).toHaveLength(0);
+  expect(
+    screen.getByRole('button', { name: /Dinner.*Meal 2026-12-18 3/ }),
+  ).toBeInTheDocument();
 });

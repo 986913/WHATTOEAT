@@ -6,7 +6,10 @@ export const PLACEHOLDER_IMG =
 
 interface MealTileProps {
   plan: MealCardPlan;
-  size: 'grid' | 'large';
+  /** row = compact phone week list: thumbnail beside label and name */
+  size: 'grid' | 'large' | 'row';
+  /** meal type shown inside a row tile ("Lunch") */
+  label?: string;
   /** past day — quietest layer, read-only */
   dimmed?: boolean;
   /** changed since the last save */
@@ -21,6 +24,7 @@ interface MealTileProps {
 export default function MealTile({
   plan,
   size,
+  label,
   dimmed,
   dirty,
   busy,
@@ -35,23 +39,35 @@ export default function MealTile({
   ]
     .filter(Boolean)
     .join(' ');
+  const row = size === 'row';
 
   if (plan.isSkeleton) {
     return (
       <div className={cls} aria-busy='true'>
-        <div className='tile-photo tile-photo--blank' />
+        <div className='tile-open'>
+          <div className='tile-photo tile-photo--blank' />
+          {row && label && (
+            <span className='tile-text'>
+              <span className='tile-label'>{label}</span>
+            </span>
+          )}
+        </div>
       </div>
     );
   }
 
   const empty = plan.mealId === null && !plan.isAiSuggestion;
+  const emptyText = plan.noMatch
+    ? 'No dish fits your preferences'
+    : 'Not planned';
+  const caption = plan.isAiSuggestion && (
+    <span className='tile-caption'>New idea</span>
+  );
   const body = (
     <>
       {empty ? (
         <div className='tile-photo tile-photo--blank'>
-          <span className='tile-empty-text'>
-            {plan.noMatch ? 'No dish fits your preferences' : 'Not planned'}
-          </span>
+          {!row && <span className='tile-empty-text'>{emptyText}</span>}
         </div>
       ) : (
         <img
@@ -61,8 +77,20 @@ export default function MealTile({
           loading='lazy'
         />
       )}
-      {!empty && <span className='tile-name'>{plan.mealName}</span>}
-      {plan.isAiSuggestion && <span className='tile-caption'>New idea</span>}
+      {row ? (
+        <span className='tile-text'>
+          {label && <span className='tile-label'>{label}</span>}
+          <span className={`tile-name${empty ? ' is-empty' : ''}`}>
+            {empty ? emptyText : plan.mealName}
+          </span>
+          {caption}
+        </span>
+      ) : (
+        <>
+          {!empty && <span className='tile-name'>{plan.mealName}</span>}
+          {caption}
+        </>
+      )}
     </>
   );
 
@@ -79,7 +107,7 @@ export default function MealTile({
       {onShuffle && (
         <button
           type='button'
-          className='tile-shuffle'
+          className={`tile-shuffle${row ? ' tile-shuffle--inline' : ''}`}
           aria-label={`Shuffle ${plan.mealName ?? 'this meal'}`}
           onClick={onShuffle}
         >
