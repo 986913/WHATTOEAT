@@ -1,30 +1,13 @@
-import '../styles/components/MealCard.css';
-import { useState } from 'react';
-import { Spinner } from 'react-bootstrap';
-import { Link } from 'react-router-dom';
+import "../styles/components/MealCard.css";
+import { useState } from "react";
+import { Spinner } from "react-bootstrap";
+import { Link } from "react-router-dom";
 
-export type Ingredient = { id: number; name: string };
-
-export type MealCardPlan = {
-  date: string;
-  typeId: number;
-  mealId: number | null; // null = AI-suggested new meal
-  mealName?: string;
-  mealVideoUrl?: string;
-  mealImageUrl?: string;
-  mealIngredients?: Ingredient[];
-  isOwnMeal?: boolean;
-  /** true = no meal of this type fits the user's preferences */
-  noMatch?: boolean;
-  // AI fields
-  isAiSuggestion?: boolean; // true = new meal not in library (Option C card)
-  reason?: string; // AI's reason for picking this meal
-  suggestionIngredients?: string[]; // ingredient names for new AI meals
-  isSkeleton?: boolean; // true = placeholder during streaming
-};
+import type { MealCardPlan } from "../types/plan";
+export type { Ingredient, MealCardPlan } from "../types/plan";
 
 const PLACEHOLDER_IMG =
-  'https://thetac.tech/wp-content/uploads/2024/09/placeholder-288.png';
+  "https://thetac.tech/wp-content/uploads/2024/09/placeholder-288.png";
 
 interface MealCardProps {
   plan: MealCardPlan;
@@ -70,16 +53,16 @@ export default function MealCard({
   if (plan.isSkeleton) {
     return (
       <div
-        className={`mc-card mc-card-skeleton${compact ? ' mc-card-compact' : ''}`}
+        className={`mc-card mc-card-skeleton${compact ? " mc-card-compact" : ""}`}
       >
-        <div className='mc-label'>
-          <span className='mc-label-icon'>{typeIcon}</span>
+        <div className="mc-label">
+          <span className="mc-label-icon">{typeIcon}</span>
           {typeLabel}
         </div>
-        <div className='mc-skeleton-image' />
-        <div className='mc-body'>
-          <div className='mc-skeleton-line' />
-          <div className='mc-skeleton-line mc-skeleton-line-short' />
+        <div className="mc-skeleton-image" />
+        <div className="mc-body">
+          <div className="mc-skeleton-line" />
+          <div className="mc-skeleton-line mc-skeleton-line-short" />
         </div>
       </div>
     );
@@ -88,21 +71,23 @@ export default function MealCard({
   // ── No-match variant (nothing fits the user's preferences) ──
   if (plan.noMatch) {
     return (
-      <div className={`mc-card mc-card-nomatch${compact ? ' mc-card-compact' : ''}`}>
-        <div className='mc-label'>
-          <span className='mc-label-icon'>{typeIcon}</span>
+      <div
+        className={`mc-card mc-card-nomatch${compact ? " mc-card-compact" : ""}`}
+      >
+        <div className="mc-label">
+          <span className="mc-label-icon">{typeIcon}</span>
           {typeLabel}
         </div>
-        <div className='mc-nomatch-area' aria-hidden='true'>
+        <div className="mc-nomatch-area" aria-hidden="true">
           🍽️
         </div>
-        <div className='mc-body'>
-          <div className='mc-nomatch-text'>
+        <div className="mc-body">
+          <div className="mc-nomatch-text">
             No meals match your preferences for {typeLabel.toLowerCase()}
           </div>
-          <div className='mc-nomatch-links'>
-            <Link to='/home/preferences'>Edit preferences</Link>
-            <Link to='/home/mymeals'>Add your own dish</Link>
+          <div className="mc-nomatch-links">
+            <Link to="/home/preferences">Edit preferences</Link>
+            <Link to="/home/mymeals">Add your own dish</Link>
           </div>
         </div>
       </div>
@@ -113,74 +98,77 @@ export default function MealCard({
   if (plan.isAiSuggestion) {
     return (
       <div
-        className={`mc-card mc-card-ai-suggestion${compact ? ' mc-card-compact' : ''}${isAttention ? ' mc-card-attention' : ''}`}
+        className={`mc-card mc-card-ai-suggestion${compact ? " mc-card-compact" : ""}${isAttention ? " mc-card-attention" : ""}`}
       >
-        <div className='mc-label'>
-          <span className='mc-label-icon'>{typeIcon}</span>
+        <div className="mc-label">
+          <span className="mc-label-icon">{typeIcon}</span>
           {typeLabel}
         </div>
         {plan.mealImageUrl ? (
-          <div className='mc-img-wrapper'>
-            {!imgLoaded && <div className='mc-img-placeholder' />}
+          <div className="mc-img-wrapper">
+            {!imgLoaded && <div className="mc-img-placeholder" />}
             <img
-              className='mc-image'
+              className="mc-image"
               src={plan.mealImageUrl}
               alt={plan.mealName}
-              loading='lazy'
-              decoding='async'
+              loading="lazy"
+              decoding="async"
               onLoad={() => setImgLoaded(true)}
             />
-            <span className='mc-ai-badge'>✨ AI Generated</span>
+            <span className="mc-ai-badge">✨ AI Generated</span>
           </div>
         ) : (
-          <div className='mc-ai-image-area'>
+          <div className="mc-ai-image-area">
             🤖
-            <span className='mc-ai-badge'>✨ AI Generated</span>
+            <span className="mc-ai-badge">✨ AI Generated</span>
           </div>
         )}
-        <div className='mc-body'>
-          <div className='mc-name'>{plan.mealName}</div>
-          {plan.reason && <div className='mc-reason'>"{plan.reason}"</div>}
+        <div className="mc-body">
+          <div className="mc-name">{plan.mealName}</div>
+          {plan.reason && <div className="mc-reason">"{plan.reason}"</div>}
           {plan.suggestionIngredients &&
             plan.suggestionIngredients.length > 0 && (
-              <div className='mc-suggestion-ingredients'>
+              <div className="mc-suggestion-ingredients">
                 {plan.suggestionIngredients.slice(0, 4).map((ing) => (
-                  <span key={ing} className='mc-suggestion-ingredient'>
+                  <span key={ing} className="mc-suggestion-ingredient">
                     {ing}
                   </span>
                 ))}
               </div>
             )}
           {isAttention && (
-            <div className='mc-attention-chip'>
-              <i className='fa-solid fa-circle-exclamation' />
+            <div className="mc-attention-chip">
+              <i className="fa-solid fa-circle-exclamation" />
               Save to library or swap meal to include in plan
             </div>
           )}
-          <div className='mc-actions'>
+          <div className="mc-actions">
             <a
-              className='mc-btn mc-btn-video'
-              href={`https://www.youtube.com/results?search_query=how+to+cook+${encodeURIComponent(plan.mealName ?? '')}`}
-              target='_blank'
-              rel='noreferrer'
+              className="mc-btn mc-btn-video"
+              href={`https://www.youtube.com/results?search_query=how+to+cook+${encodeURIComponent(plan.mealName ?? "")}`}
+              target="_blank"
+              rel="noreferrer"
             >
-              <i className='fa-solid fa-play'></i> Recipe
+              <i className="fa-solid fa-play"></i> Recipe
             </a>
             {onShuffle && (
               <button
-                className='mc-btn mc-btn-shuffle'
+                className="mc-btn mc-btn-shuffle"
                 disabled={isShuffling}
                 onClick={onShuffle}
               >
                 {isShuffling ? (
-                  <Spinner animation='border' size='sm' />
+                  <Spinner animation="border" size="sm" />
                 ) : (
-                  <><i className='fa-solid fa-wand-magic-sparkles'></i> Regenerate</>
+                  <>
+                    <i className="fa-solid fa-wand-magic-sparkles"></i>{" "}
+                    Regenerate
+                  </>
                 )}
               </button>
             )}
             <button
-              className='mc-btn-save-to-library'
+              className="mc-btn-save-to-library"
               disabled={!onSaveToLibrary || saving}
               onClick={async () => {
                 if (!onSaveToLibrary) return;
@@ -191,7 +179,7 @@ export default function MealCard({
             >
               {saving ? (
                 <>
-                  <Spinner animation='border' size='sm' /> Saving…
+                  <Spinner animation="border" size="sm" /> Saving…
                 </>
               ) : (
                 <>⭐ Add to My Meals</>
@@ -204,40 +192,40 @@ export default function MealCard({
   }
 
   // ── Regular card ──────────────────────────────────
-  let cardClass = 'mc-card';
-  if (compact) cardClass += ' mc-card-compact';
-  if (isShuffling) cardClass += ' mc-card-shuffling';
-  if (isRevealing) cardClass += ' mc-card-reveal';
-  if (isFlipped) cardClass += ' mc-card-flipped';
+  let cardClass = "mc-card";
+  if (compact) cardClass += " mc-card-compact";
+  if (isShuffling) cardClass += " mc-card-shuffling";
+  if (isRevealing) cardClass += " mc-card-reveal";
+  if (isFlipped) cardClass += " mc-card-flipped";
 
   return (
     <div className={cardClass}>
-      <div className='mc-label'>
-        <span className='mc-label-icon'>{typeIcon}</span>
+      <div className="mc-label">
+        <span className="mc-label-icon">{typeIcon}</span>
         {typeLabel}
       </div>
 
-      <div className='mc-flipper' onClick={onFlip}>
+      <div className="mc-flipper" onClick={onFlip}>
         {/* Front — image */}
-        <div className='mc-front'>
-          {!imgLoaded && <div className='mc-img-placeholder' />}
+        <div className="mc-front">
+          {!imgLoaded && <div className="mc-img-placeholder" />}
           <img
-            className='mc-image'
+            className="mc-image"
             src={plan.mealImageUrl || PLACEHOLDER_IMG}
             alt={plan.mealName}
-            loading='lazy'
-            decoding='async'
+            loading="lazy"
+            decoding="async"
             onLoad={() => setImgLoaded(true)}
           />
-          <div className='mc-flip-hint'>
-            <i className='fa-solid fa-list'></i> Ingredients
+          <div className="mc-flip-hint">
+            <i className="fa-solid fa-list"></i> Ingredients
           </div>
           {onHide && (
             <button
-              type='button'
-              className='mc-hide-btn'
-              title='Not for me'
-              aria-label='Not for me'
+              type="button"
+              className="mc-hide-btn"
+              title="Not for me"
+              aria-label="Not for me"
               disabled={isHiding}
               onClick={(e) => {
                 e.stopPropagation();
@@ -250,50 +238,50 @@ export default function MealCard({
         </div>
 
         {/* Back — ingredients */}
-        <div className='mc-back'>
-          <div className='mc-back-title'>
-            <i className='fa-solid fa-basket-shopping'></i> Ingredients
+        <div className="mc-back">
+          <div className="mc-back-title">
+            <i className="fa-solid fa-basket-shopping"></i> Ingredients
           </div>
-          <ul className='mc-ingredients'>
+          <ul className="mc-ingredients">
             {plan.mealIngredients && plan.mealIngredients.length > 0 ? (
               plan.mealIngredients.map((ing) => (
                 <li key={ing.id}>{ing.name}</li>
               ))
             ) : (
-              <li className='mc-no-ing'>No ingredients listed</li>
+              <li className="mc-no-ing">No ingredients listed</li>
             )}
           </ul>
-          <div className='mc-back-hint'>Tap to flip back</div>
+          <div className="mc-back-hint">Tap to flip back</div>
         </div>
       </div>
 
-      <div className='mc-body'>
-        <div className='mc-name'>
+      <div className="mc-body">
+        <div className="mc-name">
           {plan.mealName}
-          {plan.isOwnMeal && <span className='mc-own-badge'> My Meal</span>}
+          {plan.isOwnMeal && <span className="mc-own-badge"> My Meal</span>}
         </div>
-        {plan.reason && <div className='mc-reason'>"{plan.reason}"</div>}
+        {plan.reason && <div className="mc-reason">"{plan.reason}"</div>}
 
-        <div className='mc-actions'>
+        <div className="mc-actions">
           {plan.mealVideoUrl && onVideo && (
             <button
-              className='mc-btn mc-btn-video'
+              className="mc-btn mc-btn-video"
               onClick={() => onVideo(plan.mealVideoUrl!)}
             >
-              <i className='fa-solid fa-play'></i> Video
+              <i className="fa-solid fa-play"></i> Video
             </button>
           )}
           {onShuffle && (
             <button
-              className='mc-btn mc-btn-shuffle'
+              className="mc-btn mc-btn-shuffle"
               disabled={isShuffling}
               onClick={onShuffle}
             >
               {isShuffling ? (
-                <Spinner animation='border' size='sm' />
+                <Spinner animation="border" size="sm" />
               ) : (
                 <>
-                  <i className='fa-solid fa-shuffle'></i> Shuffle
+                  <i className="fa-solid fa-shuffle"></i> Shuffle
                 </>
               )}
             </button>

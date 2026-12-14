@@ -1,6 +1,6 @@
 import '../styles/components/GroceryListModal.css';
 import { useState } from 'react';
-import type { MealCardPlan } from './MealCard';
+import type { MealCardPlan } from '../types/plan';
 
 const TYPE_LABELS: Record<number, string> = {
   1: 'Breakfast',
