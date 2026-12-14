@@ -4,7 +4,7 @@ import '../../styles/components/meal.css';
 import type { MealCardPlan } from '../../types/plan';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import Button from './Button';
-import { PLACEHOLDER_IMG } from './MealTile';
+import DishPhoto from './DishPhoto';
 
 interface MealDetailProps {
   plan: MealCardPlan | null;
@@ -51,10 +51,10 @@ export default function MealDetail({
       <Offcanvas.Header closeButton />
       <Offcanvas.Body>
         {(plan.mealImageUrl || !plan.isAiSuggestion) && (
-          <img
+          <DishPhoto
             className='md-photo'
-            src={plan.mealImageUrl || PLACEHOLDER_IMG}
-            alt=''
+            url={plan.mealImageUrl}
+            name={plan.mealName ?? ''}
           />
         )}
         <h2 id='meal-detail-title' className='md-name'>

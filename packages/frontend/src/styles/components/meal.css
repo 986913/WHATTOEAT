@@ -152,6 +152,30 @@ button.tile-open:focus-visible {
   }
 }
 
+/* ── DishPhoto: no photo → the dish's first letter on paper ── */
+.dish-letter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  color: var(--pencil);
+  font-family: var(--font-display);
+  font-size: var(--letter-size, 28px);
+  font-weight: 600;
+  line-height: 1;
+}
+.tile--grid {
+  --letter-size: 32px;
+}
+.tile--large,
+.md-photo {
+  --letter-size: 64px;
+}
+.tile--row {
+  --letter-size: 24px;
+}
+
 /* ── MealDetail drawer ── */
 .meal-detail.offcanvas {
   background: var(--surface);

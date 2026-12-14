@@ -98,3 +98,11 @@ test('row tile: type label and name in one tappable line, shuffle always shown',
   fireEvent.click(shuffle);
   expect(onShuffle).toHaveBeenCalledTimes(1);
 });
+
+test('a meal without a photo shows its letter, not a stock image', () => {
+  const { container } = render(
+    <MealTile plan={{ ...plan, mealImageUrl: undefined }} size='grid' />,
+  );
+  expect(container.querySelector('img[src*="placeholder-288"]')).toBeNull();
+  expect(container.querySelectorAll('.dish-letter')).toHaveLength(1);
+});

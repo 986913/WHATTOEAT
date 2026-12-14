@@ -1,8 +1,6 @@
 import '../../styles/components/meal.css';
 import type { MealCardPlan } from '../../types/plan';
-
-export const PLACEHOLDER_IMG =
-  'https://thetac.tech/wp-content/uploads/2024/09/placeholder-288.png';
+import DishPhoto from './DishPhoto';
 
 interface MealTileProps {
   plan: MealCardPlan;
@@ -70,11 +68,10 @@ export default function MealTile({
           {!row && <span className='tile-empty-text'>{emptyText}</span>}
         </div>
       ) : (
-        <img
+        <DishPhoto
           className='tile-photo'
-          src={plan.mealImageUrl || PLACEHOLDER_IMG}
-          alt=''
-          loading='lazy'
+          url={plan.mealImageUrl}
+          name={plan.mealName ?? ''}
         />
       )}
       {row ? (
