@@ -44,6 +44,15 @@ export class WeeklyPreviewDTO {
 //   }[];
 // }
 export class WeeklyCommitDTO {
+  /** optional range to replace; widens (never narrows) the dates in `plans` */
+  @IsOptional()
+  @IsDateString({}, { message: 'startDate must be YYYY-MM-DD' })
+  startDate?: string;
+
+  @IsOptional()
+  @IsDateString({}, { message: 'endDate must be YYYY-MM-DD' })
+  endDate?: string;
+
   @IsArray()
   @ArrayNotEmpty({ message: 'plans must be a non-empty array' })
   @ValidateNested({ each: true })

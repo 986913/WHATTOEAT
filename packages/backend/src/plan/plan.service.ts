@@ -556,6 +556,9 @@ export class PlanService {
      * 2. Resolve date range
      ========================= */
       const dates = plans.map((p) => p.date).sort();
+      if (dto.startDate) dates.push(dto.startDate);
+      if (dto.endDate) dates.push(dto.endDate);
+      dates.sort();
       const startDate = dates[0];
       const endDate = dates[dates.length - 1];
 
