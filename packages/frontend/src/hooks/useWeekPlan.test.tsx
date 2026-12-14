@@ -112,7 +112,7 @@ test('save posts all editable slots and no past ones', async () => {
   )!;
   const plans = (commit[1] as { plans: { date: string }[] }).plans;
   expect(plans).toHaveLength(12);
-  expect([...new Set(plans.map((p) => p.date))]).toEqual([
+  expect(Array.from(new Set(plans.map((p) => p.date)))).toEqual([
     '2026-12-17',
     '2026-12-18',
     '2026-12-19',
