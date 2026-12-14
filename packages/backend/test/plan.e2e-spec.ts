@@ -106,7 +106,33 @@ describe('PlanController (e2e)', () => {
       expect(mockPlanService.generateWeeklyPreview).toHaveBeenCalledWith(
         1,
         '2026-03-16',
+        undefined,
       );
+    });
+
+    it('passes days through to the service', async () => {
+      mockPlanService.generateWeeklyPreview.mockResolvedValue({
+        draftPlans: [],
+        total: 0,
+      });
+
+      await request(app.getHttpServer())
+        .post('/api/v1/plans/weekly-preview')
+        .send({ startDate: '2026-03-19', days: 9 })
+        .expect(201);
+
+      expect(mockPlanService.generateWeeklyPreview).toHaveBeenCalledWith(
+        1,
+        '2026-03-19',
+        9,
+      );
+    });
+
+    it('rejects more than 14 days', async () => {
+      await request(app.getHttpServer())
+        .post('/api/v1/plans/weekly-preview')
+        .send({ startDate: '2026-03-19', days: 15 })
+        .expect(400);
     });
   });
 
