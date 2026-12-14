@@ -180,6 +180,21 @@ describe('PlanService', () => {
       }
     });
 
+    it('returns days x 3 slots when days is given', async () => {
+      userRepo.findOne.mockResolvedValue(makeUser());
+      mealRepo.createQueryBuilder.mockReturnValue(
+        createMockQueryBuilder([makeMeal({ id: 1 })]),
+      );
+      const result = await service.generateWeeklyPreview(1, '2026-12-17', 4);
+      expect(result.draftPlans).toHaveLength(12);
+      expect([...new Set(result.draftPlans.map((p) => p.date))]).toEqual([
+        '2026-12-17',
+        '2026-12-18',
+        '2026-12-19',
+        '2026-12-20',
+      ]);
+    });
+
     it('should throw BadRequestException if user not found', async () => {
       userRepo.findOne.mockResolvedValue(null);
 

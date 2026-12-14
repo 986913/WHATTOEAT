@@ -96,6 +96,7 @@ export class PlanController {
     return this.planService.generateWeeklyPreview(
       req.user.userID ?? dto.userId,
       dto.startDate,
+      dto.days,
     );
   }
 

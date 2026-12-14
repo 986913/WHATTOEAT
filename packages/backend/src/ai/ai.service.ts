@@ -254,6 +254,7 @@ export class AiService {
     userId: number,
     preference: string,
     startDate?: string,
+    days = 7,
   ): Promise<string> {
     const taskId = uuidv4();
 
@@ -267,11 +268,15 @@ export class AiService {
     await this.redisPubSub.setTaskStatus(taskId, 'running');
 
     // Fire and forget — SSE client subscribes separately via GET /ai/stream
-    void this.runGeneration(taskId, userId, preference, startDate).finally(
-      () => {
-        void this.redisPubSub.releaseUserLock(userId);
-      },
-    );
+    void this.runGeneration(
+      taskId,
+      userId,
+      preference,
+      startDate,
+      days,
+    ).finally(() => {
+      void this.redisPubSub.releaseUserLock(userId);
+    });
 
     return taskId;
   }
@@ -281,6 +286,7 @@ export class AiService {
     userId: number,
     preference: string,
     startDate?: string,
+    days = 7,
   ): Promise<void> {
     const channel = `ai:task:${taskId}`;
     console.log(
@@ -292,12 +298,12 @@ export class AiService {
       const { mealPoolLines, fullMealsByType } =
         await this.buildMealPool(userId);
 
-      // 2. Build 7 dates starting from startDate (or today)
+      // 2. Build `days` dates starting from startDate (or today)
       if (startDate && !dayjs(startDate).isValid()) {
         throw new BadRequestException('Invalid startDate format');
       }
       const start = startDate ? dayjs(startDate) : dayjs();
-      const dates = Array.from({ length: 7 }, (_, i) =>
+      const dates = Array.from({ length: days }, (_, i) =>
         start.add(i, 'day').format('YYYY-MM-DD'),
       );
 
@@ -312,7 +318,8 @@ export class AiService {
       // Prefilling forces Claude to start with '{', suppressing any preamble text
       const stream = this.anthropic.messages.stream({
         model: 'claude-haiku-4-5-20251001',
-        max_tokens: 4096,
+        // ~4096 tokens covers 7 days; scale up for longer ranges
+        max_tokens: Math.max(4096, Math.ceil((4096 * days) / 7)),
         system: systemPrompt,
         messages: [
           { role: 'user', content: userPrompt },

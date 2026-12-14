@@ -12,6 +12,7 @@ import { Observable, Subject, interval } from 'rxjs';
 import { map, takeUntil } from 'rxjs/operators';
 import { JwtAuthenticationGuard } from 'src/guards/jwt.guard';
 import { AiService } from './ai.service';
+import { parseDays } from './parse-days';
 import { RedisPubSubService } from './redis-pubsub.service';
 import { AuthRequest } from 'src/guards/admin.guard';
 
@@ -49,7 +50,7 @@ export class AiController {
   @Post('generate')
   @UseGuards(JwtAuthenticationGuard)
   async generate(
-    @Body() body: { preference: string; startDate?: string },
+    @Body() body: { preference: string; startDate?: string; days?: number },
     @Req() req: AuthRequest,
   ) {
     const userId: number = req.user.userID;
@@ -57,6 +58,7 @@ export class AiController {
       userId,
       body.preference,
       body.startDate,
+      parseDays(body.days),
     );
     return { taskId };
   }

@@ -5,6 +5,7 @@ import {
   ValidateNested,
   IsInt,
   Min,
+  Max,
   IsDateString,
   IsOptional,
 } from 'class-validator';
@@ -19,6 +20,13 @@ export class WeeklyPreviewDTO {
   @IsOptional()
   @IsDateString({}, { message: 'startDate must be YYYY-MM-DD' })
   startDate?: string; // e.g. '2026-03-14', sent by frontend to avoid timezone mismatch
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(14)
+  days?: number; // how many days to plan from startDate (default 7)
 
   @IsOptional()
   @Type(() => Number)
