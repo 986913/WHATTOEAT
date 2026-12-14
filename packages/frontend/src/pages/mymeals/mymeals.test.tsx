@@ -174,6 +174,11 @@ test('Delete dish asks first, then removes the row', async () => {
     }),
   );
   expect(mocked.delete).not.toHaveBeenCalled();
+  // Deleting a dish removes it from saved weeks too (plans cascade)
+  expect(
+    screen.getByText(/also be removed from the weeks you've planned/),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/keep it/)).toBeNull();
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
   });
@@ -205,4 +210,22 @@ test('no emoji, filters or page numbers', async () => {
   expect(container.textContent).not.toMatch(/🍳|🥗|🍝|🍪|🍽/);
   expect(container.querySelector('.pagination')).toBeNull();
   expect(container.querySelector('.cm-filter-chip')).toBeNull();
+});
+
+test('what you type before your dishes load is kept', async () => {
+  let finish!: () => void;
+  const gate = new Promise<void>((r) => (finish = r));
+  mocked.get.mockImplementation(async (url: string) => {
+    await gate;
+    return url === '/ingredients'
+      ? { data: INGREDIENTS }
+      : { data: { meals: [], mealsTotalCount: 0 } };
+  });
+  render(<MyMeals />);
+  fireEvent.change(screen.getByLabelText('Dish name'), {
+    target: { value: 'Congee' },
+  });
+  await act(async () => finish());
+  await waitFor(() => expect(mocked.get).toHaveBeenCalledTimes(2));
+  expect(screen.getByLabelText('Dish name')).toHaveValue('Congee');
 });

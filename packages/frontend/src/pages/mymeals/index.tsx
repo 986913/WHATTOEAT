@@ -140,7 +140,6 @@ export default function MyMeals() {
           Add a dish
         </h2>
         <DishForm
-          key={loaded ? 'ready' : 'loading'}
           initial={EMPTY_DISH}
           options={ingredients}
           createIngredient={createIngredient}
@@ -213,7 +212,7 @@ export default function MyMeals() {
       <ConfirmModal
         show={confirmDelete}
         title='Delete this dish?'
-        message="It won't be suggested again. Weeks you already saved keep it."
+        message="It won't be suggested again, and it will also be removed from the weeks you've planned."
         onCancel={() => setConfirmDelete(false)}
         onConfirm={() => void remove()}
       />

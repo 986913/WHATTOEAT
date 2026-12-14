@@ -156,3 +156,30 @@ test('edit mode: Save changes is disabled until something changes', () => {
   typeName('Pho bo');
   expect(save).toBeEnabled();
 });
+
+test('autoFocus turning on later focuses the name without a remount', () => {
+  const props = {
+    initial: EMPTY_DISH,
+    options: OPTIONS,
+    createIngredient: jest.fn(),
+    submitLabel: 'Add dish',
+    onSubmit: jest.fn(),
+  };
+  const { rerender } = render(<DishForm {...props} autoFocus={false} />);
+  const name = screen.getByLabelText('Dish name');
+  expect(name).not.toHaveFocus();
+  rerender(<DishForm {...props} autoFocus />);
+  expect(screen.getByLabelText('Dish name')).toBe(name);
+  expect(name).toHaveFocus();
+});
+
+test('enter while an input method is composing does not add anything', async () => {
+  const { createIngredient } = setup();
+  const input = screen.getByLabelText('Add an ingredient');
+  fireEvent.change(input, { target: { value: 'xian' } });
+  await act(async () => {
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+  });
+  expect(createIngredient).not.toHaveBeenCalled();
+  expect(input).toHaveValue('xian');
+});

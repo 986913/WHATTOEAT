@@ -1,4 +1,6 @@
 import {
+  useEffect,
+  useRef,
   useState,
   type FormEvent,
   type KeyboardEvent,
@@ -82,6 +84,15 @@ export default function DishForm({
     Boolean(initial.imageUrl || initial.videoUrl),
   );
   const [busy, setBusy] = useState(false);
+  const nameRef = useRef<HTMLInputElement>(null);
+
+  // Focus the name when asked, even if that is after mount (e.g. once the
+  // page knows it has no dishes) — but never pull focus from another field.
+  useEffect(() => {
+    const free =
+      !document.activeElement || document.activeElement === document.body;
+    if (autoFocus && free) nameRef.current?.focus();
+  }, [autoFocus]);
 
   const set = (patch: Partial<DishDraft>) =>
     setDraft((d) => ({ ...d, ...patch }));
@@ -111,7 +122,8 @@ export default function DishForm({
     : [];
 
   const onIngredientKey = async (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== 'Enter') return;
+    // Enter that confirms an IME candidate (Chinese, Japanese…) is not a submit
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
     e.preventDefault();
     const name = query.trim();
     if (!name) return;
@@ -155,8 +167,8 @@ export default function DishForm({
         <input
           className='df-input'
           aria-label='Dish name'
+          ref={nameRef}
           value={draft.name}
-          autoFocus={autoFocus}
           onChange={(e) => set({ name: e.target.value })}
         />
       </label>
