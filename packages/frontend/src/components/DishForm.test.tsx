@@ -99,7 +99,7 @@ test('links are folded until asked for', () => {
   setup();
   expect(screen.queryByLabelText('Photo link')).toBeNull();
   fireEvent.click(
-    screen.getByRole('button', { name: '+ Photo or video link (optional)' }),
+    screen.getByRole('button', { name: '+ Photo or video link' }),
   );
   expect(screen.getByLabelText('Photo link')).toBeInTheDocument();
   expect(screen.getByLabelText('Video link')).toBeInTheDocument();
@@ -182,4 +182,45 @@ test('enter while an input method is composing does not add anything', async () 
   });
   expect(createIngredient).not.toHaveBeenCalled();
   expect(input).toHaveValue('xian');
+});
+
+const typeLink = (label: 'Photo link' | 'Video link', v: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value: v } });
+
+test('requireLinks: links are shown up front, not folded', () => {
+  setup({ requireLinks: true });
+  expect(screen.getByLabelText('Photo link')).toBeInTheDocument();
+  expect(screen.getByLabelText('Video link')).toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: /Photo or video link/ }),
+  ).toBeNull();
+});
+
+test('requireLinks: Add dish waits for the photo and video links too', async () => {
+  const { onSubmit } = setup({ requireLinks: true });
+  const add = screen.getByRole('button', { name: 'Add dish' });
+  typeName('Mapo tofu');
+  fireEvent.click(screen.getByRole('button', { name: 'Dinner' }));
+  await addIngredient('tofu');
+  expect(add).toBeDisabled();
+  typeLink('Photo link', 'https://img.example.com/mapo.jpg');
+  expect(add).toBeDisabled();
+  typeLink('Video link', '   ');
+  expect(add).toBeDisabled();
+  typeLink('Video link', ' https://youtu.be/mapo ');
+  expect(add).toBeEnabled();
+
+  await act(async () => {
+    fireEvent.click(add);
+  });
+  expect(onSubmit).toHaveBeenCalledWith({
+    name: 'Mapo tofu',
+    types: ['dinner'],
+    ingredients: [{ id: 1, name: 'tofu' }],
+    imageUrl: 'https://img.example.com/mapo.jpg',
+    videoUrl: 'https://youtu.be/mapo',
+  });
+  // reset for the next dish, links still visible
+  expect(screen.getByLabelText('Photo link')).toHaveValue('');
+  expect(screen.getByLabelText('Video link')).toHaveValue('');
 });

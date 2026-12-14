@@ -144,6 +144,7 @@ export default function MyMeals() {
           options={ingredients}
           createIngredient={createIngredient}
           submitLabel='Add dish'
+          requireLinks
           onSubmit={add}
           autoFocus={loaded && dishes.length === 0}
         />

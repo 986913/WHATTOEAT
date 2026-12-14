@@ -65,6 +65,8 @@ interface DishFormProps {
   /** e.g. Delete dish in edit mode */
   footer?: ReactNode;
   autoFocus?: boolean;
+  /** add mode: photo and video links are shown up front and required */
+  requireLinks?: boolean;
 }
 
 /** Name → when → ingredients, with photo and video links folded away. */
@@ -77,6 +79,7 @@ export default function DishForm({
   onSubmit,
   footer,
   autoFocus,
+  requireLinks,
 }: DishFormProps) {
   const [draft, setDraft] = useState<DishDraft>(initial);
   const [query, setQuery] = useState('');
@@ -140,7 +143,9 @@ export default function DishForm({
   const valid =
     draft.name.trim() !== '' &&
     draft.types.length > 0 &&
-    draft.ingredients.length > 0;
+    draft.ingredients.length > 0 &&
+    (!requireLinks ||
+      (draft.imageUrl.trim() !== '' && draft.videoUrl.trim() !== ''));
   const canSubmit = valid && !busy && !(requireChange && same(draft, initial));
 
   const submit = async (e?: FormEvent) => {
@@ -148,7 +153,12 @@ export default function DishForm({
     if (!canSubmit) return;
     setBusy(true);
     try {
-      await onSubmit({ ...draft, name: draft.name.trim() });
+      await onSubmit({
+        ...draft,
+        name: draft.name.trim(),
+        imageUrl: draft.imageUrl.trim(),
+        videoUrl: draft.videoUrl.trim(),
+      });
       if (!requireChange) {
         setDraft(EMPTY_DISH);
         setShowLinks(false);
@@ -238,13 +248,14 @@ export default function DishForm({
         </div>
       </div>
 
-      {showLinks ? (
+      {showLinks || requireLinks ? (
         <div className='df-links'>
           <label className='df-field'>
             <span className='df-label'>Photo link</span>
             <input
               className='df-input'
               aria-label='Photo link'
+              placeholder='https://…'
               value={draft.imageUrl}
               onChange={(e) => set({ imageUrl: e.target.value })}
             />
@@ -254,6 +265,7 @@ export default function DishForm({
             <input
               className='df-input'
               aria-label='Video link'
+              placeholder='https://…'
               value={draft.videoUrl}
               onChange={(e) => set({ videoUrl: e.target.value })}
             />
@@ -265,7 +277,7 @@ export default function DishForm({
           className='df-more'
           onClick={() => setShowLinks(true)}
         >
-          + Photo or video link (optional)
+          + Photo or video link
         </button>
       )}
 

@@ -115,13 +115,22 @@ test('adding a dish posts it, puts it first and toasts', async () => {
   await act(async () => {
     fireEvent.keyDown(ing, { key: 'Enter' });
   });
+  // every field is required when adding, links included
+  const add = screen.getByRole('button', { name: 'Add dish' });
+  expect(add).toBeDisabled();
+  fireEvent.change(screen.getByLabelText('Photo link'), {
+    target: { value: 'https://x/egg.jpg' },
+  });
+  fireEvent.change(screen.getByLabelText('Video link'), {
+    target: { value: 'https://youtu.be/egg' },
+  });
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Add dish' }));
+    fireEvent.click(add);
   });
   expect(mocked.post).toHaveBeenCalledWith('/meals/me', {
     name: 'Tomato egg',
-    videoUrl: '',
-    imageUrl: '',
+    videoUrl: 'https://youtu.be/egg',
+    imageUrl: 'https://x/egg.jpg',
     types: ['lunch'],
     ingredientIds: [1],
   });
