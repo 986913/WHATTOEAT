@@ -1,12 +1,12 @@
-import "../../styles/components/meal.css";
-import type { MealCardPlan } from "../../types/plan";
+import '../../styles/components/meal.css';
+import type { MealCardPlan } from '../../types/plan';
 
 export const PLACEHOLDER_IMG =
-  "https://thetac.tech/wp-content/uploads/2024/09/placeholder-288.png";
+  'https://thetac.tech/wp-content/uploads/2024/09/placeholder-288.png';
 
 interface MealTileProps {
   plan: MealCardPlan;
-  size: "grid" | "large";
+  size: 'grid' | 'large';
   /** past day — quietest layer, read-only */
   dimmed?: boolean;
   /** changed since the last save */
@@ -28,18 +28,18 @@ export default function MealTile({
   onShuffle,
 }: MealTileProps) {
   const cls = [
-    "tile",
+    'tile',
     `tile--${size}`,
-    dimmed && "is-dimmed",
-    busy && "is-busy",
+    dimmed && 'is-dimmed',
+    busy && 'is-busy',
   ]
     .filter(Boolean)
-    .join(" ");
+    .join(' ');
 
   if (plan.isSkeleton) {
     return (
-      <div className={cls} aria-busy="true">
-        <div className="tile-photo tile-photo--blank" />
+      <div className={cls} aria-busy='true'>
+        <div className='tile-photo tile-photo--blank' />
       </div>
     );
   }
@@ -48,42 +48,42 @@ export default function MealTile({
   const body = (
     <>
       {empty ? (
-        <div className="tile-photo tile-photo--blank">
-          <span className="tile-empty-text">
-            {plan.noMatch ? "No dish fits your preferences" : "Not planned"}
+        <div className='tile-photo tile-photo--blank'>
+          <span className='tile-empty-text'>
+            {plan.noMatch ? 'No dish fits your preferences' : 'Not planned'}
           </span>
         </div>
       ) : (
         <img
-          className="tile-photo"
+          className='tile-photo'
           src={plan.mealImageUrl || PLACEHOLDER_IMG}
-          alt=""
-          loading="lazy"
+          alt=''
+          loading='lazy'
         />
       )}
-      {!empty && <span className="tile-name">{plan.mealName}</span>}
-      {plan.isAiSuggestion && <span className="tile-caption">New idea</span>}
+      {!empty && <span className='tile-name'>{plan.mealName}</span>}
+      {plan.isAiSuggestion && <span className='tile-caption'>New idea</span>}
     </>
   );
 
   return (
     <div className={cls}>
       {onOpen ? (
-        <button type="button" className="tile-open" onClick={onOpen}>
+        <button type='button' className='tile-open' onClick={onOpen}>
           {body}
         </button>
       ) : (
-        <div className="tile-open">{body}</div>
+        <div className='tile-open'>{body}</div>
       )}
-      {dirty && <span className="tile-dirty-dot" aria-label="Changed" />}
+      {dirty && <span className='tile-dirty-dot' aria-label='Changed' />}
       {onShuffle && (
         <button
-          type="button"
-          className="tile-shuffle"
-          aria-label={`Shuffle ${plan.mealName ?? "this meal"}`}
+          type='button'
+          className='tile-shuffle'
+          aria-label={`Shuffle ${plan.mealName ?? 'this meal'}`}
           onClick={onShuffle}
         >
-          <i className="fa-solid fa-shuffle" aria-hidden="true" />
+          <i className='fa-solid fa-shuffle' aria-hidden='true' />
         </button>
       )}
     </div>

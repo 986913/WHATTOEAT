@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState } from 'react';
 
-const QUERY = "(max-width: 768px)";
+const QUERY = '(max-width: 768px)';
 
 /** True below the mobile breakpoint; follows window resizes. */
 export function useIsMobile(): boolean {
@@ -10,8 +10,8 @@ export function useIsMobile(): boolean {
   useEffect(() => {
     const mql = window.matchMedia(QUERY);
     const onChange = () => setIsMobile(mql.matches);
-    mql.addEventListener("change", onChange);
-    return () => mql.removeEventListener("change", onChange);
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
   }, []);
   return isMobile;
 }

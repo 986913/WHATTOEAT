@@ -252,7 +252,7 @@ export default function MyMeals() {
       {/* Header */}
       <div className='cm-header'>
         <div>
-          <h1 className='cm-title'>Custom Meals</h1>
+          <h1 className='cm-title'>My dishes</h1>
           <p className='cm-subtitle'>
             Create and manage your own meals. They'll join the shuffle rotation
             just for you.

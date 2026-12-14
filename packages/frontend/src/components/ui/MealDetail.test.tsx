@@ -1,55 +1,55 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import MealDetail from "./MealDetail";
-import type { MealCardPlan } from "../../types/plan";
+import { fireEvent, render, screen } from '@testing-library/react';
+import MealDetail from './MealDetail';
+import type { MealCardPlan } from '../../types/plan';
 
 const plan: MealCardPlan = {
-  date: "2026-12-17",
+  date: '2026-12-17',
   typeId: 2,
   mealId: 5,
-  mealName: "Braised shrimp",
+  mealName: 'Braised shrimp',
   mealIngredients: [
-    { id: 1, name: "shrimp" },
-    { id: 2, name: "scallion" },
+    { id: 1, name: 'shrimp' },
+    { id: 2, name: 'scallion' },
   ],
 };
 
-const base = { typeLabel: "Lunch", dateLabel: "Thu Dec 17", onClose: () => {} };
+const base = { typeLabel: 'Lunch', dateLabel: 'Thu Dec 17', onClose: () => {} };
 
-test("shows name, type and date, and ingredients", () => {
+test('shows name, type and date, and ingredients', () => {
   render(<MealDetail plan={plan} {...base} />);
   expect(
-    screen.getByRole("heading", { name: "Braised shrimp" }),
+    screen.getByRole('heading', { name: 'Braised shrimp' }),
   ).toBeInTheDocument();
-  expect(screen.getByText("Lunch · Thu Dec 17")).toBeInTheDocument();
-  expect(screen.getByText("shrimp · scallion")).toBeInTheDocument();
+  expect(screen.getByText('Lunch · Thu Dec 17')).toBeInTheDocument();
+  expect(screen.getByText('shrimp · scallion')).toBeInTheDocument();
 });
 
 test("Don't suggest again calls onHide", () => {
   const onHide = jest.fn();
   render(<MealDetail plan={plan} {...base} onHide={onHide} />);
-  fireEvent.click(screen.getByRole("button", { name: "Don't suggest again" }));
+  fireEvent.click(screen.getByRole('button', { name: "Don't suggest again" }));
   expect(onHide).toHaveBeenCalledTimes(1);
 });
 
-test("hide is disabled with a reason", () => {
+test('hide is disabled with a reason', () => {
   const onHide = jest.fn();
   render(
     <MealDetail
       plan={plan}
       {...base}
       onHide={onHide}
-      hideDisabledReason="Save or discard your changes first"
+      hideDisabledReason='Save or discard your changes first'
     />,
   );
   expect(
-    screen.getByRole("button", { name: "Don't suggest again" }),
+    screen.getByRole('button', { name: "Don't suggest again" }),
   ).toBeDisabled();
   expect(
-    screen.getByText("Save or discard your changes first"),
+    screen.getByText('Save or discard your changes first'),
   ).toBeInTheDocument();
 });
 
-test("AI idea shows reason and Add to my dishes", () => {
+test('AI idea shows reason and Add to my dishes', () => {
   const onSaveToLibrary = jest.fn();
   render(
     <MealDetail
@@ -57,21 +57,21 @@ test("AI idea shows reason and Add to my dishes", () => {
         ...plan,
         mealId: null,
         isAiSuggestion: true,
-        reason: "Light and quick",
+        reason: 'Light and quick',
         mealIngredients: undefined,
-        suggestionIngredients: ["rice noodles"],
+        suggestionIngredients: ['rice noodles'],
       }}
       {...base}
       onSaveToLibrary={onSaveToLibrary}
     />,
   );
-  expect(screen.getByText("Light and quick")).toBeInTheDocument();
-  expect(screen.getByText("rice noodles")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Add to my dishes" }));
+  expect(screen.getByText('Light and quick')).toBeInTheDocument();
+  expect(screen.getByText('rice noodles')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Add to my dishes' }));
   expect(onSaveToLibrary).toHaveBeenCalled();
 });
 
-test("null plan renders nothing", () => {
+test('null plan renders nothing', () => {
   render(<MealDetail plan={null} {...base} />);
-  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByRole('dialog')).toBeNull();
 });

@@ -29,7 +29,7 @@ export const useMenuStore = create<MenuState>(() => ({
     },
     {
       id: 2,
-      name: 'Plan Your Week',
+      name: 'This week',
       path: '/home/wkplans',
       icon: <i className='fa-solid fa-calendar-week'></i>,
       roles: [RoleForUI.USER, RoleForUI.ADMIN],

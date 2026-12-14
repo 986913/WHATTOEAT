@@ -1,75 +1,75 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import MealTile from "./MealTile";
-import type { MealCardPlan } from "../../types/plan";
+import { fireEvent, render, screen } from '@testing-library/react';
+import MealTile from './MealTile';
+import type { MealCardPlan } from '../../types/plan';
 
 const plan: MealCardPlan = {
-  date: "2026-12-17",
+  date: '2026-12-17',
   typeId: 2,
   mealId: 5,
-  mealName: "Braised shrimp",
-  mealImageUrl: "x.jpg",
+  mealName: 'Braised shrimp',
+  mealImageUrl: 'x.jpg',
 };
 
-test("dirty tile shows the accent dot", () => {
-  const { container } = render(<MealTile plan={plan} size="grid" dirty />);
-  expect(container.querySelector(".tile-dirty-dot")).not.toBeNull();
+test('dirty tile shows the accent dot', () => {
+  const { container } = render(<MealTile plan={plan} size='grid' dirty />);
+  expect(container.querySelector('.tile-dirty-dot')).not.toBeNull();
 });
 
-test("dimmed tile gets is-dimmed", () => {
-  const { container } = render(<MealTile plan={plan} size="grid" dimmed />);
-  expect(container.firstChild).toHaveClass("is-dimmed");
+test('dimmed tile gets is-dimmed', () => {
+  const { container } = render(<MealTile plan={plan} size='grid' dimmed />);
+  expect(container.firstChild).toHaveClass('is-dimmed');
 });
 
-test("onOpen makes the tile a button named after the meal", () => {
+test('onOpen makes the tile a button named after the meal', () => {
   const onOpen = jest.fn();
-  render(<MealTile plan={plan} size="grid" onOpen={onOpen} />);
-  fireEvent.click(screen.getByRole("button", { name: /Braised shrimp/ }));
+  render(<MealTile plan={plan} size='grid' onOpen={onOpen} />);
+  fireEvent.click(screen.getByRole('button', { name: /Braised shrimp/ }));
   expect(onOpen).toHaveBeenCalledTimes(1);
 });
 
-test("without onOpen the tile is not a button", () => {
-  render(<MealTile plan={plan} size="grid" />);
-  expect(screen.queryByRole("button", { name: /Braised shrimp/ })).toBeNull();
+test('without onOpen the tile is not a button', () => {
+  render(<MealTile plan={plan} size='grid' />);
+  expect(screen.queryByRole('button', { name: /Braised shrimp/ })).toBeNull();
 });
 
-test("noMatch tile explains itself", () => {
+test('noMatch tile explains itself', () => {
   render(
     <MealTile
       plan={{ date: plan.date, typeId: 2, mealId: null, noMatch: true }}
-      size="grid"
+      size='grid'
     />,
   );
-  expect(screen.getByText("No dish fits your preferences")).toBeInTheDocument();
+  expect(screen.getByText('No dish fits your preferences')).toBeInTheDocument();
 });
 
-test("empty slot reads Not planned", () => {
+test('empty slot reads Not planned', () => {
   render(
     <MealTile
       plan={{ date: plan.date, typeId: 2, mealId: null }}
-      size="grid"
+      size='grid'
     />,
   );
-  expect(screen.getByText("Not planned")).toBeInTheDocument();
+  expect(screen.getByText('Not planned')).toBeInTheDocument();
 });
 
-test("AI suggestion shows New idea", () => {
+test('AI suggestion shows New idea', () => {
   render(
     <MealTile
-      plan={{ ...plan, mealId: null, isAiSuggestion: true, mealName: "Pho" }}
-      size="grid"
+      plan={{ ...plan, mealId: null, isAiSuggestion: true, mealName: 'Pho' }}
+      size='grid'
     />,
   );
-  expect(screen.getByText("New idea")).toBeInTheDocument();
+  expect(screen.getByText('New idea')).toBeInTheDocument();
 });
 
-test("onShuffle renders a shuffle control that does not open the tile", () => {
+test('onShuffle renders a shuffle control that does not open the tile', () => {
   const onOpen = jest.fn();
   const onShuffle = jest.fn();
   render(
-    <MealTile plan={plan} size="grid" onOpen={onOpen} onShuffle={onShuffle} />,
+    <MealTile plan={plan} size='grid' onOpen={onOpen} onShuffle={onShuffle} />,
   );
   fireEvent.click(
-    screen.getByRole("button", { name: "Shuffle Braised shrimp" }),
+    screen.getByRole('button', { name: 'Shuffle Braised shrimp' }),
   );
   expect(onShuffle).toHaveBeenCalledTimes(1);
   expect(onOpen).not.toHaveBeenCalled();
