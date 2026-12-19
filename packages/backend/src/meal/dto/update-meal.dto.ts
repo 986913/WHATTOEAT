@@ -12,6 +12,7 @@ import {
 } from 'class-validator';
 import { isLinkGiven } from './link';
 import { Type } from 'class-transformer';
+import { Cuisine } from 'src/preference/preference.constants';
 
 export class UpdateMealDTO {
   @IsOptional()
@@ -42,4 +43,9 @@ export class UpdateMealDTO {
   @Type(() => Number)
   @IsInt({ each: true, message: 'Each ingredientId must be an integer' })
   ingredientIds?: number[];
+
+  // Optional; null = not classified (treated as Okay by every filter)
+  @IsOptional()
+  @IsEnum(Cuisine)
+  cuisine?: Cuisine | null;
 }

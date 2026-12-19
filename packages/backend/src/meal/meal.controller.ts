@@ -1,3 +1,4 @@
+import { toCuisine } from 'src/preference/preference.rules';
 import {
   Controller,
   Get,
@@ -51,13 +52,21 @@ export class UserMealController {
   @Post('save-ai')
   saveAiSuggestion(
     @Req() req: AuthRequest,
-    @Body() body: { typeId: number; name: string; ingredientNames: string[] },
+    @Body()
+    body: {
+      typeId: number;
+      name: string;
+      ingredientNames: string[];
+      cuisine?: string;
+    },
   ) {
     return this.mealService.saveAiSuggestion(
       req.user.userID,
       body.typeId,
       body.name,
       body.ingredientNames ?? [],
+      // No DTO class here: normalize (unknown → other, missing → null)
+      toCuisine(body.cuisine),
     );
   }
 

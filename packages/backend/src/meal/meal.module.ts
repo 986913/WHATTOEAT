@@ -10,7 +10,12 @@ import { UserEntity } from 'src/user/entities/user.entity';
 @Module({
   //请 TypeORM 帮我在当前模块中注册MealEntity实体的repository，否则我在MealService里就没法用@InjectRepository(MealEntity)
   imports: [
-    TypeOrmModule.forFeature([MealEntity, TypeEntity, IngredientEntity, UserEntity]),
+    TypeOrmModule.forFeature([
+      MealEntity,
+      TypeEntity,
+      IngredientEntity,
+      UserEntity,
+    ]),
   ],
   controllers: [UserMealController, MealController],
   providers: [MealService],

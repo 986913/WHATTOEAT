@@ -1,5 +1,6 @@
 import { MealType } from '../../type/entities/type.entity';
 import {
+  IsOptional,
   IsString,
   IsNotEmpty,
   IsUrl,
@@ -12,6 +13,7 @@ import {
 } from 'class-validator';
 import { isLinkGiven } from './link';
 import { Type } from 'class-transformer';
+import { Cuisine } from 'src/preference/preference.constants';
 
 export class CreateMealDTO {
   @IsNotEmpty()
@@ -41,4 +43,9 @@ export class CreateMealDTO {
   @Type(() => Number)
   @IsInt({ each: true })
   ingredientIds: number[]; // ✅关键：引用已有 ingredient
+
+  // Optional; null = not classified (treated as Okay by every filter)
+  @IsOptional()
+  @IsEnum(Cuisine)
+  cuisine?: Cuisine | null;
 }

@@ -11,6 +11,7 @@ import { UserEntity } from 'src/user/entities/user.entity';
 import { MealType } from 'src/type/entities/type.entity';
 import { SlackService } from 'src/slack/slack.service';
 import { ConfigService } from '@nestjs/config';
+import { Cuisine } from 'src/preference/preference.constants';
 
 // ── helpers ──────────────────────────────────────────────
 function createMockQueryBuilder(resultData: any[] = [], one: unknown = null) {
@@ -503,6 +504,136 @@ describe('MealService', () => {
       await service.remove(1);
 
       expect(cacheManager.clear).toHaveBeenCalled();
+    });
+  });
+
+  // ─────────────────────────────────────────────────
+  // cuisine
+  // ─────────────────────────────────────────────────
+  describe('cuisine', () => {
+    const body = {
+      name: 'Pad Thai',
+      videoUrl: 'http://v',
+      imageUrl: 'http://i',
+      types: [MealType.LUNCH],
+      ingredientIds: [1],
+    };
+
+    beforeEach(() => {
+      typeRepo.find.mockResolvedValue([{ id: 2, name: MealType.LUNCH }]);
+      ingredientRepo.findBy.mockResolvedValue([{ id: 1, name: 'Noodles' }]);
+    });
+
+    it('create stores the cuisine', async () => {
+      await service.create({ ...body, cuisine: Cuisine.THAI });
+      expect(mealRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ cuisine: 'thai' }),
+      );
+    });
+
+    it('create defaults cuisine to null', async () => {
+      await service.create(body);
+      expect(mealRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ cuisine: null }),
+      );
+    });
+
+    it('createUserMeal stores the cuisine', async () => {
+      userRepo.findOne.mockResolvedValue({ id: 4, username: 'alice' });
+      await service.createUserMeal(4, { ...body, cuisine: Cuisine.KOREAN });
+      expect(mealRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          cuisine: 'korean',
+          creator: { id: 4, username: 'alice' },
+        }),
+      );
+    });
+
+    it('update (admin) sets, keeps and clears cuisine', async () => {
+      const meal = { id: 1, name: 'X', cuisine: Cuisine.CHINESE };
+      mealRepo.findOne.mockResolvedValue(meal);
+
+      await service.update(1, { cuisine: Cuisine.ITALIAN });
+      expect(meal.cuisine).toBe('italian');
+      await service.update(1, { name: 'Y' });
+      expect(meal.cuisine).toBe('italian');
+      await service.update(1, { cuisine: null });
+      expect(meal.cuisine).toBeNull();
+    });
+
+    it('updateUserMeal sets, keeps and clears cuisine', async () => {
+      const meal = {
+        id: 1,
+        name: 'Old',
+        creator: { id: 1 },
+        types: [],
+        ingredients: [],
+        cuisine: null as Cuisine | null,
+      };
+      mealRepo.findOne.mockResolvedValue(meal);
+
+      await service.updateUserMeal(1, 1, { cuisine: Cuisine.KOREAN });
+      expect(meal.cuisine).toBe('korean');
+      await service.updateUserMeal(1, 1, { name: 'New' });
+      expect(meal.cuisine).toBe('korean');
+      await service.updateUserMeal(1, 1, { cuisine: null });
+      expect(meal.cuisine).toBeNull();
+    });
+
+    it('saveAiSuggestion stores the cuisine on a new dish', async () => {
+      userRepo.findOne.mockResolvedValue({ id: 4, username: 'alice' });
+      typeRepo.findOne = jest.fn().mockResolvedValue({ id: 2, name: 'lunch' });
+      mealRepo.createQueryBuilder.mockReturnValue(
+        createMockQueryBuilder([], null),
+      );
+
+      await service.saveAiSuggestion(4, 2, 'Pad Thai', [], Cuisine.THAI);
+
+      expect(mealRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Pad Thai', cuisine: 'thai' }),
+      );
+    });
+
+    it('saveAiSuggestion fills a missing cuisine on a reused dish', async () => {
+      userRepo.findOne.mockResolvedValue({ id: 4, username: 'alice' });
+      typeRepo.findOne = jest.fn().mockResolvedValue({ id: 2, name: 'lunch' });
+      const existing = {
+        id: 77,
+        name: 'Pad Thai',
+        imageUrl: '',
+        cuisine: null,
+        types: [{ id: 2, name: 'lunch' }],
+      };
+      mealRepo.createQueryBuilder.mockReturnValue(
+        createMockQueryBuilder([], existing),
+      );
+
+      await service.saveAiSuggestion(4, 2, 'Pad Thai', [], Cuisine.THAI);
+
+      expect(mealRepo.save).toHaveBeenCalledTimes(1);
+      expect(mealRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 77, cuisine: 'thai' }),
+      );
+    });
+
+    it('saveAiSuggestion never overwrites a reused dish cuisine', async () => {
+      userRepo.findOne.mockResolvedValue({ id: 4, username: 'alice' });
+      typeRepo.findOne = jest.fn().mockResolvedValue({ id: 2, name: 'lunch' });
+      const existing = {
+        id: 77,
+        name: 'Pad Thai',
+        imageUrl: '',
+        cuisine: Cuisine.CHINESE,
+        types: [{ id: 2, name: 'lunch' }],
+      };
+      mealRepo.createQueryBuilder.mockReturnValue(
+        createMockQueryBuilder([], existing),
+      );
+
+      await service.saveAiSuggestion(4, 2, 'Pad Thai', [], Cuisine.THAI);
+
+      expect(existing.cuisine).toBe('chinese');
+      expect(mealRepo.save).not.toHaveBeenCalled();
     });
   });
 });

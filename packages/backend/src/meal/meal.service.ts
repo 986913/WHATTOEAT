@@ -20,6 +20,7 @@ import { UpdateMealDTO } from './dto/update-meal.dto';
 import { ConfigEnum } from 'src/enum/config.enum';
 import { fetchFoodImage } from 'src/utils/unsplash';
 import { escapeLike } from 'src/utils/escape-like';
+import { Cuisine } from 'src/preference/preference.constants';
 
 @Injectable()
 export class MealService {
@@ -131,7 +132,7 @@ export class MealService {
   }
 
   async create(dto: CreateMealDTO) {
-    const { name, videoUrl, imageUrl, types, ingredientIds } = dto;
+    const { name, videoUrl, imageUrl, types, ingredientIds, cuisine } = dto;
 
     // 1. Types enum → entity
     const typeEntities = await this.typeRepo.find({
@@ -148,6 +149,7 @@ export class MealService {
       name,
       videoUrl,
       imageUrl,
+      cuisine: cuisine ?? null,
       types: typeEntities,
       ingredients: ingredientEntities,
     });
@@ -160,12 +162,13 @@ export class MealService {
   async update(mealId: number, dto: UpdateMealDTO) {
     const meal = await this.ensureMealExists(mealId);
 
-    const { name, videoUrl, imageUrl, types, ingredientIds } = dto;
+    const { name, videoUrl, imageUrl, types, ingredientIds, cuisine } = dto;
 
     // ===== update basic fields =====
     if (name !== undefined) meal.name = name;
     if (videoUrl !== undefined) meal.videoUrl = videoUrl;
     if (imageUrl !== undefined) meal.imageUrl = imageUrl;
+    if (cuisine !== undefined) meal.cuisine = cuisine; // null clears it
 
     // ===== update types =====
     if (types) {
@@ -230,7 +233,7 @@ export class MealService {
 
   /** Create a meal owned by a user */
   async createUserMeal(userId: number, dto: CreateMealDTO) {
-    const { name, videoUrl, imageUrl, types, ingredientIds } = dto;
+    const { name, videoUrl, imageUrl, types, ingredientIds, cuisine } = dto;
 
     const user = await this.userRepo.findOne({ where: { id: userId } });
     if (!user) throw new NotFoundException('User not found');
@@ -247,6 +250,7 @@ export class MealService {
       name,
       videoUrl,
       imageUrl,
+      cuisine: cuisine ?? null,
       types: typeEntities,
       ingredients: ingredientEntities,
       creator: user,
@@ -271,10 +275,11 @@ export class MealService {
       throw new ForbiddenException('You can only edit your own meals');
     }
 
-    const { name, videoUrl, imageUrl, types, ingredientIds } = dto;
+    const { name, videoUrl, imageUrl, types, ingredientIds, cuisine } = dto;
     if (name !== undefined) meal.name = name;
     if (videoUrl !== undefined) meal.videoUrl = videoUrl;
     if (imageUrl !== undefined) meal.imageUrl = imageUrl;
+    if (cuisine !== undefined) meal.cuisine = cuisine; // null clears it
 
     if (types) {
       meal.types = await this.typeRepo.find({
@@ -298,6 +303,7 @@ export class MealService {
     typeId: number,
     name: string,
     ingredientNames: string[],
+    cuisine: Cuisine | null = null,
   ) {
     const user = await this.userRepo.findOne({ where: { id: userId } });
     if (!user) throw new NotFoundException('User not found');
@@ -314,9 +320,18 @@ export class MealService {
       .getOne();
     if (existing) {
       const types = existing.types ?? [];
+      let changed = false;
       if (typeEntity && !types.some((t) => t.id === typeEntity.id)) {
         // Offered for this meal type from now on, too
         existing.types = [...types, typeEntity];
+        changed = true;
+      }
+      // Fill a missing cuisine; never overwrite one the user may have chosen
+      if (cuisine && !existing.cuisine) {
+        existing.cuisine = cuisine;
+        changed = true;
+      }
+      if (changed) {
         await this.mealRepo.save(existing);
         await this.invalidateMealCaches();
       }
@@ -366,6 +381,7 @@ export class MealService {
       name: trimmed,
       videoUrl: youtubeSearchUrl,
       imageUrl,
+      cuisine,
       types: typeEntity ? [typeEntity] : [],
       ingredients: ingredientEntities,
       creator: user,
