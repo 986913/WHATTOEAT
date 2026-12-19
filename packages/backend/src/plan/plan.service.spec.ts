@@ -6,7 +6,7 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { PlanService } from './plan.service';
 import { PlanEntity } from './entities/plan.entity';
 import { MealEntity } from 'src/meal/entities/meal.entity';
@@ -1106,7 +1106,9 @@ describe('PlanService', () => {
 
       await service.getMealsByTypeForUser(1, 1);
 
-      expect(qb.select.mock.calls[0][0]).toContain('meal.cuisine');
+      expect(qb.select).toHaveBeenCalledWith(
+        expect.arrayContaining(['meal.cuisine']),
+      );
     });
 
     it('weekly preview gives noMatch when every meal is a Never cuisine', async () => {
@@ -1183,7 +1185,7 @@ describe('PlanService', () => {
           date: '2999-01-01',
           type: makeType({ id: typeId }),
           meal: hidden,
-        }) as any;
+        }) as PlanEntity;
       txPlanRepo.find.mockResolvedValue([plan(10, 2), plan(11, 3)]);
       jest
         .spyOn(service, 'getEligibleMealsByType')
@@ -1203,7 +1205,7 @@ describe('PlanService', () => {
           hiddenMealIds: new Set([3]),
           lovedCuisines: new Set([Cuisine.CHINESE]),
         },
-        manager as any,
+        manager as unknown as EntityManager,
       );
 
       expect(result.replacements.map((r) => r.newMeal?.mealId)).toEqual([7, 6]);
