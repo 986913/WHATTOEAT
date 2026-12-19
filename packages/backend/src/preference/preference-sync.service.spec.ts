@@ -1,4 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
+import { EMPTY_EXCLUSIONS } from 'src/preference/preference.rules';
 import { UserEntity } from 'src/user/entities/user.entity';
 import { PreferenceSyncService } from './preference-sync.service';
 import { DietType, FoodTag } from './preference.constants';
@@ -29,6 +30,7 @@ describe('PreferenceSyncService', () => {
   let dataSource: { transaction: jest.Mock };
   let service: PreferenceSyncService;
   const exclusions = {
+    ...EMPTY_EXCLUSIONS,
     excludedIngredientIds: new Set<number>(),
     hiddenMealIds: new Set<number>(),
   };

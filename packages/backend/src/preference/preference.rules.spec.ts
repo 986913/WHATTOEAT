@@ -1,10 +1,13 @@
-import { DietType, FoodTag } from './preference.constants';
+import { Cuisine, DietType, FoodTag } from './preference.constants';
 import {
   EMPTY_EXCLUSIONS,
   buildConstraintsSection,
   excludedTagsFor,
   filterEligible,
   isMealEligible,
+  mealWeight,
+  pickWeighted,
+  toCuisine,
 } from './preference.rules';
 
 describe('excludedTagsFor', () => {
@@ -29,6 +32,7 @@ describe('excludedTagsFor', () => {
 
 describe('isMealEligible / filterEligible', () => {
   const ex = {
+    ...EMPTY_EXCLUSIONS,
     excludedIngredientIds: new Set([10]),
     hiddenMealIds: new Set([3]),
   };
@@ -71,5 +75,78 @@ describe('buildConstraintsSection', () => {
 - Diet: Vegetarian — never include: pork, beef
 - Never include: nuts, coriander`,
     );
+  });
+});
+
+describe('Never cuisines', () => {
+  const ex = { ...EMPTY_EXCLUSIONS, neverCuisines: new Set([Cuisine.INDIAN]) };
+
+  it('drops a meal in a Never cuisine', () =>
+    expect(isMealEligible({ id: 1, cuisine: Cuisine.INDIAN }, ex)).toBe(false));
+
+  it('keeps null and other cuisines', () => {
+    expect(isMealEligible({ id: 1, cuisine: null }, ex)).toBe(true);
+    expect(isMealEligible({ id: 1, cuisine: Cuisine.OTHER }, ex)).toBe(true);
+  });
+
+  it('keeps a meal whose cuisine field is missing (stale cache entry)', () =>
+    expect(isMealEligible({ id: 1 }, ex)).toBe(true));
+
+  it('keeps meals in other cuisines', () =>
+    expect(isMealEligible({ id: 1, cuisine: Cuisine.THAI }, ex)).toBe(true));
+});
+
+describe('toCuisine', () => {
+  it.each([
+    ['italian', 'italian'],
+    ['Italian ', 'italian'],
+    ['MIDDLE_EASTERN', 'middle_eastern'],
+    ['Peruvian', 'other'],
+    ['', null],
+    ['   ', null],
+    [undefined, null],
+    [null, null],
+    [42, null],
+  ])('%p → %p', (input, out) => expect(toCuisine(input)).toBe(out));
+});
+
+describe('pickWeighted', () => {
+  const items = ['a', 'b', 'c'];
+  // total 5: a=[0,1) b=[1,4) c=[4,5)
+  const w = (x: string) => (x === 'b' ? 3 : 1);
+
+  it('rng 0 → first', () => expect(pickWeighted(items, w, () => 0)).toBe('a'));
+
+  it('rng just below 1 → last', () =>
+    expect(pickWeighted(items, w, () => 0.9999)).toBe('c'));
+
+  it('weights the middle item', () => {
+    expect(pickWeighted(items, w, () => 0.2)).toBe('b'); // 0.2*5 = 1.0
+    expect(pickWeighted(items, w, () => 0.79)).toBe('b'); // 3.95
+  });
+
+  it('all weights 1 = the old uniform pick', () => {
+    for (const r of [0, 0.2, 0.5, 0.7, 0.9999]) {
+      expect(
+        pickWeighted(
+          items,
+          () => 1,
+          () => r,
+        ),
+      ).toBe(items[Math.floor(r * items.length)]);
+    }
+  });
+
+  it('throws on an empty list', () =>
+    expect(() => pickWeighted([], w)).toThrow());
+});
+
+describe('mealWeight', () => {
+  const loved = new Set([Cuisine.CHINESE]);
+  it('3 for a loved cuisine, 1 otherwise', () => {
+    expect(mealWeight({ cuisine: Cuisine.CHINESE }, loved)).toBe(3);
+    expect(mealWeight({ cuisine: Cuisine.THAI }, loved)).toBe(1);
+    expect(mealWeight({ cuisine: null }, loved)).toBe(1);
+    expect(mealWeight({}, loved)).toBe(1);
   });
 });

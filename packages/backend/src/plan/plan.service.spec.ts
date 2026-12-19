@@ -218,6 +218,7 @@ describe('PlanService', () => {
     it('returns noMatch slots for a fully filtered type and real meals for others', async () => {
       userRepo.findOne.mockResolvedValue(makeUser());
       preferenceService.resolveExclusions.mockResolvedValue({
+        ...EMPTY_EXCLUSIONS,
         excludedIngredientIds: new Set<number>(),
         hiddenMealIds: new Set<number>([1]),
       });
@@ -364,6 +365,7 @@ describe('PlanService', () => {
 
     it('returns noMatch when the excluded meal is no longer eligible and nothing else fits', async () => {
       preferenceService.resolveExclusions.mockResolvedValue({
+        ...EMPTY_EXCLUSIONS,
         excludedIngredientIds: new Set<number>(),
         hiddenMealIds: new Set<number>([5]),
       });
@@ -378,6 +380,7 @@ describe('PlanService', () => {
 
     it('does not suggest hidden meals', async () => {
       preferenceService.resolveExclusions.mockResolvedValue({
+        ...EMPTY_EXCLUSIONS,
         excludedIngredientIds: new Set<number>(),
         hiddenMealIds: new Set<number>([5]),
       });
@@ -417,6 +420,7 @@ describe('PlanService', () => {
       cacheManager.get.mockResolvedValue(pool);
 
       const result = await service.getEligibleMealsByType(1, 1, {
+        ...EMPTY_EXCLUSIONS,
         excludedIngredientIds: new Set([7]),
         hiddenMealIds: new Set([1]),
       });
@@ -432,6 +436,7 @@ describe('PlanService', () => {
         makeMeal({ id: 2 }),
       ]);
       preferenceService.resolveExclusions.mockResolvedValue({
+        ...EMPTY_EXCLUSIONS,
         excludedIngredientIds: new Set<number>(),
         hiddenMealIds: new Set([2]),
       });
@@ -883,6 +888,7 @@ describe('PlanService', () => {
   describe('replaceConflictingSavedPlans', () => {
     const pork = { id: 7, name: 'Pork' };
     const exclusions = {
+      ...EMPTY_EXCLUSIONS,
       excludedIngredientIds: new Set([7]),
       hiddenMealIds: new Set<number>(),
     };
@@ -1047,7 +1053,11 @@ describe('PlanService', () => {
 
       const result = await service.replaceConflictingSavedPlans(
         1,
-        { excludedIngredientIds: new Set(), hiddenMealIds: new Set([3]) },
+        {
+          ...EMPTY_EXCLUSIONS,
+          excludedIngredientIds: new Set(),
+          hiddenMealIds: new Set([3]),
+        },
         manager as any,
       );
 

@@ -30,8 +30,7 @@ describe('UpdatePreferencesDTO cuisines', () => {
 
   it('rejects an unknown level', async () =>
     expect(
-      (await errors({ cuisines: [{ cuisine: 'thai', level: 'okay' }] }))
-        .length,
+      (await errors({ cuisines: [{ cuisine: 'thai', level: 'okay' }] })).length,
     ).toBeGreaterThan(0));
 
   it('rejects an unknown cuisine', async () =>

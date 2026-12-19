@@ -243,4 +243,38 @@ describe('PreferenceService', () => {
       label: 'Middle Eastern',
     });
   });
+
+  it('exclusionsFor splits cuisines into never and loved sets', async () => {
+    const ex = await build().service.exclusionsFor({
+      dietType: DietType.NONE,
+      avoidTags: [],
+      hiddenMealIds: [],
+      cuisines: [
+        { cuisine: Cuisine.INDIAN, level: CuisineLevel.NEVER },
+        { cuisine: Cuisine.CHINESE, level: CuisineLevel.LOVE },
+      ],
+    });
+    expect([...ex.neverCuisines]).toEqual(['indian']);
+    expect([...ex.lovedCuisines]).toEqual(['chinese']);
+  });
+
+  it('exclusionsFor without cuisines gives empty sets', async () => {
+    const ex = await build().service.exclusionsFor({
+      dietType: DietType.NONE,
+      avoidTags: [],
+      hiddenMealIds: [],
+    });
+    expect(ex.neverCuisines.size).toBe(0);
+    expect(ex.lovedCuisines.size).toBe(0);
+  });
+
+  it('resolveExclusions uses the saved cuisines', async () => {
+    const { service } = build();
+    await service.upsert(
+      1,
+      dto({ cuisines: [{ cuisine: Cuisine.THAI, level: CuisineLevel.NEVER }] }),
+    );
+    const ex = await service.resolveExclusions(1);
+    expect([...ex.neverCuisines]).toEqual(['thai']);
+  });
 });

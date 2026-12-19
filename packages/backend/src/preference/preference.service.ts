@@ -53,6 +53,8 @@ export type ExclusionInput = {
   dietType: DietType;
   avoidTags: FoodTag[];
   hiddenMealIds: number[];
+  /** Absent = none (preview-count for onboarding sends none) */
+  cuisines?: CuisinePref[];
 };
 
 const RELATIONS = {
@@ -220,9 +222,14 @@ export class PreferenceService {
       });
       rows.forEach((r) => excludedIngredientIds.add(r.ingredientId));
     }
+    const cuisines = input.cuisines ?? [];
+    const withLevel = (level: CuisineLevel) =>
+      new Set(cuisines.filter((c) => c.level === level).map((c) => c.cuisine));
     return {
       excludedIngredientIds,
       hiddenMealIds: new Set(input.hiddenMealIds),
+      neverCuisines: withLevel(CuisineLevel.NEVER),
+      lovedCuisines: withLevel(CuisineLevel.LOVE),
     };
   }
 
@@ -236,6 +243,7 @@ export class PreferenceService {
         dietType: view.dietType,
         avoidTags: view.avoidTags,
         hiddenMealIds: view.hiddenMeals.map((m) => m.id),
+        cuisines: view.cuisines,
       },
       manager,
     );

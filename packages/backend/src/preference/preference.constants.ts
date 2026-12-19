@@ -126,21 +126,20 @@ export enum CuisineLevel {
 /** A Love cuisine's meals are this many times as likely in random picks. */
 export const LOVE_WEIGHT = 3;
 
-export const CUISINE_COPY: Record<Cuisine, { emoji: string; label: string }> =
-  {
-    [Cuisine.CHINESE]: { emoji: '🥟', label: 'Chinese' },
-    [Cuisine.JAPANESE]: { emoji: '🍣', label: 'Japanese' },
-    [Cuisine.KOREAN]: { emoji: '🍲', label: 'Korean' },
-    [Cuisine.THAI]: { emoji: '🍜', label: 'Thai' },
-    [Cuisine.VIETNAMESE]: { emoji: '🥢', label: 'Vietnamese' },
-    [Cuisine.INDIAN]: { emoji: '🍛', label: 'Indian' },
-    [Cuisine.MIDDLE_EASTERN]: { emoji: '🧆', label: 'Middle Eastern' },
-    [Cuisine.ITALIAN]: { emoji: '🍝', label: 'Italian' },
-    [Cuisine.MEDITERRANEAN]: { emoji: '🫒', label: 'Mediterranean' },
-    [Cuisine.MEXICAN]: { emoji: '🌮', label: 'Mexican' },
-    [Cuisine.AMERICAN]: { emoji: '🍔', label: 'American' },
-    [Cuisine.OTHER]: { emoji: '🍽️', label: 'Other' },
-  };
+export const CUISINE_COPY: Record<Cuisine, { emoji: string; label: string }> = {
+  [Cuisine.CHINESE]: { emoji: '🥟', label: 'Chinese' },
+  [Cuisine.JAPANESE]: { emoji: '🍣', label: 'Japanese' },
+  [Cuisine.KOREAN]: { emoji: '🍲', label: 'Korean' },
+  [Cuisine.THAI]: { emoji: '🍜', label: 'Thai' },
+  [Cuisine.VIETNAMESE]: { emoji: '🥢', label: 'Vietnamese' },
+  [Cuisine.INDIAN]: { emoji: '🍛', label: 'Indian' },
+  [Cuisine.MIDDLE_EASTERN]: { emoji: '🧆', label: 'Middle Eastern' },
+  [Cuisine.ITALIAN]: { emoji: '🍝', label: 'Italian' },
+  [Cuisine.MEDITERRANEAN]: { emoji: '🫒', label: 'Mediterranean' },
+  [Cuisine.MEXICAN]: { emoji: '🌮', label: 'Mexican' },
+  [Cuisine.AMERICAN]: { emoji: '🍔', label: 'American' },
+  [Cuisine.OTHER]: { emoji: '🍽️', label: 'Other' },
+};
 
 /** Display order: every value, `OTHER` last. */
 export const CUISINE_ORDER: Cuisine[] = Object.values(Cuisine);
