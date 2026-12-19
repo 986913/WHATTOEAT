@@ -130,5 +130,15 @@ DROP TEMPORARY TABLE meal_cuisine_seed;
 -- SELECT cuisine, COUNT(*) FROM meals WHERE creator_id IS NULL GROUP BY cuisine;
 -- SELECT id, name FROM meals WHERE creator_id IS NULL AND cuisine IS NULL;   -- expect none
 
--- Rollback (clears every system meal's cuisine, including any set later by an admin):
--- UPDATE meals SET cuisine = NULL WHERE creator_id IS NULL;
+-- Rollback: clears only the meals this file classified. The 54 meals of
+-- 2026-12-19-add-diverse-system-meals.sql (names not in the list above) and users' dishes
+-- keep their cuisine. Do NOT use a bare `UPDATE meals SET cuisine = NULL WHERE creator_id
+-- IS NULL`: after the seed has run it would wipe the seed's cuisines too.
+-- Re-run this file's CREATE TEMPORARY TABLE and INSERT (everything above START
+-- TRANSACTION), then:
+-- UPDATE meals m
+-- JOIN meal_cuisine_seed s ON s.name = TRIM(m.name) AND s.cuisine = m.cuisine
+-- SET m.cuisine = NULL
+-- WHERE m.creator_id IS NULL;
+-- DROP TEMPORARY TABLE meal_cuisine_seed;
+-- (A cuisine an admin later changed to a different value is kept.)
