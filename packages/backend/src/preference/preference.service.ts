@@ -251,15 +251,25 @@ export class PreferenceService {
 
   async describeForPrompt(userId: number): Promise<PromptConstraints | null> {
     const view = await this.getMine(userId);
-    if (view.dietType === DietType.NONE && view.avoidTags.length === 0) {
+    if (
+      view.dietType === DietType.NONE &&
+      view.avoidTags.length === 0 &&
+      view.cuisines.length === 0
+    ) {
       return null;
     }
     const lower = (tag: FoodTag) => TAG_COPY[tag].label.toLowerCase();
+    const cuisineLabels = (level: CuisineLevel) =>
+      view.cuisines
+        .filter((c) => c.level === level)
+        .map((c) => CUISINE_COPY[c.cuisine].label);
     return {
       dietLabel:
         view.dietType === DietType.NONE ? null : DIET_COPY[view.dietType].label,
       dietExcludedTagLabels: excludedTagsFor(view.dietType, []).map(lower),
       avoidLabels: view.avoidTags.map(lower),
+      neverCuisineLabels: cuisineLabels(CuisineLevel.NEVER),
+      lovedCuisineLabels: cuisineLabels(CuisineLevel.LOVE),
     };
   }
 }

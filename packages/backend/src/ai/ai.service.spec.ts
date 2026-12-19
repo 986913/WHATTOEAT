@@ -15,6 +15,8 @@ const CONSTRAINTS = {
   dietLabel: 'Vegetarian',
   dietExcludedTagLabels: ['Pork'],
   avoidLabels: ['Nuts'],
+  neverCuisineLabels: [] as string[],
+  lovedCuisineLabels: [] as string[],
 };
 
 type StreamArgs = {
@@ -45,15 +47,21 @@ function runGeneration(
 
 function makeService() {
   const planService = {
-    getEligibleMealsByType: jest
-      .fn()
-      .mockImplementation((typeId: number) =>
-        Promise.resolve(
-          typeId === 1
-            ? [{ id: 7, name: 'Oats', creator: null, ingredients: [] }]
-            : [],
-        ),
+    getEligibleMealsByType: jest.fn().mockImplementation((typeId: number) =>
+      Promise.resolve(
+        typeId === 1
+          ? [
+              {
+                id: 7,
+                name: 'Oats',
+                cuisine: 'chinese',
+                creator: null,
+                ingredients: [],
+              },
+            ]
+          : [],
       ),
+    ),
     getMealsByTypeForUser: jest.fn(),
   };
   const preferenceService = {
@@ -185,5 +193,117 @@ describe('AiService preferences', () => {
     );
     expect(res.meals[1].mealId).toBeNull();
     expect(res.meals[1].mealName).toBeUndefined();
+  });
+
+  describe('cuisine', () => {
+    const withLoved = {
+      ...CONSTRAINTS,
+      lovedCuisineLabels: ['Chinese'],
+    };
+
+    it('pool lines carry no cuisine for a user without cuisine settings', async () => {
+      const { service } = makeService();
+      stream.mockReturnValue((async function* () {})());
+
+      await runGeneration(service, 't5', 1, undefined);
+
+      const system = stream.mock.calls[0][0].system;
+      expect(system).toContain('Breakfast: Oats (id:7)');
+      expect(system).not.toContain('Oats (id:7, chinese)');
+    });
+
+    it('pool lines carry cuisines for a user with cuisine settings', async () => {
+      const { service, preferenceService } = makeService();
+      preferenceService.describeForPrompt.mockResolvedValue(withLoved);
+      stream.mockReturnValue((async function* () {})());
+
+      await runGeneration(service, 't6', 1, undefined);
+
+      const system = stream.mock.calls[0][0].system;
+      expect(system).toContain('Breakfast: Oats (id:7, chinese)');
+      expect(system).toContain(
+        'Preferred cuisines (favor these, but keep some variety): Chinese',
+      );
+    });
+
+    it('regenerateMeal pool carries cuisines for a user with cuisine settings', async () => {
+      const { service, preferenceService } = makeService();
+      preferenceService.describeForPrompt.mockResolvedValue(withLoved);
+      create.mockResolvedValue({
+        content: [
+          { type: 'text', text: '"mealId":7,"name":"Oats","reason":"x"}' },
+        ],
+      });
+
+      await service.regenerateMeal(1, 1, '2026-01-01', '');
+
+      expect(create.mock.calls[0][0].system).toContain('Oats (id:7, chinese)');
+    });
+
+    it('enrichDay normalizes an invented meal cuisine', async () => {
+      const { service } = makeService();
+      const day = {
+        date: '2026-12-14',
+        meals: [
+          {
+            typeId: 1,
+            mealId: null,
+            suggestion: {
+              name: 'Ceviche',
+              ingredients: [],
+              cuisine: 'Peruvian',
+            },
+          },
+          {
+            typeId: 1,
+            mealId: null,
+            suggestion: { name: 'Pad Thai', ingredients: [], cuisine: ' Thai' },
+          },
+          {
+            typeId: 1,
+            mealId: null,
+            suggestion: { name: 'Mystery', ingredients: [] },
+          },
+        ],
+      };
+
+      const res = await (
+        service as unknown as {
+          enrichDay: (
+            d: typeof day,
+            p: Map<number, unknown[]>,
+          ) => Promise<{
+            meals: { suggestion?: { cuisine: string | null } }[];
+          }>;
+        }
+      ).enrichDay(day, new Map());
+
+      expect(res.meals.map((m) => m.suggestion?.cuisine)).toEqual([
+        'other',
+        'thai',
+        null,
+      ]);
+    });
+
+    it('regenerateMeal returns the normalized cuisine of a new meal', async () => {
+      const { service } = makeService();
+      create.mockResolvedValue({
+        content: [
+          {
+            type: 'text',
+            text: '"mealId":null,"name":"Pad Thai","ingredients":["rice noodles"],"cuisine":"Thai","reason":"x"}',
+          },
+        ],
+      });
+
+      const res = await service.regenerateMeal(1, 1, '2026-01-01', '');
+
+      expect(res.mealId).toBeNull();
+      expect(res.suggestion).toEqual({
+        name: 'Pad Thai',
+        ingredients: ['rice noodles'],
+        cuisine: 'thai',
+      });
+    });
   });
 });

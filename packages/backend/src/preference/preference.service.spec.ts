@@ -162,6 +162,8 @@ describe('PreferenceService', () => {
         'shellfish',
       ],
       avoidLabels: ['nuts'],
+      neverCuisineLabels: [],
+      lovedCuisineLabels: [],
     });
   });
 
@@ -276,5 +278,26 @@ describe('PreferenceService', () => {
     );
     const ex = await service.resolveExclusions(1);
     expect([...ex.neverCuisines]).toEqual(['thai']);
+  });
+
+  it('describeForPrompt is not null when only cuisines are set', async () => {
+    const { service } = build();
+    await service.upsert(
+      1,
+      dto({
+        cuisines: [
+          { cuisine: Cuisine.ITALIAN, level: CuisineLevel.LOVE },
+          { cuisine: Cuisine.CHINESE, level: CuisineLevel.LOVE },
+          { cuisine: Cuisine.MIDDLE_EASTERN, level: CuisineLevel.NEVER },
+        ],
+      }),
+    );
+    expect(await service.describeForPrompt(1)).toEqual({
+      dietLabel: null,
+      dietExcludedTagLabels: [],
+      avoidLabels: [],
+      neverCuisineLabels: ['Middle Eastern'],
+      lovedCuisineLabels: ['Chinese', 'Italian'],
+    });
   });
 });

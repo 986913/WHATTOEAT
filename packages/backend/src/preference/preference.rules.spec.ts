@@ -60,6 +60,8 @@ describe('buildConstraintsSection', () => {
         dietLabel: null,
         dietExcludedTagLabels: [],
         avoidLabels: [],
+        neverCuisineLabels: [],
+        lovedCuisineLabels: [],
       }),
     ).toBe('');
   });
@@ -69,6 +71,8 @@ describe('buildConstraintsSection', () => {
         dietLabel: 'Vegetarian',
         dietExcludedTagLabels: ['pork', 'beef'],
         avoidLabels: ['nuts', 'coriander'],
+        neverCuisineLabels: [],
+        lovedCuisineLabels: [],
       }),
     ).toBe(
       `HARD CONSTRAINTS (the user's saved food preferences — never violate them, including for NEW meals you suggest):
@@ -149,4 +153,52 @@ describe('mealWeight', () => {
     expect(mealWeight({ cuisine: null }, loved)).toBe(1);
     expect(mealWeight({}, loved)).toBe(1);
   });
+});
+
+describe('buildConstraintsSection with cuisines', () => {
+  const none = {
+    dietLabel: null,
+    dietExcludedTagLabels: [],
+    avoidLabels: [],
+  };
+
+  it('renders Never cuisines as a hard line and Love as a soft line after the block', () => {
+    expect(
+      buildConstraintsSection({
+        ...none,
+        neverCuisineLabels: ['Indian', 'Thai'],
+        lovedCuisineLabels: ['Chinese', 'Italian'],
+      }),
+    ).toBe(
+      `HARD CONSTRAINTS (the user's saved food preferences — never violate them, including for NEW meals you suggest):
+- Never suggest these cuisines: Indian, Thai
+
+Preferred cuisines (favor these, but keep some variety): Chinese, Italian`,
+    );
+  });
+
+  it('Love alone gives only the soft line', () =>
+    expect(
+      buildConstraintsSection({
+        ...none,
+        neverCuisineLabels: [],
+        lovedCuisineLabels: ['Chinese'],
+      }),
+    ).toBe('Preferred cuisines (favor these, but keep some variety): Chinese'));
+
+  it('Never cuisines come after the diet and avoid lines', () =>
+    expect(
+      buildConstraintsSection({
+        dietLabel: 'Vegetarian',
+        dietExcludedTagLabels: ['pork'],
+        avoidLabels: ['nuts'],
+        neverCuisineLabels: ['Indian'],
+        lovedCuisineLabels: [],
+      }),
+    ).toBe(
+      `HARD CONSTRAINTS (the user's saved food preferences — never violate them, including for NEW meals you suggest):
+- Diet: Vegetarian — never include: pork
+- Never include: nuts
+- Never suggest these cuisines: Indian`,
+    ));
 });

@@ -2,7 +2,9 @@ import {
   buildRegeneratePrompt,
   buildSystemPrompt,
   buildUserPrompt,
+  poolEntry,
 } from './ai.prompts';
+import { Cuisine } from 'src/preference/preference.constants';
 
 const BLOCK = 'HARD CONSTRAINTS (test)\n- Never include: Pork';
 const POOL = ['Breakfast: Oats (id:1)', 'Lunch: Salad (id:2)'];
@@ -59,6 +61,32 @@ describe('ai.prompts', () => {
       expect(buildUserPrompt(['a', 'b'], 'spicy')).toBe(
         'Plan for dates: a, b\n\nUSER PREFERENCE: spicy',
       );
+    });
+  });
+
+  describe('cuisine', () => {
+    it('poolEntry adds the cuisine only when asked and known', () => {
+      const tofu = { id: 11, name: 'Mapo Tofu', cuisine: Cuisine.CHINESE };
+      expect(poolEntry(tofu, true)).toBe('Mapo Tofu (id:11, chinese)');
+      expect(poolEntry(tofu, false)).toBe('Mapo Tofu (id:11)');
+      expect(poolEntry({ ...tofu, cuisine: null }, true)).toBe(
+        'Mapo Tofu (id:11)',
+      );
+      expect(poolEntry({ id: 11, name: 'Mapo Tofu' }, true)).toBe(
+        'Mapo Tofu (id:11)',
+      );
+    });
+
+    it('both output formats ask for a cuisine from the enum list', () => {
+      for (const p of [
+        buildSystemPrompt(POOL, ''),
+        buildRegeneratePrompt('Lunch', 'x', ''),
+      ]) {
+        expect(p).toContain('"cuisine"');
+        expect(p).toContain(
+          'chinese, japanese, korean, thai, vietnamese, indian, middle_eastern, italian, mediterranean, mexican, american, other',
+        );
+      }
     });
   });
 });

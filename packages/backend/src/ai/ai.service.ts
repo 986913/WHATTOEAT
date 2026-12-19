@@ -9,12 +9,21 @@ import { RedisPubSubService } from './redis-pubsub.service';
 import { ConfigEnum } from 'src/enum/config.enum';
 import { fetchFoodImage } from 'src/utils/unsplash';
 import { PreferenceService } from 'src/preference/preference.service';
-import { buildConstraintsSection } from 'src/preference/preference.rules';
+import {
+  PromptConstraints,
+  buildConstraintsSection,
+  toCuisine,
+} from 'src/preference/preference.rules';
 import {
   buildRegeneratePrompt,
   buildSystemPrompt,
   buildUserPrompt,
+  poolEntry,
 } from './ai.prompts';
+
+/** Show cuisines in the meal pool only to users who set any */
+const hasCuisineSettings = (c: PromptConstraints | null) =>
+  !!c && c.neverCuisineLabels.length + c.lovedCuisineLabels.length > 0;
 
 const MEAL_TYPE_IDS = [1, 2, 3];
 const MEAL_TYPE_NAMES: Record<number, string> = {
@@ -29,7 +38,7 @@ type RawDay = {
     typeId: number;
     mealId: number | null;
     reason: string;
-    suggestion?: { name: string; ingredients: string[] };
+    suggestion?: { name: string; ingredients: string[]; cuisine?: unknown };
   }[];
 };
 
@@ -102,13 +111,25 @@ export class AiService {
         const imageUrl = suggestionName
           ? await fetchFoodImage(suggestionName, this.unsplashKey)
           : '';
-        return { ...m, mealId: null, mealImageUrl: imageUrl || null };
+        const suggestion = m.suggestion && {
+          ...m.suggestion,
+          cuisine: toCuisine(m.suggestion.cuisine),
+        };
+        return {
+          ...m,
+          mealId: null,
+          mealImageUrl: imageUrl || null,
+          ...(suggestion && { suggestion }),
+        };
       }),
     );
     return { ...day, meals: enrichedMeals };
   }
 
-  private async buildMealPool(userId: number): Promise<{
+  private async buildMealPool(
+    userId: number,
+    withCuisine: boolean,
+  ): Promise<{
     mealPoolLines: string[];
     fullMealsByType: Map<number, MealEntity[]>;
   }> {
@@ -122,7 +143,7 @@ export class AiService {
       );
       fullMealsByType.set(typeId, meals);
       if (meals.length === 0) continue;
-      const list = meals.map((m) => `${m.name} (id:${m.id})`).join(', ');
+      const list = meals.map((m) => poolEntry(m, withCuisine)).join(', ');
       mealPoolLines.push(`${MEAL_TYPE_NAMES[typeId]}: ${list}`);
     }
 
@@ -161,12 +182,13 @@ export class AiService {
     preference: string,
   ) {
     const typeName = MEAL_TYPE_NAMES[typeId] ?? 'Meal';
+    const described = await this.preferenceService.describeForPrompt(userId);
     const meals = await this.planService.getEligibleMealsByType(typeId, userId);
     const poolList =
-      meals.map((m) => `${m.name} (id:${m.id})`).join(', ') || '(none)';
-    const constraints = buildConstraintsSection(
-      await this.preferenceService.describeForPrompt(userId),
-    );
+      meals
+        .map((m) => poolEntry(m, hasCuisineSettings(described)))
+        .join(', ') || '(none)';
+    const constraints = buildConstraintsSection(described);
 
     const systemPrompt = buildRegeneratePrompt(typeName, poolList, constraints);
 
@@ -223,7 +245,11 @@ export class AiService {
       isOwnMeal: false,
       isAiSuggestion: true,
       reason: parsed.reason,
-      suggestion: { name: parsed.name, ingredients: parsed.ingredients ?? [] },
+      suggestion: {
+        name: parsed.name,
+        ingredients: parsed.ingredients ?? [],
+        cuisine: toCuisine(parsed.cuisine),
+      },
     };
   }
 
@@ -232,6 +258,7 @@ export class AiService {
     name: string;
     reason: string;
     ingredients?: string[];
+    cuisine?: unknown;
   } | null {
     try {
       const start = text.indexOf('{');
@@ -242,6 +269,7 @@ export class AiService {
         name: string;
         reason: string;
         ingredients?: string[];
+        cuisine?: unknown;
       };
       if (!parsed.name) return null;
       return parsed;
@@ -294,9 +322,12 @@ export class AiService {
     );
 
     try {
-      // 1. Fetch meal pool
-      const { mealPoolLines, fullMealsByType } =
-        await this.buildMealPool(userId);
+      // 1. Saved preferences first: they decide how the pool is labelled
+      const described = await this.preferenceService.describeForPrompt(userId);
+      const { mealPoolLines, fullMealsByType } = await this.buildMealPool(
+        userId,
+        hasCuisineSettings(described),
+      );
 
       // 2. Build `days` dates starting from startDate (or today)
       if (startDate && !dayjs(startDate).isValid()) {
@@ -308,9 +339,7 @@ export class AiService {
       );
 
       // 3. Build prompts
-      const constraints = buildConstraintsSection(
-        await this.preferenceService.describeForPrompt(userId),
-      );
+      const constraints = buildConstraintsSection(described);
       const systemPrompt = buildSystemPrompt(mealPoolLines, constraints);
       const userPrompt = buildUserPrompt(dates, preference);
 

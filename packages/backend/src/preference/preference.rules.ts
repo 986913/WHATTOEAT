@@ -103,6 +103,10 @@ export type PromptConstraints = {
   dietLabel: string | null;
   dietExcludedTagLabels: string[];
   avoidLabels: string[];
+  /** Never cuisines: a hard line in the constraints block */
+  neverCuisineLabels: string[];
+  /** Love cuisines: a soft preference after the block, never a constraint */
+  lovedCuisineLabels: string[];
 };
 
 export function buildConstraintsSection(c: PromptConstraints | null): string {
@@ -116,9 +120,24 @@ export function buildConstraintsSection(c: PromptConstraints | null): string {
   if (c.avoidLabels.length > 0) {
     lines.push(`- Never include: ${c.avoidLabels.join(', ')}`);
   }
-  if (lines.length === 0) return '';
-  return [
-    `HARD CONSTRAINTS (the user's saved food preferences — never violate them, including for NEW meals you suggest):`,
-    ...lines,
-  ].join('\n');
+  if (c.neverCuisineLabels.length > 0) {
+    lines.push(
+      `- Never suggest these cuisines: ${c.neverCuisineLabels.join(', ')}`,
+    );
+  }
+  const sections: string[] = [];
+  if (lines.length > 0) {
+    sections.push(
+      [
+        `HARD CONSTRAINTS (the user's saved food preferences — never violate them, including for NEW meals you suggest):`,
+        ...lines,
+      ].join('\n'),
+    );
+  }
+  if (c.lovedCuisineLabels.length > 0) {
+    sections.push(
+      `Preferred cuisines (favor these, but keep some variety): ${c.lovedCuisineLabels.join(', ')}`,
+    );
+  }
+  return sections.join('\n\n');
 }
