@@ -291,61 +291,106 @@ sequenceDiagram
 ```mermaid
 erDiagram
     users ||--o| profiles : "has one"
-    users }o--o{ roles : "many-to-many"
+    users }o--o{ roles : "users_roles"
     users ||--o{ plans : "has many"
     users ||--o{ logs : "has many"
-    users ||--o{ meals : "creates (custom)"
+    users ||--o{ meals : "creates (private dishes)"
+    users ||--o| user_preferences : "has one"
     meals ||--o{ plans : "used in"
-    meals }o--o{ types : "many-to-many"
-    meals }o--o{ ingredients : "many-to-many"
-    types ||--o{ plans : "categorizes"
+    types ||--o{ plans : "meal slot"
+    meals }o--o{ types : "meals_types"
+    meals }o--o{ ingredients : "meals_ingredients"
+    ingredients ||--o{ ingredients_tags : "tagged with"
+    user_preferences ||--o{ user_preferences_avoid_tags : "avoids"
+    user_preferences ||--o{ user_preferences_cuisines : "rates cuisines"
+    user_preferences }o--o{ meals : "user_preferences_hidden_meals"
 
     users {
         int id PK
-        string username
-        string password
-        string googleId
+        string username UK
+        string password "nullable (Google sign-in)"
+        string googleId UK "nullable"
         string email
+        string resetPasswordToken
+        datetime resetPasswordExpires
+        datetime lastLoginAt
     }
     profiles {
         int id PK
+        int user_id FK
         string gender
         string photo
         string address
     }
     roles {
         int id PK
-        string name
+        string roleName
     }
     plans {
         int id PK
         date date
-        int userId FK
-        int mealId FK
-        int typeId FK
+        int user_id FK
+        int meal_id FK
+        int type_id FK
     }
     meals {
         int id PK
         string name
-        string videoUrl
-        string imageUrl
-        int creator_id FK
+        text videoUrl
+        text imageUrl
+        enum cuisine "NULL = not classified"
+        int creator_id FK "NULL = system meal"
     }
     types {
         int id PK
-        string name
+        enum name UK "breakfast | lunch | dinner | snack"
     }
     ingredients {
         int id PK
-        string name
+        string name UK
+        datetime reviewedAt "NULL = waiting for admin review"
+    }
+    ingredients_tags {
+        int ingredientId PK, FK
+        enum tag PK "pork, beef, dairy, gluten, ..."
+    }
+    user_preferences {
+        int id PK
+        int user_id FK, UK
+        enum dietType "none | vegetarian | vegan | pescatarian | halal_friendly"
+        datetime onboardingCompletedAt
+        datetime createdAt
+        datetime updatedAt
+    }
+    user_preferences_avoid_tags {
+        int preferenceId PK, FK
+        enum tag PK
+    }
+    user_preferences_cuisines {
+        int preferenceId PK, FK
+        enum cuisine PK
+        enum level "love | never"
     }
     logs {
         int id PK
-        int userId FK
+        int user_id FK
+        string path
+        string method
+        string data
+        int result
     }
 ```
 
-> Constraint: `UNIQUE(user_id, date, type_id)` — one meal per user per slot per day.
+**Constraints and conventions**
+
+- `plans`: `UNIQUE(user_id, date, type_id)`, one meal per user per slot per day.
+- `meals.creator_id`: `NULL` is a system meal everyone sees; a value is that user's private dish.
+- **Food tags** (`ingredients_tags.tag`, `user_preferences_avoid_tags.tag`) say what an ingredient *contains*: `pork`, `beef`, `other_meat`, `poultry`, `fish`, `shellfish`, `dairy`, `egg`, `nuts`, `gluten`, `alcohol`. An ingredient with no tags contains none of them.
+- **Diet types are code rules over tags**, not rows: for example `vegetarian` excludes every meat and seafood tag. A meal is hidden from a user when any of its ingredients carries a tag their diet or avoid list excludes, or when they hid that meal.
+- **Cuisines** (`meals.cuisine`, `user_preferences_cuisines`): each user rates a cuisine Love, Okay or Never. Okay is the default and has no row. A Never cuisine hides its meals the same way an avoided tag does; a Love cuisine makes its meals three times as likely in random picks. A meal with no cuisine (`NULL`) or `other` always counts as Okay.
+- `ingredients.reviewedAt`: ingredients users add through AI ideas start unreviewed, with no tags, until an admin reviews them.
+- Join tables (`users_roles`, `meals_types`, `meals_ingredients`, `user_preferences_hidden_meals`) have composite primary keys over their two foreign keys.
+- Schema changes in production are hand-written SQL in [`packages/backend/sql/`](packages/backend/sql/), run as an ECS one-off task. There is no TypeORM sync or migration runner.
 
 ---
 
