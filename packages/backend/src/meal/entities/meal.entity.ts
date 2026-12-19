@@ -11,6 +11,7 @@ import { TypeEntity } from '../../type/entities/type.entity';
 import { IngredientEntity } from 'src/ingredient/entities/ingredient.entity';
 import { PlanEntity } from '../../plan/entities/plan.entity';
 import { UserEntity } from '../../user/entities/user.entity';
+import { Cuisine } from 'src/preference/preference.constants';
 
 //@Entity(meals)装饰器告诉 TypeORM：这是一个数据库的表, 表名为meals
 @Entity('meals') // 表名为复数
@@ -26,6 +27,10 @@ export class MealEntity {
 
   @Column({ type: 'text' })
   imageUrl: string; // for preview
+
+  // null = not classified yet; null and OTHER always count as "Okay"
+  @Column({ type: 'enum', enum: Cuisine, nullable: true })
+  cuisine: Cuisine | null;
 
   // null = public/system meal, set = private user-created meal
   @ManyToOne(() => UserEntity, { nullable: true, onDelete: 'CASCADE' })

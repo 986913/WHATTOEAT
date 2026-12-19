@@ -1,6 +1,11 @@
 import { NotFoundException } from '@nestjs/common';
 import { PreferenceService } from './preference.service';
-import { DietType, FoodTag } from './preference.constants';
+import {
+  Cuisine,
+  CuisineLevel,
+  DietType,
+  FoodTag,
+} from './preference.constants';
 
 const NUTS = FoodTag.NUTS;
 
@@ -62,6 +67,7 @@ describe('PreferenceService', () => {
     await expect(service.getMine(1)).resolves.toEqual({
       dietType: 'none',
       avoidTags: [],
+      cuisines: [],
       hiddenMeals: [],
       onboardingCompletedAt: null,
     });
@@ -171,5 +177,70 @@ describe('PreferenceService', () => {
     });
     expect(o.tags[0].value).toBe('pork');
     expect(o.tags).toHaveLength(11);
+  });
+  it('upsert stores cuisines and getMine returns them in display order', async () => {
+    const { service } = build();
+    await service.upsert(
+      1,
+      dto({
+        cuisines: [
+          { cuisine: Cuisine.ITALIAN, level: CuisineLevel.LOVE },
+          { cuisine: Cuisine.CHINESE, level: CuisineLevel.LOVE },
+          { cuisine: Cuisine.INDIAN, level: CuisineLevel.NEVER },
+        ],
+      }),
+    );
+    expect((await service.getMine(1)).cuisines).toEqual([
+      { cuisine: 'chinese', level: 'love' },
+      { cuisine: 'indian', level: 'never' },
+      { cuisine: 'italian', level: 'love' },
+    ]);
+  });
+
+  it('upsert without cuisines keeps the saved ones (onboarding sends none)', async () => {
+    const { service } = build();
+    await service.upsert(
+      1,
+      dto({ cuisines: [{ cuisine: Cuisine.THAI, level: CuisineLevel.NEVER }] }),
+    );
+    await service.upsert(1, dto({ dietType: DietType.VEGAN }));
+    expect((await service.getMine(1)).cuisines).toEqual([
+      { cuisine: 'thai', level: 'never' },
+    ]);
+  });
+
+  it('upsert with cuisines: [] clears them', async () => {
+    const { service } = build();
+    await service.upsert(
+      1,
+      dto({ cuisines: [{ cuisine: Cuisine.THAI, level: CuisineLevel.NEVER }] }),
+    );
+    await service.upsert(1, dto({ cuisines: [] }));
+    expect((await service.getMine(1)).cuisines).toEqual([]);
+  });
+
+  it('getMine defaults cuisines to []', async () => {
+    expect((await build().service.getMine(1)).cuisines).toEqual([]);
+  });
+
+  it('getOptions lists the 11 cuisines without other', () => {
+    const o = build().service.getOptions();
+    expect(o.cuisines.map((c) => c.value)).toEqual([
+      'chinese',
+      'japanese',
+      'korean',
+      'thai',
+      'vietnamese',
+      'indian',
+      'middle_eastern',
+      'italian',
+      'mediterranean',
+      'mexican',
+      'american',
+    ]);
+    expect(o.cuisines[6]).toMatchObject({
+      value: 'middle_eastern',
+      label: 'Middle Eastern',
+    });
   });
 });

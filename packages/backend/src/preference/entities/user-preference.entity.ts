@@ -14,6 +14,7 @@ import { UserEntity } from 'src/user/entities/user.entity';
 import { MealEntity } from 'src/meal/entities/meal.entity';
 import { DietType } from '../preference.constants';
 import { PreferenceAvoidTagEntity } from './preference-avoid-tag.entity';
+import { PreferenceCuisineEntity } from './preference-cuisine.entity';
 
 @Entity('user_preferences')
 export class UserPreferenceEntity {
@@ -31,6 +32,11 @@ export class UserPreferenceEntity {
     cascade: true,
   })
   avoidTagLinks: PreferenceAvoidTagEntity[];
+
+  @OneToMany(() => PreferenceCuisineEntity, (l) => l.preference, {
+    cascade: true,
+  })
+  cuisineLinks: PreferenceCuisineEntity[];
 
   @ManyToMany(() => MealEntity)
   @JoinTable({

@@ -100,3 +100,52 @@ export const TAG_ORDER: FoodTag[] = [
   FoodTag.GLUTEN,
   FoodTag.ALCOHOL,
 ];
+
+/** One cuisine per meal. `OTHER` is never listed in the preferences UI. */
+export enum Cuisine {
+  CHINESE = 'chinese',
+  JAPANESE = 'japanese',
+  KOREAN = 'korean',
+  THAI = 'thai',
+  VIETNAMESE = 'vietnamese',
+  INDIAN = 'indian',
+  MIDDLE_EASTERN = 'middle_eastern',
+  ITALIAN = 'italian',
+  MEDITERRANEAN = 'mediterranean',
+  MEXICAN = 'mexican',
+  AMERICAN = 'american',
+  OTHER = 'other',
+}
+
+/** Stored levels. "Okay" is the default and has no row. */
+export enum CuisineLevel {
+  LOVE = 'love',
+  NEVER = 'never',
+}
+
+/** A Love cuisine's meals are this many times as likely in random picks. */
+export const LOVE_WEIGHT = 3;
+
+export const CUISINE_COPY: Record<Cuisine, { emoji: string; label: string }> =
+  {
+    [Cuisine.CHINESE]: { emoji: '🥟', label: 'Chinese' },
+    [Cuisine.JAPANESE]: { emoji: '🍣', label: 'Japanese' },
+    [Cuisine.KOREAN]: { emoji: '🍲', label: 'Korean' },
+    [Cuisine.THAI]: { emoji: '🍜', label: 'Thai' },
+    [Cuisine.VIETNAMESE]: { emoji: '🥢', label: 'Vietnamese' },
+    [Cuisine.INDIAN]: { emoji: '🍛', label: 'Indian' },
+    [Cuisine.MIDDLE_EASTERN]: { emoji: '🧆', label: 'Middle Eastern' },
+    [Cuisine.ITALIAN]: { emoji: '🍝', label: 'Italian' },
+    [Cuisine.MEDITERRANEAN]: { emoji: '🫒', label: 'Mediterranean' },
+    [Cuisine.MEXICAN]: { emoji: '🌮', label: 'Mexican' },
+    [Cuisine.AMERICAN]: { emoji: '🍔', label: 'American' },
+    [Cuisine.OTHER]: { emoji: '🍽️', label: 'Other' },
+  };
+
+/** Display order: every value, `OTHER` last. */
+export const CUISINE_ORDER: Cuisine[] = Object.values(Cuisine);
+
+/** The cuisines a user can rate (every one with at least one system meal). */
+export const LISTED_CUISINES: Cuisine[] = CUISINE_ORDER.filter(
+  (c) => c !== Cuisine.OTHER,
+);

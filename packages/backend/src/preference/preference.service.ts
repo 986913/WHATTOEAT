@@ -7,10 +7,16 @@ import { UserEntity } from 'src/user/entities/user.entity';
 import { UserPreferenceEntity } from './entities/user-preference.entity';
 import { PreferenceAvoidTagEntity } from './entities/preference-avoid-tag.entity';
 import { UpdatePreferencesDTO } from './dto/update-preferences.dto';
+import { PreferenceCuisineEntity } from './entities/preference-cuisine.entity';
 import {
+  CUISINE_COPY,
+  CUISINE_ORDER,
+  Cuisine,
+  CuisineLevel,
   DIET_COPY,
   DietType,
   FoodTag,
+  LISTED_CUISINES,
   TAG_COPY,
   TAG_ORDER,
 } from './preference.constants';
@@ -20,9 +26,13 @@ import {
   PromptConstraints,
 } from './preference.rules';
 
+export type CuisinePref = { cuisine: Cuisine; level: CuisineLevel };
+
 export type PreferencesView = {
   dietType: DietType;
   avoidTags: FoodTag[];
+  /** Love / Never only, in display order; Okay cuisines are absent */
+  cuisines: CuisinePref[];
   hiddenMeals: { id: number; name: string; imageUrl: string }[];
   onboardingCompletedAt: Date | null;
 };
@@ -36,6 +46,7 @@ export type PreferenceOptionsView = {
     excludedTags: FoodTag[];
   }[];
   tags: { value: FoodTag; emoji: string; label: string }[];
+  cuisines: { value: Cuisine; emoji: string; label: string }[];
 };
 
 export type ExclusionInput = {
@@ -46,6 +57,7 @@ export type ExclusionInput = {
 
 const RELATIONS = {
   avoidTagLinks: true,
+  cuisineLinks: true,
   hiddenMeals: true,
 } as const;
 
@@ -54,14 +66,22 @@ const toView = (p: UserPreferenceEntity | null): PreferencesView => {
     return {
       dietType: DietType.NONE,
       avoidTags: [],
+      cuisines: [],
       hiddenMeals: [],
       onboardingCompletedAt: null,
     };
   }
   const tags = new Set((p.avoidTagLinks ?? []).map((l) => l.tag));
+  const levels = new Map(
+    (p.cuisineLinks ?? []).map((l) => [l.cuisine, l.level] as const),
+  );
   return {
     dietType: p.dietType,
     avoidTags: TAG_ORDER.filter((t) => tags.has(t)),
+    cuisines: CUISINE_ORDER.filter((c) => levels.has(c)).map((cuisine) => ({
+      cuisine,
+      level: levels.get(cuisine)!,
+    })),
     hiddenMeals: (p.hiddenMeals ?? []).map((m) => ({
       id: m.id,
       name: m.name,
@@ -101,6 +121,10 @@ export class PreferenceService {
         excludedTags: excludedTagsFor(value, []),
       })),
       tags: TAG_ORDER.map((value) => ({ value, ...TAG_COPY[value] })),
+      cuisines: LISTED_CUISINES.map((value) => ({
+        value,
+        ...CUISINE_COPY[value],
+      })),
     };
   }
 
@@ -116,6 +140,7 @@ export class PreferenceService {
       user: { id: userId } as UserEntity,
       dietType: DietType.NONE,
       avoidTagLinks: [],
+      cuisineLinks: [],
       hiddenMeals: [],
       onboardingCompletedAt: null,
     });
@@ -140,6 +165,13 @@ export class PreferenceService {
     row.avoidTagLinks = [...new Set(dto.avoidTags)].map(
       (tag) => ({ tag, preferenceId: row.id }) as PreferenceAvoidTagEntity,
     );
+    // Absent = unchanged: onboarding saves diet and tags without cuisines
+    if (dto.cuisines !== undefined) {
+      row.cuisineLinks = dto.cuisines.map(
+        ({ cuisine, level }) =>
+          ({ cuisine, level, preferenceId: row.id }) as PreferenceCuisineEntity,
+      );
+    }
     if (dto.completeOnboarding && !row.onboardingCompletedAt) {
       row.onboardingCompletedAt = new Date();
     }
