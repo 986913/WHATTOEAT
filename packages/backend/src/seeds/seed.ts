@@ -18,7 +18,7 @@ import { PreferenceAvoidTagEntity } from '../preference/entities/preference-avoi
 import { PreferenceCuisineEntity } from '../preference/entities/preference-cuisine.entity';
 import { PlanEntity } from '../plan/entities/plan.entity';
 import { LogEntity } from '../log/entities/log.entity';
-import { FoodTag } from '../preference/preference.constants';
+import { Cuisine, FoodTag } from '../preference/preference.constants';
 
 // ── DataSource (mirrors app.module.ts for local dev) ──────────
 const AppDataSource = new DataSource({
@@ -89,8 +89,8 @@ const INGREDIENTS: Record<string, FoodTag[]> = {
   'Olive Oil': [],
 };
 
-// Each meal: [name, videoUrl, imageUrl, types[], ingredientNames[]]
-const MEALS: [string, string, string, MealType[], string[]][] = [
+// Each meal: [name, videoUrl, imageUrl, types[], ingredientNames[], cuisine]
+const MEALS: [string, string, string, MealType[], string[], Cuisine][] = [
   // ── Breakfast ──
   [
     'Scrambled Eggs on Toast',
@@ -98,6 +98,7 @@ const MEALS: [string, string, string, MealType[], string[]][] = [
     'https://images.unsplash.com/photo-1525351484163-7529414344d8',
     [MealType.BREAKFAST],
     ['Egg', 'Bread', 'Butter'],
+    Cuisine.AMERICAN,
   ],
   [
     'Oatmeal with Avocado',
@@ -105,6 +106,7 @@ const MEALS: [string, string, string, MealType[], string[]][] = [
     'https://images.unsplash.com/photo-1517673400267-0251440c45dc',
     [MealType.BREAKFAST],
     ['Oats', 'Avocado', 'Milk'],
+    Cuisine.AMERICAN,
   ],
   [
     'Egg Fried Rice',
@@ -112,6 +114,7 @@ const MEALS: [string, string, string, MealType[], string[]][] = [
     'https://images.unsplash.com/photo-1603133872878-684f208fb84b',
     [MealType.BREAKFAST, MealType.LUNCH],
     ['Rice', 'Egg', 'Soy Sauce', 'Onion', 'Garlic'],
+    Cuisine.CHINESE,
   ],
   // ── Lunch ──
   [
@@ -120,6 +123,7 @@ const MEALS: [string, string, string, MealType[], string[]][] = [
     'https://images.unsplash.com/photo-1546069901-ba9599a7e63c',
     [MealType.LUNCH],
     ['Chicken', 'Lettuce', 'Tomato', 'Avocado', 'Olive Oil'],
+    Cuisine.AMERICAN,
   ],
   [
     'Beef Noodle Soup',
@@ -127,6 +131,7 @@ const MEALS: [string, string, string, MealType[], string[]][] = [
     'https://images.unsplash.com/photo-1569718212165-3a8278d5f624',
     [MealType.LUNCH, MealType.DINNER],
     ['Beef', 'Noodles', 'Onion', 'Garlic', 'Soy Sauce'],
+    Cuisine.CHINESE,
   ],
   [
     'Shrimp Tacos',
@@ -134,6 +139,7 @@ const MEALS: [string, string, string, MealType[], string[]][] = [
     'https://images.unsplash.com/photo-1551504734-5ee1c4a1479b',
     [MealType.LUNCH],
     ['Shrimp', 'Lettuce', 'Tomato', 'Avocado', 'Onion'],
+    Cuisine.MEXICAN,
   ],
   // ── Dinner ──
   [
@@ -142,6 +148,7 @@ const MEALS: [string, string, string, MealType[], string[]][] = [
     'https://images.unsplash.com/photo-1467003909585-2f8a72700288',
     [MealType.DINNER],
     ['Salmon', 'Broccoli', 'Garlic', 'Olive Oil', 'Butter'],
+    Cuisine.AMERICAN,
   ],
   [
     'Pork Stir Fry',
@@ -149,6 +156,7 @@ const MEALS: [string, string, string, MealType[], string[]][] = [
     'https://images.unsplash.com/photo-1455619452474-d2be8b1e70cd',
     [MealType.DINNER],
     ['Pork', 'Bell Pepper', 'Onion', 'Garlic', 'Soy Sauce', 'Rice'],
+    Cuisine.CHINESE,
   ],
   [
     'Chicken Curry with Rice',
@@ -156,6 +164,7 @@ const MEALS: [string, string, string, MealType[], string[]][] = [
     'https://images.unsplash.com/photo-1585937421612-70a008356fbe',
     [MealType.DINNER],
     ['Chicken', 'Rice', 'Potato', 'Onion', 'Garlic', 'Tomato'],
+    Cuisine.INDIAN,
   ],
   [
     'Mushroom Risotto',
@@ -163,6 +172,7 @@ const MEALS: [string, string, string, MealType[], string[]][] = [
     'https://images.unsplash.com/photo-1476124369491-e7addf5db371',
     [MealType.DINNER, MealType.LUNCH],
     ['Rice', 'Mushroom', 'Onion', 'Garlic', 'Butter', 'Cheese'],
+    Cuisine.ITALIAN,
   ],
   // ── Snack ──
   [
@@ -171,6 +181,7 @@ const MEALS: [string, string, string, MealType[], string[]][] = [
     'https://images.unsplash.com/photo-1541519227354-08fa5d50c44d',
     [MealType.SNACK, MealType.BREAKFAST],
     ['Bread', 'Avocado', 'Egg'],
+    Cuisine.AMERICAN,
   ],
   [
     'Corn on the Cob',
@@ -178,6 +189,7 @@ const MEALS: [string, string, string, MealType[], string[]][] = [
     'https://images.unsplash.com/photo-1551754655-cd27e38d2076',
     [MealType.SNACK],
     ['Corn', 'Butter'],
+    Cuisine.AMERICAN,
   ],
 ];
 
@@ -254,7 +266,14 @@ async function seed() {
   const typeMap = new Map(allTypes.map((t) => [t.name, t]));
   const ingredientMap = new Map(allIngredients.map((i) => [i.name, i]));
 
-  for (const [name, videoUrl, imageUrl, types, ingredientNames] of MEALS) {
+  for (const [
+    name,
+    videoUrl,
+    imageUrl,
+    types,
+    ingredientNames,
+    cuisine,
+  ] of MEALS) {
     const exists = await mealRepo.findOne({ where: { name } });
     if (exists) continue;
 
@@ -262,6 +281,7 @@ async function seed() {
       name,
       videoUrl,
       imageUrl,
+      cuisine,
       types: types.map((t) => typeMap.get(t)!).filter(Boolean),
       ingredients: ingredientNames
         .map((n) => ingredientMap.get(n)!)
