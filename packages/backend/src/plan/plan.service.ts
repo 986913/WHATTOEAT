@@ -26,6 +26,8 @@ import {
   MealExclusions,
   filterEligible,
   isMealEligible,
+  mealWeight,
+  pickWeighted,
 } from 'src/preference/preference.rules';
 import * as dayjs from 'dayjs';
 import { resolveSyncToday } from './sync-today';
@@ -96,6 +98,7 @@ export class PlanService {
         'meal.name',
         'meal.videoUrl',
         'meal.imageUrl',
+        'meal.cuisine',
         'creator.id',
         'ingredients.id',
         'ingredients.name',
@@ -371,7 +374,9 @@ export class PlanService {
           draftPlans.push({ date, typeId, mealId: null, noMatch: true });
           continue;
         }
-        const randomMeal = meals[Math.floor(Math.random() * meals.length)];
+        const randomMeal = pickWeighted(meals, (m) =>
+          mealWeight(m, exclusions.lovedCuisines),
+        );
         draftPlans.push({ date, ...this.toDraftPlan(randomMeal, typeId) });
       }
     }
@@ -391,8 +396,16 @@ export class PlanService {
     excludeMealId?: number,
     userId?: number,
   ): Promise<Omit<DraftPlan, 'date'>> {
-    // Use cached, preference-filtered meal list, then filter excludeMealId in memory
-    const eligible = await this.getEligibleMealsByType(typeId, userId ?? 0);
+    // Use cached, preference-filtered meal list, then filter excludeMealId in memory.
+    // Resolved once here: the same preferences filter the pool and weight the pick.
+    const exclusions = await this.preferenceService.resolveExclusions(
+      userId ?? 0,
+    );
+    const eligible = await this.getEligibleMealsByType(
+      typeId,
+      userId ?? 0,
+      exclusions,
+    );
 
     // Nothing fits at all → the no-match slot
     if (eligible.length === 0) {
@@ -411,7 +424,9 @@ export class PlanService {
       );
     }
 
-    const randomMeal = meals[Math.floor(Math.random() * meals.length)];
+    const randomMeal = pickWeighted(meals, (m) =>
+      mealWeight(m, exclusions.lovedCuisines),
+    );
     return this.toDraftPlan(randomMeal, typeId);
   }
 
@@ -519,7 +534,9 @@ export class PlanService {
       const used = usedByDate.get(plan.date)!;
       const fresh = pool.filter((m) => !used.has(m.id));
       const candidates = fresh.length > 0 ? fresh : pool;
-      const pick = candidates[Math.floor(Math.random() * candidates.length)];
+      const pick = pickWeighted(candidates, (m) =>
+        mealWeight(m, exclusions.lovedCuisines),
+      );
 
       used.add(pick.id);
       plan.meal = pick;

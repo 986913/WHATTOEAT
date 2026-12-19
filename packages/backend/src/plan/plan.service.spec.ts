@@ -15,6 +15,7 @@ import { UserEntity } from 'src/user/entities/user.entity';
 import { MealType } from 'src/type/entities/type.entity';
 import { PreferenceService } from 'src/preference/preference.service';
 import { EMPTY_EXCLUSIONS } from 'src/preference/preference.rules';
+import { Cuisine } from 'src/preference/preference.constants';
 
 // ── helpers ──────────────────────────────────────────────
 function makeMeal(overrides: Partial<MealEntity> = {}): MealEntity {
@@ -1085,6 +1086,127 @@ describe('PlanService', () => {
       });
       expect(spy).not.toHaveBeenCalled();
       expect(manager.save).not.toHaveBeenCalled();
+    });
+  });
+
+  // ─────────────────────────────────────────────────
+  // cuisine: Never filters, Love weights the random pick
+  // ─────────────────────────────────────────────────
+  describe('cuisine preferences', () => {
+    const poolForEveryType = (meals: MealEntity[]) =>
+      mealRepo.createQueryBuilder.mockImplementation(() =>
+        createMockQueryBuilder(meals),
+      );
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it('getMealsByTypeForUser selects meal.cuisine', async () => {
+      const qb = createMockQueryBuilder([makeMeal()]);
+      mealRepo.createQueryBuilder.mockReturnValue(qb);
+
+      await service.getMealsByTypeForUser(1, 1);
+
+      expect(qb.select.mock.calls[0][0]).toContain('meal.cuisine');
+    });
+
+    it('weekly preview gives noMatch when every meal is a Never cuisine', async () => {
+      userRepo.findOne.mockResolvedValue(makeUser());
+      preferenceService.resolveExclusions.mockResolvedValue({
+        ...EMPTY_EXCLUSIONS,
+        neverCuisines: new Set([Cuisine.INDIAN]),
+      });
+      poolForEveryType([
+        makeMeal({ id: 1, cuisine: Cuisine.INDIAN }),
+        makeMeal({ id: 2, cuisine: Cuisine.INDIAN }),
+      ]);
+
+      const result = await service.generateWeeklyPreview(1, '2026-03-16');
+
+      expect(result.draftPlans).toHaveLength(21);
+      expect(
+        result.draftPlans.every((p) => p.noMatch === true && p.mealId === null),
+      ).toBe(true);
+    });
+
+    it('weekly preview picks loved cuisines by weight', async () => {
+      userRepo.findOne.mockResolvedValue(makeUser());
+      preferenceService.resolveExclusions.mockResolvedValue({
+        ...EMPTY_EXCLUSIONS,
+        lovedCuisines: new Set([Cuisine.CHINESE]),
+      });
+      // weights 3,1,1 (total 5). A uniform pick would give 2 at 0.5 and 3 at 0.7
+      poolForEveryType([
+        makeMeal({ id: 1, cuisine: Cuisine.CHINESE }),
+        makeMeal({ id: 2, cuisine: Cuisine.THAI }),
+        makeMeal({ id: 3, cuisine: Cuisine.THAI }),
+      ]);
+
+      jest.spyOn(Math, 'random').mockReturnValue(0.5); // r = 2.5 → meal 1
+      let result = await service.generateWeeklyPreview(1, '2026-03-16', 1);
+      expect(result.draftPlans.map((p) => p.mealId)).toEqual([1, 1, 1]);
+
+      jest.spyOn(Math, 'random').mockReturnValue(0.7); // r = 3.5 → meal 2
+      result = await service.generateWeeklyPreview(1, '2026-03-16', 1);
+      expect(result.draftPlans.map((p) => p.mealId)).toEqual([2, 2, 2]);
+    });
+
+    it('getRandomReplacementMeal picks by weight among the remaining meals', async () => {
+      preferenceService.resolveExclusions.mockResolvedValue({
+        ...EMPTY_EXCLUSIONS,
+        lovedCuisines: new Set([Cuisine.THAI]),
+      });
+      // after excluding 1: weights 3 (thai), 1 (korean). Uniform at 0.6 → 4
+      poolForEveryType([
+        makeMeal({ id: 1, cuisine: Cuisine.CHINESE }),
+        makeMeal({ id: 2, cuisine: Cuisine.THAI }),
+        makeMeal({ id: 4, cuisine: Cuisine.KOREAN }),
+      ]);
+      jest.spyOn(Math, 'random').mockReturnValue(0.6); // r = 2.4 → meal 2
+
+      const result = await service.getRandomReplacementMeal(2, 1, 1);
+
+      expect(result.mealId).toBe(2);
+      expect(preferenceService.resolveExclusions).toHaveBeenCalledTimes(1);
+    });
+
+    it('replaceConflictingSavedPlans still prefers unused meals, weighted within them', async () => {
+      const txPlanRepo = { find: jest.fn() };
+      const manager = {
+        getRepository: jest.fn().mockReturnValue(txPlanRepo),
+        save: jest.fn((e) => Promise.resolve(e)),
+        remove: jest.fn((e) => Promise.resolve(e)),
+      };
+      const hidden = makeMeal({ id: 3 });
+      const plan = (id: number, typeId: number) =>
+        ({
+          id,
+          date: '2999-01-01',
+          type: makeType({ id: typeId }),
+          meal: hidden,
+        }) as any;
+      txPlanRepo.find.mockResolvedValue([plan(10, 2), plan(11, 3)]);
+      jest
+        .spyOn(service, 'getEligibleMealsByType')
+        .mockResolvedValue([
+          makeMeal({ id: 5, cuisine: Cuisine.KOREAN }),
+          makeMeal({ id: 6, cuisine: Cuisine.THAI }),
+          makeMeal({ id: 7, cuisine: Cuisine.CHINESE }),
+        ]);
+      // 1st slot: weights 1,1,3 → r = 2.5 → 7 (uniform: 6)
+      // 2nd slot: 7 is used that day → [5,6] → r = 1.0 → 6 (uniform: 7)
+      jest.spyOn(Math, 'random').mockReturnValue(0.5);
+
+      const result = await service.replaceConflictingSavedPlans(
+        1,
+        {
+          ...EMPTY_EXCLUSIONS,
+          hiddenMealIds: new Set([3]),
+          lovedCuisines: new Set([Cuisine.CHINESE]),
+        },
+        manager as any,
+      );
+
+      expect(result.replacements.map((r) => r.newMeal?.mealId)).toEqual([7, 6]);
     });
   });
 });
