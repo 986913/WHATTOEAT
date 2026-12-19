@@ -1,29 +1,45 @@
-import axios from '../utils/axios';
-import { localToday } from '../utils/date';
+import axios from "../utils/axios";
+import { localToday } from "../utils/date";
 
 export type DietType =
-  | 'none'
-  | 'vegetarian'
-  | 'vegan'
-  | 'pescatarian'
-  | 'halal_friendly';
+  "none" | "vegetarian" | "vegan" | "pescatarian" | "halal_friendly";
 
 export type FoodTag =
-  | 'pork'
-  | 'beef'
-  | 'other_meat'
-  | 'poultry'
-  | 'fish'
-  | 'shellfish'
-  | 'dairy'
-  | 'egg'
-  | 'nuts'
-  | 'gluten'
-  | 'alcohol';
+  | "pork"
+  | "beef"
+  | "other_meat"
+  | "poultry"
+  | "fish"
+  | "shellfish"
+  | "dairy"
+  | "egg"
+  | "nuts"
+  | "gluten"
+  | "alcohol";
+
+export type Cuisine =
+  | "chinese"
+  | "japanese"
+  | "korean"
+  | "thai"
+  | "vietnamese"
+  | "indian"
+  | "middle_eastern"
+  | "italian"
+  | "mediterranean"
+  | "mexican"
+  | "american"
+  | "other";
+
+/** "Okay" is the default and is never stored: no entry means okay. */
+export type CuisineLevel = "love" | "never";
+
+export type CuisinePref = { cuisine: Cuisine; level: CuisineLevel };
 
 export type PreferencesView = {
   dietType: DietType;
   avoidTags: FoodTag[];
+  cuisines: CuisinePref[];
   hiddenMeals: { id: number; name: string; imageUrl: string }[];
   /** ISO timestamp (serialized Date), null until onboarding is completed */
   onboardingCompletedAt: string | null;
@@ -38,6 +54,8 @@ export type PreferenceOptions = {
     excludedTags: FoodTag[];
   }[];
   tags: { value: FoodTag; emoji: string; label: string }[];
+  /** The cuisines a user can rate; 'other' is never listed here. */
+  cuisines: { value: Cuisine; emoji: string; label: string }[];
 };
 
 export type DraftPlan = {
@@ -70,6 +88,8 @@ export type SyncResult = {
 export type PreferencesDraft = {
   dietType: DietType;
   avoidTags: FoodTag[];
+  /** Omitted (onboarding): the server keeps the saved cuisine ratings. */
+  cuisines?: CuisinePref[];
 };
 
 export type PreferencesWithSync = {
@@ -83,10 +103,10 @@ export type PreviewCount = {
 };
 
 export const fetchOptions = async (): Promise<PreferenceOptions> =>
-  (await axios.get('/preferences/options')).data;
+  (await axios.get("/preferences/options")).data;
 
 export const fetchMine = async (): Promise<PreferencesView> =>
-  (await axios.get('/preferences/me')).data;
+  (await axios.get("/preferences/me")).data;
 
 // `today` (the browser's local date) is the server's cutoff for rewriting
 // saved plans, so it matches the Today page rather than the server's UTC date.
@@ -95,7 +115,7 @@ export const savePreferences = async (
   completeOnboarding?: boolean,
 ): Promise<PreferencesWithSync> =>
   (
-    await axios.put('/preferences/me', {
+    await axios.put("/preferences/me", {
       ...draft,
       completeOnboarding,
       today: localToday(),
@@ -117,10 +137,10 @@ export const unhideMeal = async (
 export const previewCount = async (
   draft: PreferencesDraft,
 ): Promise<PreviewCount> =>
-  (await axios.post('/preferences/preview-count', draft)).data;
+  (await axios.post("/preferences/preview-count", draft)).data;
 
 export const upsertSlot = async (slot: {
   date: string;
   typeId: number;
   mealId: number;
-}): Promise<DraftPlan> => (await axios.put('/plans/me/slot', slot)).data;
+}): Promise<DraftPlan> => (await axios.put("/plans/me/slot", slot)).data;

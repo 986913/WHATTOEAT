@@ -1,27 +1,30 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from "react";
 import {
   fetchMine,
   savePreferences,
   unhideMeal,
+  type CuisinePref,
   type DietType,
   type FoodTag,
   type PreferencesDraft,
   type PreferencesView,
-} from '../../api/preferences';
-import { usePreferencesStore } from '../../store/usePreferencesStore';
-import { createSerialSaver } from '../../utils/preferences';
-import { useToast } from '../../hooks/useToast';
-import AppToast from '../../components/AppToast';
-import PageTitle from '../../components/ui/PageTitle';
-import Button from '../../components/ui/Button';
-import DishPhoto from '../../components/ui/DishPhoto';
-import DietPicker from '../../components/preferences/DietPicker';
-import AvoidPicker from '../../components/preferences/AvoidPicker';
-import '../../styles/pages/preferences.css';
+} from "../../api/preferences";
+import { usePreferencesStore } from "../../store/usePreferencesStore";
+import { createSerialSaver } from "../../utils/preferences";
+import { useToast } from "../../hooks/useToast";
+import AppToast from "../../components/AppToast";
+import PageTitle from "../../components/ui/PageTitle";
+import Button from "../../components/ui/Button";
+import DishPhoto from "../../components/ui/DishPhoto";
+import DietPicker from "../../components/preferences/DietPicker";
+import AvoidPicker from "../../components/preferences/AvoidPicker";
+import CuisinePicker from "../../components/preferences/CuisinePicker";
+import "../../styles/pages/preferences.css";
 
 type Draft = {
   dietType: DietType;
   avoidTags: FoodTag[];
+  cuisines: CuisinePref[];
 };
 
 const SAVE_ERROR = "Couldn't save your preferences. Please try again.";
@@ -29,6 +32,8 @@ const SAVE_ERROR = "Couldn't save your preferences. Please try again.";
 const fromPrefs = (p: PreferencesView): Draft => ({
   dietType: p.dietType,
   avoidTags: p.avoidTags,
+  // `?? []`: during a deploy the new web app can briefly read the old API
+  cuisines: p.cuisines ?? [],
 });
 
 export default function Preferences() {
@@ -82,7 +87,7 @@ export default function Preferences() {
         if (saver.isIdle()) setDraft(fromPrefs(p));
       };
       fetchMine().then(show, (e) => {
-        console.warn('Failed to reload preferences', e);
+        console.warn("Failed to reload preferences", e);
         show(usePreferencesStore.getState().prefs);
       });
     },
@@ -100,7 +105,11 @@ export default function Preferences() {
     const next = { ...draft, ...patch };
     setDraft(next);
     setSaved(false);
-    saver({ dietType: next.dietType, avoidTags: next.avoidTags });
+    saver({
+      dietType: next.dietType,
+      avoidTags: next.avoidTags,
+      cuisines: next.cuisines,
+    });
   };
 
   const showAgain = async (id: number) => {
@@ -117,36 +126,36 @@ export default function Preferences() {
 
   if (!loaded || !options || !prefs || !draft) {
     return (
-      <div className='pref-page'>
-        <div className='pref-loading'>
-          {loadFailed ? "Couldn't load preferences." : 'Loading…'}
+      <div className="pref-page">
+        <div className="pref-loading">
+          {loadFailed ? "Couldn't load preferences." : "Loading…"}
         </div>
       </div>
     );
   }
 
   return (
-    <div className='pref-page'>
+    <div className="pref-page">
       <PageTitle
-        title='Preferences'
-        status={saved ? <span className='pref-saved'>✓ Saved</span> : undefined}
+        title="Preferences"
+        status={saved ? <span className="pref-saved">✓ Saved</span> : undefined}
       />
-      <p className='pref-sub'>
+      <p className="pref-sub">
         Every suggestion — random, shuffle and AI — follows these.
       </p>
 
-      <section className='pref-sec'>
+      <section className="pref-sec">
         <h2>Diet</h2>
         <p>Pick the one that fits you best.</p>
         <DietPicker
-          layout='segmented'
+          layout="segmented"
           options={options.dietTypes}
           value={draft.dietType}
           onChange={(dietType) => change({ dietType })}
         />
       </section>
 
-      <section className='pref-sec'>
+      <section className="pref-sec">
         <h2>Avoid</h2>
         <p>Allergies, religion, or just “not for me”.</p>
         <AvoidPicker
@@ -156,23 +165,33 @@ export default function Preferences() {
         />
       </section>
 
-      <section className='pref-sec'>
+      <section className="pref-sec">
+        <h2>Cuisines</h2>
+        <p>More of what you love, none of what you don't.</p>
+        <CuisinePicker
+          options={options.cuisines ?? []}
+          value={draft.cuisines}
+          onChange={(cuisines) => change({ cuisines })}
+        />
+      </section>
+
+      <section className="pref-sec">
         <h2>Hidden meals ({prefs.hiddenMeals.length})</h2>
         <p>Meals you marked “not for me”. We won't suggest them.</p>
         {prefs.hiddenMeals.length === 0 ? (
-          <div className='pref-empty'>No hidden meals.</div>
+          <div className="pref-empty">No hidden meals.</div>
         ) : (
           prefs.hiddenMeals.map((m) => (
-            <div key={m.id} className='pref-hidden'>
+            <div key={m.id} className="pref-hidden">
               <DishPhoto
-                className='pref-hidden-th'
+                className="pref-hidden-th"
                 url={m.imageUrl}
                 name={m.name}
               />
-              <span className='pref-hidden-name'>{m.name}</span>
+              <span className="pref-hidden-name">{m.name}</span>
               <Button
-                variant='quiet'
-                className='pref-hidden-undo'
+                variant="quiet"
+                className="pref-hidden-undo"
                 disabled={unhiding.includes(m.id)}
                 onClick={() => showAgain(m.id)}
               >

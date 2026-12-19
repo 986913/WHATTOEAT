@@ -25,6 +25,7 @@ const options: PreferenceOptions = {
     { value: 'pork', emoji: '🐷', label: 'Pork' },
     { value: 'dairy', emoji: '🥛', label: 'Dairy' },
   ],
+  cuisines: [],
 };
 
 const rows = [

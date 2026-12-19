@@ -30,11 +30,16 @@ jest.mock('../../utils/axios', () => ({
 const mockedApi = api as jest.Mocked<typeof api>;
 const mockedAxios = axios as jest.Mocked<typeof axios>;
 
-const options: api.PreferenceOptions = { dietTypes: [], tags: [] };
+const options: api.PreferenceOptions = {
+  dietTypes: [],
+  tags: [],
+  cuisines: [],
+};
 const prefs: api.PreferencesView = {
   dietType: 'none',
   avoidTags: [],
   hiddenMeals: [],
+  cuisines: [],
   onboardingCompletedAt: '2026-12-01T00:00:00.000Z',
 };
 

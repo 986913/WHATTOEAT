@@ -1,6 +1,7 @@
 import {
   avoidedIngredientNames,
   createSerialSaver,
+  cuisineChoices,
   needsOnboarding,
   summarizePreferences,
 } from './preferences';
@@ -17,12 +18,19 @@ const options: PreferenceOptions = {
     { value: 'shellfish', emoji: '🦐', label: 'Shellfish' },
     { value: 'nuts', emoji: '🥜', label: 'Nuts' },
   ],
+  cuisines: [
+    { value: 'chinese', emoji: '🥟', label: 'Chinese' },
+    { value: 'indian', emoji: '🍛', label: 'Indian' },
+    { value: 'italian', emoji: '🍝', label: 'Italian' },
+    { value: 'mexican', emoji: '🌮', label: 'Mexican' },
+  ],
 };
 
 const prefs = (over: Partial<PreferencesView> = {}): PreferencesView => ({
   dietType: 'none',
   avoidTags: [],
   hiddenMeals: [],
+  cuisines: [],
   onboardingCompletedAt: null,
   ...over,
 });
@@ -47,6 +55,8 @@ describe('summarizePreferences', () => {
     expect(summarizePreferences(p, options)).toEqual({
       diet: 'Vegetarian',
       avoid: 'no pork, shellfish +1',
+      love: null,
+      never: null,
     });
   });
   it('returns null when nothing is set', () => {
@@ -56,7 +66,51 @@ describe('summarizePreferences', () => {
     expect(summarizePreferences(prefs({ avoidTags: ['nuts'] }), options)).toEqual({
       diet: null,
       avoid: 'no nuts',
+      love: null,
+      never: null,
     });
+  });
+  it('summarizes loved and never cuisines with truncation', () => {
+    const p = prefs({
+      cuisines: [
+        { cuisine: 'chinese', level: 'love' },
+        { cuisine: 'indian', level: 'never' },
+        { cuisine: 'italian', level: 'love' },
+        { cuisine: 'mexican', level: 'love' },
+      ],
+    });
+    expect(summarizePreferences(p, options)).toEqual({
+      diet: null,
+      avoid: null,
+      love: '♥ Chinese, Italian +1',
+      never: 'no Indian',
+    });
+  });
+  it('tolerates an older API response without cuisines', () => {
+    // During a deploy the new web app can briefly talk to the old API
+    const { cuisines: _c, ...oldPrefs } = prefs({ avoidTags: ['nuts'] });
+    const { cuisines: _o, ...oldOptions } = options;
+    expect(
+      summarizePreferences(
+        oldPrefs as PreferencesView,
+        oldOptions as PreferenceOptions,
+      ),
+    ).toEqual({ diet: null, avoid: 'no nuts', love: null, never: null });
+    expect(cuisineChoices(oldOptions as PreferenceOptions)).toEqual([
+      { value: 'other', label: 'Other' },
+    ]);
+  });
+});
+
+describe('cuisineChoices', () => {
+  it('lists the options and appends Other', () => {
+    expect(cuisineChoices(options)).toEqual([
+      { value: 'chinese', label: 'Chinese' },
+      { value: 'indian', label: 'Indian' },
+      { value: 'italian', label: 'Italian' },
+      { value: 'mexican', label: 'Mexican' },
+      { value: 'other', label: 'Other' },
+    ]);
   });
 });
 

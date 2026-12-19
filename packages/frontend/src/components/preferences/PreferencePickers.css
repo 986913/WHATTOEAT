@@ -61,3 +61,21 @@
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
+
+/* Cuisines: name on the left, Love / Okay / Never on the right */
+.pref-cuisines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.pref-cuisine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.pref-cuisine-name {
+  font-size: 15px;
+  color: var(--ink);
+}

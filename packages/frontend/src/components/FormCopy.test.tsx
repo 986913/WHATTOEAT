@@ -10,11 +10,13 @@ jest.mock('../utils/axios', () => ({ __esModule: true, default: {} }));
 const options: PreferenceOptions = {
   dietTypes: [],
   tags: [{ value: 'beef', emoji: '🐄', label: 'Beef' }],
+  cuisines: [],
 };
 const prefs: PreferencesView = {
   dietType: 'none',
   avoidTags: ['beef'],
   hiddenMeals: [],
+  cuisines: [],
   onboardingCompletedAt: '2026-12-01T00:00:00.000Z',
 };
 const ingredientOptions = [

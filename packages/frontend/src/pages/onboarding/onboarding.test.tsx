@@ -34,11 +34,13 @@ const options: api.PreferenceOptions = {
     },
   ],
   tags: [{ value: 'nuts', emoji: '🥜', label: 'Nuts' }],
+  cuisines: [],
 };
 const prefs = (done: string | null): api.PreferencesView => ({
   dietType: 'none',
   avoidTags: [],
   hiddenMeals: [],
+  cuisines: [],
   onboardingCompletedAt: done,
 });
 

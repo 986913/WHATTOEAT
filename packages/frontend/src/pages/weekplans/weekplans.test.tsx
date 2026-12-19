@@ -69,11 +69,13 @@ const options: api.PreferenceOptions = {
     },
   ],
   tags: [],
+  cuisines: [],
 };
 const prefs: api.PreferencesView = {
   dietType: 'none',
   avoidTags: [],
   hiddenMeals: [],
+  cuisines: [],
   onboardingCompletedAt: '2026-12-01T00:00:00.000Z',
 };
 

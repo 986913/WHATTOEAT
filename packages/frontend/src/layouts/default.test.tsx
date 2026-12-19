@@ -13,7 +13,7 @@ jest.mock('../components/SidebarNav', () => () => <div />);
 jest.mock('../components/MobileTabBar', () => () => <div />);
 
 const mockedAxios = axios as jest.Mocked<typeof axios>;
-const options = { dietTypes: [], tags: [] } as PreferenceOptions;
+const options = { dietTypes: [], tags: [], cuisines: [] } as PreferenceOptions;
 const prefs = (done: string | null) =>
   ({ onboardingCompletedAt: done }) as PreferencesView;
 

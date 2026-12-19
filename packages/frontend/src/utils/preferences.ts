@@ -1,35 +1,70 @@
 import type {
+  Cuisine,
+  CuisineLevel,
   FoodTag,
   PreferenceOptions,
   PreferencesView,
-} from '../api/preferences';
+} from "../api/preferences";
 
 export const needsOnboarding = (prefs: PreferencesView): boolean =>
   prefs.onboardingCompletedAt === null;
 
+/** First two items, then " +n" for the rest; null when empty. */
+const truncated = (prefix: string, items: string[]): string | null => {
+  if (items.length === 0) return null;
+  const rest = items.length - 2;
+  return `${prefix}${items.slice(0, 2).join(", ")}${rest > 0 ? ` +${rest}` : ""}`;
+};
+
+export type PreferenceSummary = {
+  diet: string | null;
+  avoid: string | null;
+  love: string | null;
+  never: string | null;
+};
+
 export const summarizePreferences = (
   prefs: PreferencesView,
   options: PreferenceOptions,
-): { diet: string | null; avoid: string | null } | null => {
+): PreferenceSummary | null => {
   const diet =
-    prefs.dietType === 'none'
+    prefs.dietType === "none"
       ? null
       : (() => {
           const d = options.dietTypes.find((x) => x.value === prefs.dietType);
           return d ? d.label : null;
         })();
 
-  const items = options.tags
-    .filter((t) => prefs.avoidTags.includes(t.value))
-    .map((t) => t.label.toLowerCase());
-  const rest = items.length - 2;
-  const avoid =
-    items.length === 0
-      ? null
-      : `no ${items.slice(0, 2).join(', ')}${rest > 0 ? ` +${rest}` : ''}`;
+  const avoid = truncated(
+    "no ",
+    options.tags
+      .filter((t) => prefs.avoidTags.includes(t.value))
+      .map((t) => t.label.toLowerCase()),
+  );
 
-  return diet === null && avoid === null ? null : { diet, avoid };
+  // `?? []`: during a deploy the new web app can briefly read the old API
+  const rated = prefs.cuisines ?? [];
+  const cuisineLabels = (level: CuisineLevel) =>
+    (options.cuisines ?? [])
+      .filter((c) =>
+        rated.some((r) => r.cuisine === c.value && r.level === level),
+      )
+      .map((c) => c.label);
+  const love = truncated("♥ ", cuisineLabels("love"));
+  const never = truncated("no ", cuisineLabels("never"));
+
+  return diet === null && avoid === null && love === null && never === null
+    ? null
+    : { diet, avoid, love, never };
 };
+
+/** Choices for a dish's cuisine: the rated list plus the hidden "Other". */
+export const cuisineChoices = (
+  options: PreferenceOptions,
+): { value: Cuisine; label: string }[] => [
+  ...(options.cuisines ?? []).map(({ value, label }) => ({ value, label })),
+  { value: "other", label: "Other" },
+];
 
 export const avoidedIngredientNames = (
   selected: { id: number; name: string; tags: FoodTag[] }[],

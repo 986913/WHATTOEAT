@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import Preferences from './index';
@@ -47,6 +47,11 @@ const options: api.PreferenceOptions = {
     { value: 'beef', emoji: '🐄', label: 'Beef' },
     { value: 'nuts', emoji: '🥜', label: 'Nuts' },
   ],
+  cuisines: [
+    { value: 'chinese', emoji: '🥟', label: 'Chinese' },
+    { value: 'thai', emoji: '🍜', label: 'Thai' },
+    { value: 'indian', emoji: '🍛', label: 'Indian' },
+  ],
 };
 
 const basePrefs: api.PreferencesView = {
@@ -56,6 +61,7 @@ const basePrefs: api.PreferencesView = {
     { id: 7, name: 'Pork Stir Fry', imageUrl: 'http://img/7.jpg' },
     { id: 8, name: 'Shrimp Tacos', imageUrl: 'http://img/8.jpg' },
   ],
+  cuisines: [],
   onboardingCompletedAt: '2026-12-01T00:00:00.000Z',
 };
 
@@ -111,6 +117,7 @@ test('autosaves a diet change', async () => {
   expect(mockedApi.savePreferences).toHaveBeenCalledWith({
     dietType: 'vegan',
     avoidTags: ['nuts'],
+    cuisines: [],
   });
   expect(await screen.findByText('✓ Saved')).toBeInTheDocument();
   expect(usePreferencesStore.getState().prefs?.dietType).toBe('vegan');
@@ -147,6 +154,7 @@ test('rapid clicks send one save at a time, then only the latest state', async (
   expect(mockedApi.savePreferences).toHaveBeenLastCalledWith({
     dietType: 'none',
     avoidTags: ['nuts', 'pork'],
+    cuisines: [],
   });
 
   const result = (tags: api.FoodTag[]) => ({
@@ -162,6 +170,7 @@ test('rapid clicks send one save at a time, then only the latest state', async (
   expect(mockedApi.savePreferences).toHaveBeenLastCalledWith({
     dietType: 'none',
     avoidTags: ['pork', 'beef'],
+    cuisines: [],
   });
   expect(screen.queryByText('✓ Saved')).not.toBeInTheDocument();
 
@@ -301,4 +310,113 @@ test('uses the page title', async () => {
     await screen.findByRole('heading', { level: 1, name: 'Preferences' }),
   ).toBeInTheDocument();
   expect(container.querySelector('.page-header')).toBeNull();
+});
+
+describe('cuisines', () => {
+  const cuisineRadio = (cuisine: string, level: string) =>
+    within(screen.getByRole('radiogroup', { name: cuisine })).getByRole(
+      'radio',
+      { name: level },
+    );
+
+  test('shows the Cuisines section between Avoid and Hidden meals', async () => {
+    renderPage();
+    await screen.findByRole('heading', { name: 'Preferences' });
+    expect(
+      screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
+    ).toEqual(['Diet', 'Avoid', 'Cuisines', 'Hidden meals (2)']);
+    expect(
+      screen.getByText("More of what you love, none of what you don't."),
+    ).toBeInTheDocument();
+    // Okay is the default for a cuisine with no entry
+    expect(cuisineRadio('Thai', 'Okay')).toHaveAttribute('aria-checked', 'true');
+  });
+
+  test('saves Never for a cuisine', async () => {
+    const d = deferred<api.PreferencesWithSync>();
+    mockedApi.savePreferences.mockReturnValue(d.promise);
+    renderPage();
+    await screen.findByRole('heading', { name: 'Preferences' });
+
+    await userEvent.click(cuisineRadio('Indian', 'Never'));
+
+    expect(cuisineRadio('Indian', 'Never')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    expect(cuisineRadio('Indian', 'Okay')).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+    expect(mockedApi.savePreferences).toHaveBeenCalledWith(
+      expect.objectContaining({
+        cuisines: [{ cuisine: 'indian', level: 'never' }],
+      }),
+    );
+    const saved = {
+      ...basePrefs,
+      cuisines: [{ cuisine: 'indian' as const, level: 'never' as const }],
+    };
+    await act(async () => {
+      d.resolve({ preferences: saved, sync: noSync });
+    });
+    expect(await screen.findByText('✓ Saved')).toBeInTheDocument();
+    expect(usePreferencesStore.getState().prefs?.cuisines).toEqual(
+      saved.cuisines,
+    );
+  });
+
+  test('choosing Okay removes the cuisine from the saved list', async () => {
+    usePreferencesStore.setState({
+      prefs: { ...basePrefs, cuisines: [{ cuisine: 'chinese', level: 'love' }] },
+    });
+    mockedApi.savePreferences.mockReturnValue(new Promise(() => {}));
+    renderPage();
+    await screen.findByRole('heading', { name: 'Preferences' });
+    expect(cuisineRadio('Chinese', 'Love')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+
+    await userEvent.click(cuisineRadio('Chinese', 'Okay'));
+
+    expect(mockedApi.savePreferences).toHaveBeenCalledWith({
+      dietType: 'none',
+      avoidTags: ['nuts'],
+      cuisines: [],
+    });
+    expect(cuisineRadio('Chinese', 'Okay')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+  });
+
+  test('switching Love to Never keeps one entry per cuisine', async () => {
+    usePreferencesStore.setState({
+      prefs: { ...basePrefs, cuisines: [{ cuisine: 'thai', level: 'love' }] },
+    });
+    mockedApi.savePreferences.mockReturnValue(new Promise(() => {}));
+    renderPage();
+    await screen.findByRole('heading', { name: 'Preferences' });
+
+    await userEvent.click(cuisineRadio('Thai', 'Never'));
+
+    expect(mockedApi.savePreferences).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        cuisines: [{ cuisine: 'thai', level: 'never' }],
+      }),
+    );
+  });
+
+  test('shows no remaining-meal count', async () => {
+    mockedApi.savePreferences.mockReturnValue(new Promise(() => {}));
+    renderPage();
+    await screen.findByRole('heading', { name: 'Preferences' });
+
+    await userEvent.click(cuisineRadio('Thai', 'Love'));
+
+    expect(mockedApi.savePreferences).toHaveBeenCalledTimes(1);
+    expect(mockedApi.previewCount).not.toHaveBeenCalled();
+    expect(screen.queryByText(/meals left|meals match/i)).not.toBeInTheDocument();
+  });
 });
