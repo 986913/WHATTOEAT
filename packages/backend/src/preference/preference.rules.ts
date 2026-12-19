@@ -67,7 +67,11 @@ const CUISINE_VALUES = new Set<string>(CUISINE_ORDER);
  */
 export function toCuisine(value: unknown): Cuisine | null {
   if (typeof value !== 'string') return null;
-  const v = value.trim().toLowerCase();
+  // "Middle Eastern" / "middle-eastern" → middle_eastern
+  const v = value
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_');
   if (!v) return null;
   return CUISINE_VALUES.has(v) ? (v as Cuisine) : Cuisine.OTHER;
 }

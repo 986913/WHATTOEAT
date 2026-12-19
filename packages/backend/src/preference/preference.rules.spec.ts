@@ -105,6 +105,8 @@ describe('toCuisine', () => {
     ['italian', 'italian'],
     ['Italian ', 'italian'],
     ['MIDDLE_EASTERN', 'middle_eastern'],
+    ['Middle Eastern', 'middle_eastern'],
+    ['middle-eastern', 'middle_eastern'],
     ['Peruvian', 'other'],
     ['', null],
     ['   ', null],
