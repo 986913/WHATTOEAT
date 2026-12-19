@@ -4,7 +4,7 @@ import type {
   FoodTag,
   PreferenceOptions,
   PreferencesView,
-} from "../api/preferences";
+} from '../api/preferences';
 
 export const needsOnboarding = (prefs: PreferencesView): boolean =>
   prefs.onboardingCompletedAt === null;
@@ -13,7 +13,7 @@ export const needsOnboarding = (prefs: PreferencesView): boolean =>
 const truncated = (prefix: string, items: string[]): string | null => {
   if (items.length === 0) return null;
   const rest = items.length - 2;
-  return `${prefix}${items.slice(0, 2).join(", ")}${rest > 0 ? ` +${rest}` : ""}`;
+  return `${prefix}${items.slice(0, 2).join(', ')}${rest > 0 ? ` +${rest}` : ''}`;
 };
 
 export type PreferenceSummary = {
@@ -28,7 +28,7 @@ export const summarizePreferences = (
   options: PreferenceOptions,
 ): PreferenceSummary | null => {
   const diet =
-    prefs.dietType === "none"
+    prefs.dietType === 'none'
       ? null
       : (() => {
           const d = options.dietTypes.find((x) => x.value === prefs.dietType);
@@ -36,7 +36,7 @@ export const summarizePreferences = (
         })();
 
   const avoid = truncated(
-    "no ",
+    'no ',
     options.tags
       .filter((t) => prefs.avoidTags.includes(t.value))
       .map((t) => t.label.toLowerCase()),
@@ -50,8 +50,8 @@ export const summarizePreferences = (
         rated.some((r) => r.cuisine === c.value && r.level === level),
       )
       .map((c) => c.label);
-  const love = truncated("♥ ", cuisineLabels("love"));
-  const never = truncated("no ", cuisineLabels("never"));
+  const love = truncated('♥ ', cuisineLabels('love'));
+  const never = truncated('no ', cuisineLabels('never'));
 
   return diet === null && avoid === null && love === null && never === null
     ? null
@@ -63,7 +63,7 @@ export const cuisineChoices = (
   options: PreferenceOptions,
 ): { value: Cuisine; label: string }[] => [
   ...(options.cuisines ?? []).map(({ value, label }) => ({ value, label })),
-  { value: "other", label: "Other" },
+  { value: 'other', label: 'Other' },
 ];
 
 export const avoidedIngredientNames = (
