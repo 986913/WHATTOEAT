@@ -22,6 +22,11 @@ describe('UpdatePreferencesDTO cuisines', () => {
   it('accepts a body without cuisines', async () =>
     expect(await errors({})).toHaveLength(0));
 
+  it('rejects cuisines: null (only absent means "leave unchanged")', async () =>
+    expect((await errors({ cuisines: null })).map((e) => e.property)).toContain(
+      'cuisines',
+    ));
+
   it('rejects other', async () =>
     expect(
       (await errors({ cuisines: [{ cuisine: 'other', level: 'love' }] }))

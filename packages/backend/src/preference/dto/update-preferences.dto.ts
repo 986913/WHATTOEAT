@@ -6,6 +6,7 @@ import {
   IsIn,
   IsOptional,
   Matches,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -35,8 +36,11 @@ export class UpdatePreferencesDTO {
   @IsEnum(FoodTag, { each: true })
   avoidTags: FoodTag[];
 
-  /** Absent = leave the saved cuisines unchanged (onboarding never sends it) */
-  @IsOptional()
+  /**
+   * Absent = leave the saved cuisines unchanged (onboarding never sends it).
+   * Not @IsOptional: that would also let `null` through to the service.
+   */
+  @ValidateIf((_, v) => v !== undefined)
   @IsArray()
   @ArrayUnique((c: CuisinePrefDTO) => c?.cuisine, {
     message: 'each cuisine can appear only once',

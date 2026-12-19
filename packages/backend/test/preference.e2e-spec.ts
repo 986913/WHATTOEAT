@@ -88,6 +88,14 @@ describe('PreferenceController (e2e)', () => {
     expect(mockSync.update).not.toHaveBeenCalled();
   });
 
+  it('PUT me rejects cuisines: null with 400', async () => {
+    await request(app.getHttpServer())
+      .put('/api/v1/preferences/me')
+      .send({ ...body, cuisines: null })
+      .expect(400);
+    expect(mockSync.update).not.toHaveBeenCalled();
+  });
+
   it('POST hide', async () => {
     mockSync.hide.mockResolvedValue({ preferences: {}, sync: {} });
     await request(app.getHttpServer())
