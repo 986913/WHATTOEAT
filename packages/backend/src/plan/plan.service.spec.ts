@@ -963,6 +963,34 @@ describe('PlanService', () => {
       ]);
     });
 
+    it('replaces a future plan whose meal is in a newly Never cuisine', async () => {
+      txPlanRepo.find.mockResolvedValue([
+        makePlan(
+          10,
+          tomorrow,
+          3,
+          makeMeal({ id: 9, name: 'Curry', cuisine: Cuisine.INDIAN }),
+        ),
+      ]);
+      withPool(3, [
+        makeMeal({ id: 8, name: 'Stir Fry', cuisine: Cuisine.CHINESE }),
+      ]);
+
+      const result = await service.replaceConflictingSavedPlans(
+        1,
+        { ...EMPTY_EXCLUSIONS, neverCuisines: new Set([Cuisine.INDIAN]) },
+        manager as unknown as EntityManager,
+      );
+
+      expect(result.replacedPlans).toBe(1);
+      expect(result.replacements).toHaveLength(1);
+      expect(result.replacements[0]).toMatchObject({
+        planId: 10,
+        previousMealId: 9,
+        newMeal: { mealId: 8 },
+      });
+    });
+
     it('ignores past plans', async () => {
       txPlanRepo.find.mockResolvedValue([]);
 
