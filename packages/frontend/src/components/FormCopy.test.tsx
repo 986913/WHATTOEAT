@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import MealFormModal from './MealFormModal';
 import PlanAroundDialog from './PlanAroundDialog';
@@ -24,7 +24,11 @@ const ingredientOptions = [
   { id: 2, name: 'Rice', tags: [] },
 ];
 
-const renderForm = (ids: number[], onSubmit = jest.fn()) =>
+const renderForm = (
+  ids: number[],
+  onSubmit = jest.fn(),
+  extra: Partial<Parameters<typeof MealFormModal>[0]> = {},
+) =>
   render(
     <MealFormModal
       show
@@ -48,6 +52,9 @@ const renderForm = (ids: number[], onSubmit = jest.fn()) =>
       setIngredientSearch={jest.fn()}
       creating={false}
       onCreateIngredient={jest.fn()}
+      cuisine={null}
+      setCuisine={jest.fn()}
+      {...extra}
     />,
   );
 
@@ -103,5 +110,42 @@ describe('PlanAroundDialog', () => {
     expect(btn).toBeEnabled();
     await userEvent.click(btn);
     expect(onGenerate).toHaveBeenCalledWith('');
+  });
+});
+
+describe('MealFormModal cuisine', () => {
+  beforeEach(() =>
+    usePreferencesStore.setState({
+      options: {
+        ...options,
+        cuisines: [{ value: 'thai', emoji: '🍜', label: 'Thai' }],
+      },
+      prefs,
+      loaded: true,
+    }),
+  );
+
+  test('lists Not set, the cuisines and Other, and reports a choice', () => {
+    const setCuisine = jest.fn();
+    renderForm([1], jest.fn(), { setCuisine });
+    const select = screen.getByLabelText('Cuisine');
+    expect(select).toHaveValue('');
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Not set', 'Thai', 'Other']);
+    fireEvent.change(select, { target: { value: 'thai' } });
+    expect(setCuisine).toHaveBeenLastCalledWith('thai');
+  });
+
+  test('Not set reports null', () => {
+    const setCuisine = jest.fn();
+    renderForm([1], jest.fn(), { cuisine: 'thai', setCuisine });
+    expect(screen.getByLabelText('Cuisine')).toHaveValue('thai');
+    fireEvent.change(screen.getByLabelText('Cuisine'), {
+      target: { value: '' },
+    });
+    expect(setCuisine).toHaveBeenLastCalledWith(null);
   });
 });

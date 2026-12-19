@@ -1,3 +1,5 @@
+import type { Cuisine } from '../api/preferences';
+
 export type Ingredient = { id: number; name: string };
 
 export type MealCardPlan = {
@@ -15,6 +17,7 @@ export type MealCardPlan = {
   isAiSuggestion?: boolean; // true = new meal not in library (Option C card)
   reason?: string; // AI's reason for picking this meal
   suggestionIngredients?: string[]; // ingredient names for new AI meals
+  suggestionCuisine?: Cuisine | null; // the AI's cuisine for a new idea
   isSkeleton?: boolean; // true = placeholder during streaming
 };
 

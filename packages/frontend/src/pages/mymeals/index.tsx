@@ -15,6 +15,9 @@ import DishPhoto from '../../components/ui/DishPhoto';
 import PageTitle from '../../components/ui/PageTitle';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useToast } from '../../hooks/useToast';
+import type { Cuisine } from '../../api/preferences';
+import { usePreferencesStore } from '../../store/usePreferencesStore';
+import { cuisineChoices } from '../../utils/preferences';
 
 type Dish = {
   id: number;
@@ -23,6 +26,7 @@ type Dish = {
   videoUrl?: string | null;
   types: { id?: number; name: MealTypeName }[];
   ingredients: Ingredient[];
+  cuisine?: Cuisine | null;
 };
 
 const TYPE_ORDER: MealTypeName[] = ['breakfast', 'lunch', 'dinner', 'snack'];
@@ -38,6 +42,7 @@ const toDraft = (d: Dish): DishDraft => ({
   ingredients: d.ingredients.map((i) => ({ id: i.id, name: i.name })),
   imageUrl: d.imageUrl ?? '',
   videoUrl: d.videoUrl ?? '',
+  cuisine: d.cuisine ?? null,
 });
 
 const toBody = (d: DishDraft) => ({
@@ -46,6 +51,7 @@ const toBody = (d: DishDraft) => ({
   imageUrl: d.imageUrl,
   types: d.types,
   ingredientIds: d.ingredients.map((i) => i.id),
+  cuisine: d.cuisine,
 });
 
 const fromDraft = (id: number, d: DishDraft): Dish => ({
@@ -55,12 +61,15 @@ const fromDraft = (id: number, d: DishDraft): Dish => ({
   videoUrl: d.videoUrl,
   types: d.types.map((name) => ({ name })),
   ingredients: d.ingredients,
+  cuisine: d.cuisine,
 });
 
 /** My dishes: add your own dish first; everything else is one tap away. */
 export default function MyMeals() {
   const { toast, success, error } = useToast();
   const isMobile = useIsMobile();
+  const prefOptions = usePreferencesStore((s) => s.options);
+  const cuisineOptions = prefOptions ? cuisineChoices(prefOptions) : [];
   const [dishes, setDishes] = useState<Dish[]>([]);
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -140,6 +149,7 @@ export default function MyMeals() {
           Add a dish
         </h2>
         <DishForm
+          cuisineOptions={cuisineOptions}
           initial={EMPTY_DISH}
           options={ingredients}
           createIngredient={createIngredient}
@@ -189,6 +199,7 @@ export default function MyMeals() {
         <Offcanvas.Body>
           {open && (
             <DishForm
+              cuisineOptions={cuisineOptions}
               key={open.id}
               initial={toDraft(open)}
               options={ingredients}

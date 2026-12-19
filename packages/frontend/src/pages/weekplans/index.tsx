@@ -76,6 +76,7 @@ export default function WeekPlans() {
           isAiSuggestion: m.mealId === null,
           reason: m.reason,
           suggestionIngredients: m.suggestion?.ingredients,
+          suggestionCuisine: m.suggestion?.cuisine ?? null,
         }));
         return [...prev.filter((p) => p.date !== day.date), ...meals].sort(
           (a, b) => a.date.localeCompare(b.date) || a.typeId - b.typeId,
@@ -143,6 +144,7 @@ export default function WeekPlans() {
                 isAiSuggestion: res.data.isAiSuggestion ?? true,
                 reason: res.data.reason,
                 suggestionIngredients: res.data.suggestion?.ingredients,
+                suggestionCuisine: res.data.suggestion?.cuisine ?? null,
               }
             : s,
         ),
@@ -161,6 +163,7 @@ export default function WeekPlans() {
         typeId: p.typeId,
         name: p.mealName,
         ingredientNames: p.suggestionIngredients ?? [],
+        cuisine: p.suggestionCuisine ?? null,
       });
       setSlots((prev) =>
         prev.map((s) =>

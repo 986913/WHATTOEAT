@@ -277,6 +277,7 @@ test('saving a draft skips no-match slots and turns planned', async () => {
 /** Plan around… a week whose meals are new ideas wherever `idea` names one */
 const planIdeas = async (
   idea: (date: string, typeId: number) => string | null,
+  cuisine?: string,
 ) => {
   renderPage(undefined, '?ai=true');
   fireEvent.change(
@@ -297,7 +298,7 @@ const planIdeas = async (
             ? {
                 typeId,
                 mealId: null,
-                suggestion: { name: newName, ingredients: ['fish'] },
+                suggestion: { name: newName, ingredients: ['fish'], cuisine },
               }
             : { typeId, mealId: 700 + typeId, mealName: name(date, typeId) };
         }),
@@ -400,4 +401,71 @@ test('no AI-template copy is left', async () => {
   expect(
     screen.getByRole('button', { name: 'Plan around…' }),
   ).toBeInTheDocument();
+});
+
+const saveAiBodies = () =>
+  mockedAxios.post.mock.calls
+    .filter(([url]) => url === '/meals/me/save-ai')
+    .map(([, body]) => body);
+
+test("saving a week keeps each new idea's cuisine", async () => {
+  serve();
+  await planIdeas(
+    (date, typeId) =>
+      date === '2026-12-17' && typeId === 2 ? 'Tom yum' : null,
+    'thai',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Save week' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Added 1 new idea to your dishes',
+  );
+  expect(saveAiBodies()).toEqual([
+    expect.objectContaining({ name: 'Tom yum', cuisine: 'thai' }),
+  ]);
+});
+
+test('Add to my dishes keeps the cuisine of a regenerated idea', async () => {
+  serve();
+  const served = mockedAxios.post.getMockImplementation()!;
+  mockedAxios.post.mockImplementation(async (url: string, body?: unknown) => {
+    if (url === '/ai/regenerate-meal')
+      return {
+        data: {
+          mealId: null,
+          mealName: 'Bibimbap',
+          isAiSuggestion: true,
+          reason: 'More rice bowls',
+          suggestion: {
+            name: 'Bibimbap',
+            ingredients: ['rice'],
+            cuisine: 'korean',
+          },
+        },
+      };
+    return served(url, body);
+  });
+  await planIdeas(
+    (date, typeId) =>
+      date === '2026-12-17' && typeId === 2 ? 'Tom yum' : null,
+    'thai',
+  );
+  openTile('Tom yum New idea');
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Shuffle' }),
+  );
+  expect(
+    await within(screen.getByRole('dialog')).findByRole('heading', {
+      name: 'Bibimbap',
+    }),
+  ).toBeInTheDocument();
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', {
+      name: 'Add to my dishes',
+    }),
+  );
+  await waitFor(() =>
+    expect(saveAiBodies()).toEqual([
+      expect.objectContaining({ name: 'Bibimbap', cuisine: 'korean' }),
+    ]),
+  );
 });

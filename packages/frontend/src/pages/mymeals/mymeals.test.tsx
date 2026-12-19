@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react';
 import MyMeals from './index';
 import axios from '../../utils/axios';
+import { usePreferencesStore } from '../../store/usePreferencesStore';
 
 jest.mock('axios', () => ({
   __esModule: true,
@@ -37,6 +38,7 @@ const MEALS = [
     videoUrl: '',
     types: [{ id: 3, name: 'dinner' }],
     ingredients: [{ id: 1, name: 'tofu' }],
+    cuisine: 'chinese',
   },
   {
     id: 8,
@@ -48,6 +50,7 @@ const MEALS = [
       { id: 3, name: 'dinner' },
     ],
     ingredients: [{ id: 2, name: 'noodles' }],
+    cuisine: null,
   },
 ];
 const INGREDIENTS = [
@@ -133,6 +136,7 @@ test('adding a dish posts it, puts it first and toasts', async () => {
     imageUrl: 'https://x/egg.jpg',
     types: ['lunch'],
     ingredientIds: [1],
+    cuisine: null,
   });
   expect(rows()[0]).toBe('Tomato egg');
   expect(screen.getByText('Your dishes · 3')).toBeInTheDocument();
@@ -168,6 +172,7 @@ test('tapping a dish opens it for editing; Save changes sends PUT', async () => 
     imageUrl: 'https://x/mapo.jpg',
     types: ['dinner'],
     ingredientIds: [1],
+    cuisine: 'chinese',
   });
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(rows()[0]).toBe('Mapo tofu (spicy)');
@@ -237,4 +242,68 @@ test('what you type before your dishes load is kept', async () => {
   await act(async () => finish());
   await waitFor(() => expect(mocked.get).toHaveBeenCalledTimes(2));
   expect(screen.getByLabelText('Dish name')).toHaveValue('Congee');
+});
+
+test('sends cuisine when adding and editing a dish', async () => {
+  usePreferencesStore.setState({
+    options: {
+      dietTypes: [],
+      tags: [],
+      cuisines: [
+        { value: 'chinese', emoji: '🥟', label: 'Chinese' },
+        { value: 'thai', emoji: '🍜', label: 'Thai' },
+      ],
+    },
+  });
+  serve();
+  render(<MyMeals />);
+  await screen.findByText('Your dishes · 2');
+
+  // add
+  fireEvent.change(screen.getByLabelText('Dish name'), {
+    target: { value: 'Green curry' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Dinner' }));
+  fireEvent.change(screen.getByLabelText('Cuisine'), {
+    target: { value: 'thai' },
+  });
+  const ing = screen.getByLabelText('Add an ingredient');
+  fireEvent.change(ing, { target: { value: 'tofu' } });
+  await act(async () => {
+    fireEvent.keyDown(ing, { key: 'Enter' });
+  });
+  fireEvent.change(screen.getByLabelText('Photo link'), {
+    target: { value: 'https://x/curry.jpg' },
+  });
+  fireEvent.change(screen.getByLabelText('Video link'), {
+    target: { value: 'https://youtu.be/curry' },
+  });
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Add dish' }));
+  });
+  expect(mocked.post).toHaveBeenCalledWith(
+    '/meals/me',
+    expect.objectContaining({ name: 'Green curry', cuisine: 'thai' }),
+  );
+
+  // edit: the saved cuisine is shown, and clearing it sends null
+  fireEvent.click(screen.getByRole('button', { name: /Mapo tofu/ }));
+  const drawer = await screen.findByRole('dialog');
+  const select = within(drawer).getByLabelText('Cuisine');
+  expect(select).toHaveValue('chinese');
+  fireEvent.change(select, { target: { value: '' } });
+  await act(async () => {
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Save changes' }));
+  });
+  expect(mocked.put).toHaveBeenCalledWith(
+    '/meals/me/7',
+    expect.objectContaining({ cuisine: null }),
+  );
+
+  // the list keeps the edited cuisine: reopening shows Not set
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  fireEvent.click(screen.getByRole('button', { name: /Mapo tofu/ }));
+  expect(
+    within(await screen.findByRole('dialog')).getByLabelText('Cuisine'),
+  ).toHaveValue('');
 });

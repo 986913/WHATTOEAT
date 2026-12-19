@@ -58,6 +58,7 @@ const addIdea = async (group: MealCardPlan[]): Promise<SavedIdea> => {
       typeId,
       name: (first.mealName ?? '').trim(),
       ingredientNames: first.suggestionIngredients ?? [],
+      cuisine: first.suggestionCuisine ?? null,
     });
   }
   return dish!;

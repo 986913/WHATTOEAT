@@ -59,6 +59,7 @@ export function withReplacedMeal(
     isAiSuggestion: false,
     reason: undefined,
     suggestionIngredients: undefined,
+    suggestionCuisine: undefined,
   };
 }
 
@@ -86,6 +87,7 @@ export function withSavedIdea(p: MealCardPlan, dish: SavedIdea): MealCardPlan {
     mealId: dish.id,
     isAiSuggestion: false,
     isOwnMeal: true,
+    suggestionCuisine: undefined,
     mealImageUrl: dish.imageUrl || undefined,
     mealVideoUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent(`how to cook ${p.mealName ?? ''}`)}`,
     mealIngredients: (p.suggestionIngredients ?? []).map((name, idx) => ({

@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import '../styles/components/DishForm.css';
+import type { Cuisine } from '../api/preferences';
 import Button from './ui/Button';
 
 export type MealTypeName = 'breakfast' | 'lunch' | 'dinner' | 'snack';
@@ -17,6 +18,8 @@ export type DishDraft = {
   ingredients: Ingredient[];
   imageUrl: string;
   videoUrl: string;
+  /** null = not set */
+  cuisine: Cuisine | null;
 };
 
 export const EMPTY_DISH: DishDraft = {
@@ -25,6 +28,7 @@ export const EMPTY_DISH: DishDraft = {
   ingredients: [],
   imageUrl: '',
   videoUrl: '',
+  cuisine: null,
 };
 
 const TYPES: { value: MealTypeName; label: string }[] = [
@@ -40,6 +44,7 @@ const same = (a: DishDraft, b: DishDraft) =>
   a.name === b.name &&
   a.imageUrl === b.imageUrl &&
   a.videoUrl === b.videoUrl &&
+  a.cuisine === b.cuisine &&
   [...a.types].sort().join() === [...b.types].sort().join() &&
   a.ingredients
     .map((i) => i.id)
@@ -54,6 +59,8 @@ interface DishFormProps {
   initial: DishDraft;
   /** from GET /ingredients */
   options: Ingredient[];
+  /** the cuisines to choose from ("Not set" is always offered first) */
+  cuisineOptions: { value: Cuisine; label: string }[];
   /** POST /ingredients */
   createIngredient: (name: string) => Promise<Ingredient>;
   /** 'Add dish' | 'Save changes' */
@@ -73,6 +80,7 @@ interface DishFormProps {
 export default function DishForm({
   initial,
   options,
+  cuisineOptions,
   createIngredient,
   submitLabel,
   requireChange,
@@ -199,6 +207,25 @@ export default function DishForm({
           ))}
         </div>
       </div>
+
+      <label className='df-field'>
+        <span className='df-label'>Cuisine</span>
+        <select
+          className='df-input'
+          aria-label='Cuisine'
+          value={draft.cuisine ?? ''}
+          onChange={(e) =>
+            set({ cuisine: (e.target.value || null) as Cuisine | null })
+          }
+        >
+          <option value=''>Not set</option>
+          {cuisineOptions.map((c) => (
+            <option key={c.value} value={c.value}>
+              {c.label}
+            </option>
+          ))}
+        </select>
+      </label>
 
       <div className='df-field'>
         <span className='df-label'>Ingredients</span>

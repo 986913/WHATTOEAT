@@ -2,6 +2,7 @@
 import { useState, useRef } from 'react';
 import axiosInstance from '../utils/axios';
 import { API_BASE_URL } from '../config/api';
+import type { Cuisine } from '../api/preferences';
 
 export type AiMeal = {
   typeId: number;
@@ -12,7 +13,11 @@ export type AiMeal = {
   mealVideoUrl?: string | null;
   mealIngredients?: { id: number; name: string }[];
   isOwnMeal?: boolean;
-  suggestion?: { name: string; ingredients: string[] };
+  suggestion?: {
+    name: string;
+    ingredients: string[];
+    cuisine?: Cuisine | null;
+  };
 };
 
 export type AiDay = {

@@ -1,9 +1,15 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import DishForm, { EMPTY_DISH, type DishDraft } from './DishForm';
+import type { Cuisine } from '../api/preferences';
 
 const OPTIONS = [
   { id: 1, name: 'tofu' },
   { id: 2, name: 'tomato' },
+];
+const CUISINES: { value: Cuisine; label: string }[] = [
+  { value: 'chinese', label: 'Chinese' },
+  { value: 'thai', label: 'Thai' },
+  { value: 'other', label: 'Other' },
 ];
 
 const setup = (over: Partial<Parameters<typeof DishForm>[0]> = {}) => {
@@ -15,6 +21,7 @@ const setup = (over: Partial<Parameters<typeof DishForm>[0]> = {}) => {
     <DishForm
       initial={EMPTY_DISH}
       options={OPTIONS}
+      cuisineOptions={CUISINES}
       createIngredient={createIngredient}
       submitLabel='Add dish'
       onSubmit={onSubmit}
@@ -126,6 +133,7 @@ test('submits the draft and resets in add mode', async () => {
     ingredients: [{ id: 1, name: 'tofu' }],
     imageUrl: '',
     videoUrl: '',
+    cuisine: null,
   });
   expect(screen.getByLabelText('Dish name')).toHaveValue('');
 });
@@ -149,6 +157,7 @@ test('edit mode: Save changes is disabled until something changes', () => {
     ingredients: [{ id: 1, name: 'tofu' }],
     imageUrl: '',
     videoUrl: '',
+    cuisine: null,
   };
   setup({ initial, submitLabel: 'Save changes', requireChange: true });
   const save = screen.getByRole('button', { name: 'Save changes' });
@@ -161,6 +170,7 @@ test('autoFocus turning on later focuses the name without a remount', () => {
   const props = {
     initial: EMPTY_DISH,
     options: OPTIONS,
+    cuisineOptions: CUISINES,
     createIngredient: jest.fn(),
     submitLabel: 'Add dish',
     onSubmit: jest.fn(),
@@ -219,8 +229,61 @@ test('requireLinks: Add dish waits for the photo and video links too', async () 
     ingredients: [{ id: 1, name: 'tofu' }],
     imageUrl: 'https://img.example.com/mapo.jpg',
     videoUrl: 'https://youtu.be/mapo',
+    cuisine: null,
   });
   // reset for the next dish, links still visible
   expect(screen.getByLabelText('Photo link')).toHaveValue('');
   expect(screen.getByLabelText('Video link')).toHaveValue('');
+});
+
+test('submits the chosen cuisine', async () => {
+  const { onSubmit } = setup();
+  typeName('Pad thai');
+  fireEvent.click(screen.getByRole('button', { name: 'Dinner' }));
+  const select = screen.getByLabelText('Cuisine');
+  expect(select).toHaveValue('');
+  expect(
+    within(select)
+      .getAllByRole('option')
+      .map((o) => o.textContent),
+  ).toEqual(['Not set', 'Chinese', 'Thai', 'Other']);
+  fireEvent.change(select, { target: { value: 'thai' } });
+  await addIngredient('tofu');
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Add dish' }));
+  });
+  expect(onSubmit).toHaveBeenCalledWith(
+    expect.objectContaining({ cuisine: 'thai' }),
+  );
+  // add mode starts the next dish from Not set again
+  expect(screen.getByLabelText('Cuisine')).toHaveValue('');
+});
+
+test('Not set submits null, and a cuisine change alone enables Save in edit mode', async () => {
+  const initial: DishDraft = {
+    name: 'Mapo tofu',
+    types: ['dinner'],
+    ingredients: [{ id: 1, name: 'tofu' }],
+    imageUrl: '',
+    videoUrl: '',
+    cuisine: 'chinese',
+  };
+  const { onSubmit } = setup({
+    initial,
+    submitLabel: 'Save changes',
+    requireChange: true,
+  });
+  const save = screen.getByRole('button', { name: 'Save changes' });
+  expect(screen.getByLabelText('Cuisine')).toHaveValue('chinese');
+  expect(save).toBeDisabled();
+  fireEvent.change(screen.getByLabelText('Cuisine'), {
+    target: { value: '' },
+  });
+  expect(save).toBeEnabled();
+  await act(async () => {
+    fireEvent.click(save);
+  });
+  expect(onSubmit).toHaveBeenCalledWith(
+    expect.objectContaining({ cuisine: null }),
+  );
 });

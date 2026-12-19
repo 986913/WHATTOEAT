@@ -375,3 +375,24 @@ test('load failure reports an error', async () => {
   const { onError } = await setup();
   expect(onError).toHaveBeenCalledWith('Failed to load your week');
 });
+
+test("save sends each idea's cuisine, and null when the AI gave none", async () => {
+  serve(fullWeek(THU));
+  const { result } = await setup();
+  putIdeas(result, [
+    {
+      ...idea({ date: '2026-12-19', typeId: 3, name: 'Pho' }),
+      suggestionCuisine: 'vietnamese',
+    },
+    idea({ date: '2026-12-19', typeId: 2, name: 'Congee' }),
+  ]);
+  await act(async () => {
+    await result.current.save();
+  });
+  expect(saveAiCalls()).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ name: 'Pho', cuisine: 'vietnamese' }),
+      expect.objectContaining({ name: 'Congee', cuisine: null }),
+    ]),
+  );
+});

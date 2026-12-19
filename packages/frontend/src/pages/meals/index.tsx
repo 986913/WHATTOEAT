@@ -9,6 +9,7 @@ import PageHeader from '../../components/PageHeader';
 import AppPagination from '../../components/AppPagination';
 import MealFormModal, { ALL_MEAL_TYPES } from '../../components/MealFormModal';
 import MealThumb from '../../components/MealThumb';
+import type { Cuisine } from '../../api/preferences';
 import Table from 'react-bootstrap/Table';
 import { Button } from 'react-bootstrap';
 
@@ -53,6 +54,7 @@ export default function Meals() {
   );
   const [ingredientSearch, setIngredientSearch] = useState('');
   const [creatingIngredient, setCreatingIngredient] = useState(false);
+  const [cuisine, setCuisine] = useState<Cuisine | null>(null);
 
   const isCreateFormValid =
     mealName.trim() !== '' &&
@@ -66,6 +68,7 @@ export default function Meals() {
   const [editMealName, setEditMealName] = useState('');
   const [editMealVideoUrl, setEditMealVideoUrl] = useState('');
   const [editMealImageUrl, setEditMealImageUrl] = useState('');
+  const [editCuisine, setEditCuisine] = useState<Cuisine | null>(null);
   const [editTypes, setEditTypes] = useState<string[]>([]);
   const [editIngredientIds, setEditIngredientIds] = useState<number[]>([]);
   const [editIngredientSearch, setEditIngredientSearch] = useState('');
@@ -194,6 +197,7 @@ export default function Meals() {
         imageUrl: mealImageUrl,
         types: selectedTypes,
         ingredientIds: selectedIngredientIds,
+        cuisine,
       });
       setShowModal(false);
       success('Meal created successfully ✅');
@@ -203,6 +207,7 @@ export default function Meals() {
       setSelectedTypes([]);
       setSelectedIngredientIds([]);
       setIngredientSearch('');
+      setCuisine(null);
       fetchMeals(1, typeInputVal, appliedKeyword);
     } catch (err: any) {
       console.error(err);
@@ -224,6 +229,7 @@ export default function Meals() {
     setEditMealName(meal.name);
     setEditMealVideoUrl(meal.videoUrl || '');
     setEditMealImageUrl(meal.imageUrl || '');
+    setEditCuisine(meal.cuisine ?? null);
     setEditTypes(meal.types?.map((t: any) => t.name) || []);
     setEditIngredientIds(meal.ingredients?.map((i: any) => i.id) || []);
     setEditIngredientSearch('');
@@ -238,6 +244,7 @@ export default function Meals() {
         imageUrl: editMealImageUrl,
         types: editTypes,
         ingredientIds: editIngredientIds,
+        cuisine: editCuisine,
       });
       setShowEditModal(false);
       success('Meal updated successfully ✏️');
@@ -451,6 +458,8 @@ export default function Meals() {
         setIngredientSearch={setIngredientSearch}
         creating={creatingIngredient}
         onCreateIngredient={handleCreateIngredient}
+        cuisine={cuisine}
+        setCuisine={setCuisine}
       />
 
       {/* ================= Edit Modal ================= */}
@@ -476,6 +485,8 @@ export default function Meals() {
         setIngredientSearch={setEditIngredientSearch}
         creating={creatingEditIngredient}
         onCreateIngredient={handleCreateIngredientInEdit}
+        cuisine={editCuisine}
+        setCuisine={setEditCuisine}
       />
 
       {/* ================= Delete Modal ================= */}

@@ -2,7 +2,8 @@ import { Modal, Button, Form } from 'react-bootstrap';
 import TypeSelector from './TypeSelector';
 import IngredientSelector from './IngredientSelector';
 import { usePreferencesStore } from '../store/usePreferencesStore';
-import { avoidedIngredientNames } from '../utils/preferences';
+import { avoidedIngredientNames, cuisineChoices } from '../utils/preferences';
+import type { Cuisine } from '../api/preferences';
 
 export const ALL_MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'];
 
@@ -33,6 +34,10 @@ interface MealFormModalProps {
   setIngredientSearch: (v: string) => void;
   creating: boolean;
   onCreateIngredient: () => void;
+
+  /** null = not set */
+  cuisine: Cuisine | null;
+  setCuisine: (v: Cuisine | null) => void;
 }
 
 export default function MealFormModal({
@@ -57,6 +62,8 @@ export default function MealFormModal({
   setIngredientSearch,
   creating,
   onCreateIngredient,
+  cuisine,
+  setCuisine,
 }: MealFormModalProps) {
   const options = usePreferencesStore((s) => s.options);
   const prefs = usePreferencesStore((s) => s.prefs);
@@ -118,6 +125,23 @@ export default function MealFormModal({
             selected={selectedTypes}
             setSelected={setSelectedTypes}
           />
+
+          <Form.Group className='mb-3' controlId='meal-form-cuisine'>
+            <Form.Label>Cuisine</Form.Label>
+            <Form.Select
+              value={cuisine ?? ''}
+              onChange={(e) =>
+                setCuisine((e.target.value || null) as Cuisine | null)
+              }
+            >
+              <option value=''>Not set</option>
+              {(options ? cuisineChoices(options) : []).map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </Form.Select>
+          </Form.Group>
 
           <Form.Label>Ingredients</Form.Label>
           {selectedIngredientIds.length === 0 && (

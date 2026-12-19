@@ -63,3 +63,30 @@ test('withSavedIdea turns an idea into your own dish', () => {
     ],
   });
 });
+
+test('withSavedIdea clears suggestionCuisine', () => {
+  const idea: MealCardPlan = {
+    date: '2026-12-19',
+    typeId: 3,
+    mealId: null,
+    isAiSuggestion: true,
+    mealName: 'Pho',
+    suggestionCuisine: 'vietnamese',
+  };
+  expect(
+    withSavedIdea(idea, { id: 42, name: 'Pho', imageUrl: '' })
+      .suggestionCuisine,
+  ).toBeUndefined();
+});
+
+test('withReplacedMeal clears suggestionCuisine', () => {
+  const idea: MealCardPlan = {
+    ...slot,
+    mealId: null,
+    isAiSuggestion: true,
+    suggestionCuisine: 'thai',
+  };
+  expect(
+    withReplacedMeal(idea, { mealId: 9 }).suggestionCuisine,
+  ).toBeUndefined();
+});
