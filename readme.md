@@ -289,97 +289,135 @@ sequenceDiagram
 ## Data Model
 
 ```mermaid
+---
+config:
+  layout: elk
+  elk:
+    mergeEdges: false
+    nodePlacementStrategy: NETWORK_SIMPLEX
+    considerModelOrder: NODES_AND_EDGES
+---
 erDiagram
-    users ||--o| profiles : "has one"
-    users }o--o{ roles : "users_roles"
-    users ||--o{ plans : "has many"
-    users ||--o{ logs : "has many"
-    users ||--o{ meals : "creates (private dishes)"
-    users ||--o| user_preferences : "has one"
-    meals ||--o{ plans : "used in"
-    types ||--o{ plans : "meal slot"
-    meals }o--o{ types : "meals_types"
-    meals }o--o{ ingredients : "meals_ingredients"
-    ingredients ||--o{ ingredients_tags : "tagged with"
-    user_preferences ||--o{ user_preferences_avoid_tags : "avoids"
-    user_preferences ||--o{ user_preferences_cuisines : "rates cuisines"
-    user_preferences }o--o{ meals : "user_preferences_hidden_meals"
-
+    roles {
+        int    id        PK
+        string roleName
+    }
+    users_roles {
+        int rolesId  PK, FK "JOIN TABLE"
+        int usersId  PK, FK
+    }
     users {
-        int id PK
-        string username UK
-        string password "nullable (Google sign-in)"
-        string googleId UK "nullable"
-        string email
-        string resetPasswordToken
+        int      id                   PK
+        string   username             UK
+        string   password                  "NULL = Google sign-in only"
+        string   googleId             UK   "nullable"
+        string   email                     "nullable, not unique"
+        string   resetPasswordToken
         datetime resetPasswordExpires
         datetime lastLoginAt
     }
     profiles {
-        int id PK
-        int user_id FK
+        int    id       PK
+        int    user_id  FK, UK
         string gender
         string photo
         string address
     }
-    roles {
-        int id PK
-        string roleName
-    }
-    plans {
-        int id PK
-        date date
-        int user_id FK
-        int meal_id FK
-        int type_id FK
-    }
-    meals {
-        int id PK
-        string name
-        text videoUrl
-        text imageUrl
-        enum cuisine "NULL = not classified"
-        int creator_id FK "NULL = system meal"
+    logs {
+        int    id       PK
+        int    user_id  FK
+        string path
+        string method
+        string data
+        int    result
     }
     types {
-        int id PK
-        enum name UK "breakfast | lunch | dinner | snack"
+        int  id    PK
+        enum name  UK "breakfast | lunch | dinner | snack"
+    }
+    plans {
+        int  id       PK
+        date date
+        int  user_id  FK "UNIQUE (user_id, date, type_id)"
+        int  meal_id  FK
+        int  type_id  FK
+    }
+    meals_types {
+        int typesId  PK, FK "JOIN TABLE"
+        int mealsId  PK, FK
+    }
+    meals {
+        int    id          PK
+        string name
+        text   videoUrl
+        text   imageUrl
+        enum   cuisine          "Cuisine enum; NULL = not classified"
+        int    creator_id  FK   "NULL = system meal"
+    }
+    meals_ingredients {
+        int ingredientsId  PK, FK "JOIN TABLE"
+        int mealsId        PK, FK
     }
     ingredients {
-        int id PK
-        string name UK
-        datetime reviewedAt "NULL = waiting for admin review"
+        int      id          PK
+        string   name        UK
+        datetime reviewedAt       "NULL = waiting for admin review"
     }
     ingredients_tags {
-        int ingredientId PK, FK
-        enum tag PK "pork, beef, dairy, gluten, ..."
+        int  ingredientId  PK, FK "ENUM COLLECTION"
+        enum tag           PK     "Tag enum: pork, beef, dairy, gluten, ..."
+    }
+    user_preferences_hidden_meals {
+        int preferenceId  PK, FK "JOIN TABLE"
+        int mealId        PK, FK
+    }
+    user_preferences_cuisines {
+        int  preferenceId  PK, FK "ENUM COLLECTION"
+        enum cuisine       PK     "Cuisine enum (shared with meals.cuisine)"
+        enum level                "love | never"
+    }
+    user_preferences_avoid_tags {
+        int  preferenceId  PK, FK "ENUM COLLECTION"
+        enum tag           PK     "Tag enum (shared with ingredients_tags)"
     }
     user_preferences {
-        int id PK
-        int user_id FK, UK
-        enum dietType "none | vegetarian | vegan | pescatarian | halal_friendly"
+        int      id                     PK
+        int      user_id                FK, UK
+        enum     dietType                    "none | vegetarian | vegan | pescatarian | halal_friendly"
         datetime onboardingCompletedAt
         datetime createdAt
         datetime updatedAt
     }
-    user_preferences_avoid_tags {
-        int preferenceId PK, FK
-        enum tag PK
-    }
-    user_preferences_cuisines {
-        int preferenceId PK, FK
-        enum cuisine PK
-        enum level "love | never"
-    }
-    logs {
-        int id PK
-        int user_id FK
-        string path
-        string method
-        string data
-        int result
-    }
+
+    roles ||--o{ users_roles : "join"
+    users ||--o{ users_roles : "join"
+    users |o--o| profiles : "has one"
+    users |o--o{ logs : "has many"
+    users |o--o{ plans : "has many"
+    users |o--o{ meals : "creates (private dishes)"
+    meals |o--o{ plans : "used in"
+    meals ||--o{ meals_types : "join"
+    plans }o--o| types : "meal slot"
+    meals_types }o--|| types : "join"
+    meals ||--o{ meals_ingredients : "join"
+    meals ||--o{ user_preferences_hidden_meals : "join"
+    meals }o..o{ user_preferences_cuisines : "match on Cuisine"
+    users |o--o| user_preferences : "has one"
+    user_preferences ||--o{ user_preferences_hidden_meals : "hides"
+    user_preferences ||--o{ user_preferences_cuisines : "rates"
+    user_preferences ||--o{ user_preferences_avoid_tags : "avoids"
+    meals_ingredients }o--|| ingredients : "join"
+    user_preferences_avoid_tags }o..o{ ingredients_tags : "match on Tag"
+    ingredients ||--o{ ingredients_tags : "tagged with"
 ```
+
+**Legend**
+
+- **JOIN TABLE**: a many-to-many link table. Its primary key is its two foreign keys and nothing else.
+- **ENUM COLLECTION**: a multi-value attribute. Each row is a foreign key plus one enum value; it points at no other table.
+- **Solid line**: a real foreign key. **Dotted line**: no foreign key; both sides use the same enum and the code matches on it.
+- `|o` on the parent end: the foreign key column is nullable in the database (`meals.creator_id`, the three `plans` keys, `logs.user_id`, `profiles.user_id`, `user_preferences.user_id`).
+- `plans` is an associative entity: it has its own `id` and `date` and links a user, a meal and a meal slot.
 
 **Constraints and conventions**
 
@@ -389,7 +427,6 @@ erDiagram
 - **Diet types are code rules over tags**, not rows: for example `vegetarian` excludes every meat and seafood tag. A meal is hidden from a user when any of its ingredients carries a tag their diet or avoid list excludes, or when they hid that meal.
 - **Cuisines** (`meals.cuisine`, `user_preferences_cuisines`): each user rates a cuisine Love, Okay or Never. Okay is the default and has no row. A Never cuisine hides its meals the same way an avoided tag does; a Love cuisine makes its meals three times as likely in random picks. A meal with no cuisine (`NULL`) or `other` always counts as Okay.
 - `ingredients.reviewedAt`: ingredients users add through AI ideas start unreviewed, with no tags, until an admin reviews them.
-- Join tables (`users_roles`, `meals_types`, `meals_ingredients`, `user_preferences_hidden_meals`) have composite primary keys over their two foreign keys.
 - Schema changes in production are hand-written SQL in [`packages/backend/sql/`](packages/backend/sql/), run as an ECS one-off task. There is no TypeORM sync or migration runner.
 
 ---
