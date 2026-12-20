@@ -19,7 +19,7 @@ import { useHideMeal } from '../../hooks/useHideMeal';
 import { useWeekPlan } from '../../hooks/useWeekPlan';
 import { useSyncCountToast } from '../../hooks/useSyncCountToast';
 import { useAiMealPlan, type AiDay } from '../../hooks/useAiMealPlan';
-import { slotKey, type MealCardPlan } from '../../types/plan';
+import { isPrepSlot, slotKey, type MealCardPlan } from '../../types/plan';
 import { localToday } from '../../utils/date';
 import {
   buildSkeletonPlans,
@@ -64,23 +64,32 @@ export default function WeekPlans() {
       aiDays.current.add(day.date);
       setPlanning((p) => (p ? { daysReady: p.daysReady + 1 } : p));
       setSlots((prev) => {
-        const meals: MealCardPlan[] = (day.meals ?? []).map((m) => ({
-          date: day.date,
-          typeId: m.typeId,
-          mealId: m.mealId,
-          mealName: m.mealId === null ? m.suggestion?.name : m.mealName,
-          mealImageUrl: m.mealImageUrl ?? undefined,
-          mealVideoUrl: m.mealVideoUrl ?? undefined,
-          mealIngredients: m.mealIngredients,
-          isOwnMeal: m.isOwnMeal,
-          isAiSuggestion: m.mealId === null,
-          reason: m.reason,
-          suggestionIngredients: m.suggestion?.ingredients,
-          suggestionCuisine: m.suggestion?.cuisine ?? null,
-        }));
-        return [...prev.filter((p) => p.date !== day.date), ...meals].sort(
-          (a, b) => a.date.localeCompare(b.date) || a.typeId - b.typeId,
+        // a prep slot keeps its state: the AI's meal for that key is dropped
+        const prepKeys = new Set(
+          prev.filter((p) => p.date === day.date && isPrepSlot(p)).map(slotKey),
         );
+        const meals: MealCardPlan[] = (day.meals ?? [])
+          .filter(
+            (m) => !prepKeys.has(slotKey({ date: day.date, typeId: m.typeId })),
+          )
+          .map((m) => ({
+            date: day.date,
+            typeId: m.typeId,
+            mealId: m.mealId,
+            mealName: m.mealId === null ? m.suggestion?.name : m.mealName,
+            mealImageUrl: m.mealImageUrl ?? undefined,
+            mealVideoUrl: m.mealVideoUrl ?? undefined,
+            mealIngredients: m.mealIngredients,
+            isOwnMeal: m.isOwnMeal,
+            isAiSuggestion: m.mealId === null,
+            reason: m.reason,
+            suggestionIngredients: m.suggestion?.ingredients,
+            suggestionCuisine: m.suggestion?.cuisine ?? null,
+          }));
+        return [
+          ...prev.filter((p) => p.date !== day.date || isPrepSlot(p)),
+          ...meals,
+        ].sort((a, b) => a.date.localeCompare(b.date) || a.typeId - b.typeId);
       });
     },
     onDone: () => {
@@ -114,10 +123,18 @@ export default function WeekPlans() {
     setPreference(wish);
     setPlanning({ daysReady: 0 });
     aiDays.current = new Set();
-    setSlots((prev) => [
-      ...prev.filter((p) => p.date < today),
-      ...buildSkeletonPlans(editable.start, editable.days),
-    ]);
+    setSlots((prev) => {
+      // prep slots stay: skeletons only replace the editable slots around them
+      const prep = prev.filter((p) => p.date >= today && isPrepSlot(p));
+      const prepKeys = new Set(prep.map(slotKey));
+      return [
+        ...prev.filter((p) => p.date < today),
+        ...prep,
+        ...buildSkeletonPlans(editable.start, editable.days).filter(
+          (p) => !prepKeys.has(slotKey(p)),
+        ),
+      ];
+    });
     await startGeneration(wish, editable.start, editable.days);
   };
 
@@ -145,6 +162,7 @@ export default function WeekPlans() {
                 reason: res.data.reason,
                 suggestionIngredients: res.data.suggestion?.ingredients,
                 suggestionCuisine: res.data.suggestion?.cuisine ?? null,
+                prep: undefined,
               }
             : s,
         ),
@@ -310,7 +328,11 @@ export default function WeekPlans() {
         dateLabel={openSlot ? dayjs(openSlot.date).format('ddd MMM D') : ''}
         onClose={() => setOpenKey(null)}
         onVideo={setVideoUrl}
-        onShuffle={openSlot ? () => void shuffleSlot(openSlot) : undefined}
+        onShuffle={
+          openSlot && openSlot.prep !== 'skipped' && openSlot.prep !== 'pending'
+            ? () => void shuffleSlot(openSlot)
+            : undefined
+        }
         onHide={
           onHide
             ? () => {

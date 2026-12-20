@@ -60,6 +60,7 @@ export function withReplacedMeal(
     reason: undefined,
     suggestionIngredients: undefined,
     suggestionCuisine: undefined,
+    prep: undefined,
   };
 }
 

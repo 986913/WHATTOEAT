@@ -370,6 +370,58 @@ test('Plan around… ending early leaves no stuck skeletons and says which days'
   expect(screen.getByRole('alert')).toHaveTextContent("Couldn't plan Sat–Sun");
 });
 
+const prepWeek = EDITABLE.flatMap((date, d) => [
+  { date, typeId: 1, mealId: null, prep: 'skipped' },
+  d === 0
+    ? { date, typeId: 2, mealId: null, prep: 'pending' }
+    : {
+        date,
+        typeId: 2,
+        mealId: 300 + d,
+        mealName: `Prep ${d}`,
+        prep: 'locked',
+      },
+  { date, typeId: 3, mealId: 500 + d, mealName: `Dinner ${d}` },
+]);
+
+test('Plan around keeps locked lunches and skipped breakfasts', async () => {
+  serve({ preview: prepWeek as any });
+  renderPage(undefined, '?ai=true');
+  fireEvent.change(
+    await screen.findByLabelText('What should this week be planned around?'),
+    { target: { value: 'more fish' } },
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Plan my week' }));
+  await waitFor(() =>
+    expect(document.querySelectorAll('[aria-busy="true"]')).toHaveLength(4),
+  );
+  act(() => {
+    for (const date of EDITABLE)
+      mockAi.callbacks.onDay({
+        date,
+        meals: [1, 2, 3].map((typeId) => ({
+          typeId,
+          mealId: 700 + typeId,
+          mealName: `Fish ${date.slice(8)}-${typeId}`,
+        })),
+      });
+    mockAi.callbacks.onDone();
+  });
+  expect(screen.getByRole('button', { name: 'Prep 1' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Fish 17-3' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Fish 17-1' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Fish 17-2' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Fish 18-2' })).toBeNull();
+});
+
+test('skipped and pending slots have no shuffle control', async () => {
+  serve({ preview: prepWeek as any });
+  renderPage();
+  await screen.findByRole('button', { name: 'Save week' });
+  // 4 dinners + 3 locked lunches can shuffle; 4 skipped + 1 pending cannot
+  expect(screen.getAllByRole('button', { name: /^Shuffle / })).toHaveLength(7);
+});
+
 test('Save week is disabled when nothing can be saved', async () => {
   serve({
     preview: [1, 2, 3].map((typeId) => ({

@@ -137,13 +137,16 @@ export function useWeekPlan(
       ).map(planRowToSlot);
       setSaved(rows);
       if (hasSavedPlan(rows, today)) {
-        // days from today on with nothing saved get a ready draft, shown as unsaved
-        const empty = new Set(
-          dates.filter((d) => d >= today && !rows.some((p) => p.date === d)),
+        // editable slots with nothing saved get a ready draft, shown as unsaved
+        const savedKeys = new Set(rows.map(slotKey));
+        const missing = expand(dates, []).filter(
+          (p) => p.date >= today && !savedKeys.has(slotKey(p)),
         );
-        const draft = empty.size > 0 ? await preview() : [];
+        const draft = missing.length > 0 ? await preview() : [];
         const filled = new Map(
-          draft.filter((p) => empty.has(p.date)).map((p) => [slotKey(p), p]),
+          draft
+            .filter((p) => !savedKeys.has(slotKey(p)))
+            .map((p) => [slotKey(p), p]),
         );
         setSlots(expand(dates, rows).map((p) => filled.get(slotKey(p)) ?? p));
       } else {

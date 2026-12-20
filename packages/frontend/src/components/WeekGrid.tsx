@@ -55,7 +55,14 @@ export default function WeekGrid({
         dirty={dirtyKeys.has(key)}
         busy={busyKeys.has(key)}
         onOpen={past ? undefined : () => onOpen(plan)}
-        onShuffle={past || plan.isSkeleton ? undefined : () => onShuffle(plan)}
+        onShuffle={
+          past ||
+          plan.isSkeleton ||
+          plan.prep === 'skipped' ||
+          plan.prep === 'pending'
+            ? undefined
+            : () => onShuffle(plan)
+        }
       />
     );
   };

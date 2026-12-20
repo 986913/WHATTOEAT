@@ -115,6 +115,72 @@ test('weekend with only Sat–Sun saved → drafts the empty Mon–Sun, unsaved'
   expect(result.current.dirtyKeys.size).toBe(21);
 });
 
+/** a full editable week as an admin's preview returns it: prep lunches + skipped breakfasts */
+const prepPreview = (dates: string[]) =>
+  dates.flatMap((date, d) => [
+    { date, typeId: 1, mealId: null, prep: 'skipped' },
+    {
+      date,
+      typeId: 2,
+      mealId: 300 + d,
+      mealName: `Prep ${d}`,
+      prep: 'locked',
+    },
+    { date, typeId: 3, mealId: 500 + d, mealName: `Dinner ${d}` },
+  ]);
+
+test('reload drafts breakfast and dinner around saved locked lunches', async () => {
+  const dates = ['2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'];
+  serve(
+    dates.map((date, d) => ({ ...row(date, 2, 300 + d), locked: true })),
+    prepPreview(dates),
+  );
+  const { result } = await setup();
+  const slot = (date: string, typeId: number) =>
+    result.current.slots.find((p) => p.date === date && p.typeId === typeId)!;
+  expect(result.current.status).toBe('draft');
+  expect(slot('2026-12-18', 3).mealName).toBe('Dinner 1');
+  expect(slot('2026-12-18', 1).prep).toBe('skipped');
+  expect(slot('2026-12-18', 2).prep).toBe('locked');
+  expect(slot('2026-12-18', 2).mealId).toBe(301);
+});
+
+test('saved week with a missing slot fills it from the preview', async () => {
+  const saved = fullWeek(THU).filter(
+    (r) => !(r.date === '2026-12-18' && r.type.id === 1),
+  );
+  serve(
+    saved,
+    prepPreview(['2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20']),
+  );
+  const { result } = await setup();
+  const slot = result.current.slots.find(
+    (p) => p.date === '2026-12-18' && p.typeId === 1,
+  )!;
+  expect(slot.prep).toBe('skipped');
+});
+
+test('shuffling a locked lunch makes it a normal edited slot', async () => {
+  const dates = ['2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'];
+  const saved = [
+    ...dates.map((date, d) => ({ ...row(date, 2, 300 + d), locked: true })),
+    row('2026-12-17', 3, 400),
+  ];
+  serve(saved, prepPreview(dates));
+  const { result } = await setup();
+  const lunch = result.current.slots.find(
+    (p) => p.date === '2026-12-18' && p.typeId === 2,
+  )!;
+  expect(lunch.prep).toBe('locked');
+  await act(() => result.current.shuffle(lunch));
+  const after = result.current.slots.find(
+    (p) => p.date === '2026-12-18' && p.typeId === 2,
+  )!;
+  expect(after.prep).toBeUndefined();
+  expect(after.mealId).toBe(999);
+  expect(result.current.dirtyKeys.has('2026-12-18-2')).toBe(true);
+});
+
 test('shuffle in planned → edited with one dirty key; discard → planned', async () => {
   serve(fullWeek(THU));
   const { result } = await setup();
