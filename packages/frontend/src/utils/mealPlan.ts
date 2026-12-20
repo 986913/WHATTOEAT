@@ -1,6 +1,6 @@
-import type { MealCardPlan } from "../types/plan";
-import type { SavedIdea } from "../api/meals";
-import dayjs from "dayjs";
+import type { MealCardPlan } from '../types/plan';
+import type { SavedIdea } from '../api/meals';
+import dayjs from 'dayjs';
 
 export const TYPE_NAME_TO_ID: Record<string, number> = {
   breakfast: 1,
@@ -9,10 +9,10 @@ export const TYPE_NAME_TO_ID: Record<string, number> = {
 };
 
 export function getMealType(typeId: number): { label: string } {
-  if (typeId === 1) return { label: "Breakfast" };
-  if (typeId === 2) return { label: "Lunch" };
-  if (typeId === 3) return { label: "Dinner" };
-  return { label: "Meal" };
+  if (typeId === 1) return { label: 'Breakfast' };
+  if (typeId === 2) return { label: 'Lunch' };
+  if (typeId === 3) return { label: 'Dinner' };
+  return { label: 'Meal' };
 }
 
 export function groupPlansByDate(
@@ -31,7 +31,7 @@ export function buildSkeletonPlans(
   days = 7,
 ): MealCardPlan[] {
   return Array.from({ length: days }, (_, i) =>
-    dayjs(startDate).add(i, "day").format("YYYY-MM-DD"),
+    dayjs(startDate).add(i, 'day').format('YYYY-MM-DD'),
   ).flatMap((date) =>
     [1, 2, 3].map((typeId) => ({
       date,
@@ -77,7 +77,7 @@ export function planRowToSlot(p: any): MealCardPlan {
       name: ing.name,
     })),
     isOwnMeal: !!p.meal?.isOwnMeal,
-    ...(p.locked === true ? { prep: "locked" as const } : {}),
+    ...(p.locked === true ? { prep: 'locked' as const } : {}),
   };
 }
 
@@ -90,7 +90,7 @@ export function withSavedIdea(p: MealCardPlan, dish: SavedIdea): MealCardPlan {
     isOwnMeal: true,
     suggestionCuisine: undefined,
     mealImageUrl: dish.imageUrl || undefined,
-    mealVideoUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent(`how to cook ${p.mealName ?? ""}`)}`,
+    mealVideoUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent(`how to cook ${p.mealName ?? ''}`)}`,
     mealIngredients: (p.suggestionIngredients ?? []).map((name, idx) => ({
       id: idx,
       name,

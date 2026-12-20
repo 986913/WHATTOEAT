@@ -1,13 +1,13 @@
-import dayjs from "dayjs";
+import dayjs from 'dayjs';
 
 export type DateRange = { start: string; end: string; days: number };
 
-const FMT = "YYYY-MM-DD";
+const FMT = 'YYYY-MM-DD';
 
 const range = (start: dayjs.Dayjs, end: dayjs.Dayjs): DateRange => ({
   start: start.format(FMT),
   end: end.format(FMT),
-  days: end.diff(start, "day") + 1,
+  days: end.diff(start, 'day') + 1,
 });
 
 const isWeekend = (d: dayjs.Dayjs) => d.day() === 0 || d.day() === 6;
@@ -20,19 +20,19 @@ export function planRange(today: string): DateRange {
   const t = dayjs(today);
   const d = t.day(); // 0 = Sun … 6 = Sat
   const toSunday = d === 6 ? 8 : d === 0 ? 7 : 7 - d;
-  return range(t, t.add(toSunday, "day"));
+  return range(t, t.add(toSunday, 'day'));
 }
 
 /** What the grid shows: the whole Mon–Sun week mid-week; planRange on weekends. */
 export function displayRange(today: string): DateRange {
   const t = dayjs(today);
   if (isWeekend(t)) return planRange(today);
-  return range(t.subtract(t.day() - 1, "day"), dayjs(planRange(today).end));
+  return range(t.subtract(t.day() - 1, 'day'), dayjs(planRange(today).end));
 }
 
 export function datesInRange(r: DateRange): string[] {
   return Array.from({ length: r.days }, (_, i) =>
-    dayjs(r.start).add(i, "day").format(FMT),
+    dayjs(r.start).add(i, 'day').format(FMT),
   );
 }
 
@@ -41,12 +41,12 @@ export function formatRangeLabel(r: DateRange): string {
   const s = dayjs(r.start);
   const e = dayjs(r.end);
   const fmt =
-    s.month() === e.month() && s.year() === e.year() ? "ddd D" : "ddd MMM D";
+    s.month() === e.month() && s.year() === e.year() ? 'ddd D' : 'ddd MMM D';
   return `${s.format(fmt)} – ${e.format(fmt)}`;
 }
 
-export function rangeTitle(today: string): "This week" | "Coming up" {
-  return isWeekend(dayjs(today)) ? "Coming up" : "This week";
+export function rangeTitle(today: string): 'This week' | 'Coming up' {
+  return isWeekend(dayjs(today)) ? 'Coming up' : 'This week';
 }
 
 /** The Monday that keys a meal prep week: the first Monday in the range. */

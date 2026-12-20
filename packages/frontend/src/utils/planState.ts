@@ -1,6 +1,6 @@
-import { slotKey, type MealCardPlan } from "../types/plan";
+import { slotKey, type MealCardPlan } from '../types/plan';
 
-export type PlanStatus = "draft" | "planned" | "edited";
+export type PlanStatus = 'draft' | 'planned' | 'edited';
 
 const isEditable = (p: MealCardPlan, today: string) => p.date >= today;
 
@@ -14,7 +14,7 @@ const hasMeal = (p: MealCardPlan) =>
  */
 export function hasSavedPlan(saved: MealCardPlan[], today: string): boolean {
   return saved.some(
-    (p) => isEditable(p, today) && hasMeal(p) && p.prep !== "locked",
+    (p) => isEditable(p, today) && hasMeal(p) && p.prep !== 'locked',
   );
 }
 
@@ -42,8 +42,8 @@ export function getPlanStatus(
   saved: MealCardPlan[],
   today: string,
 ): PlanStatus {
-  if (!hasSavedPlan(saved, today)) return "draft";
-  return getDirtyKeys(slots, saved, today).size > 0 ? "edited" : "planned";
+  if (!hasSavedPlan(saved, today)) return 'draft';
+  return getDirtyKeys(slots, saved, today).size > 0 ? 'edited' : 'planned';
 }
 
 /**
