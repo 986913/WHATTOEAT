@@ -1,4 +1,4 @@
-import type { Cuisine } from '../api/preferences';
+import type { Cuisine } from "../api/preferences";
 
 export type Ingredient = { id: number; name: string };
 
@@ -19,8 +19,13 @@ export type MealCardPlan = {
   suggestionIngredients?: string[]; // ingredient names for new AI meals
   suggestionCuisine?: Cuisine | null; // the AI's cuisine for a new idea
   isSkeleton?: boolean; // true = placeholder during streaming
+  /** Meal prep lunch state (admin only); absent = normal slot. */
+  prep?: "locked" | "skipped" | "pending";
 };
 
 /** Identity of a plan slot: one meal type on one date. */
 export const slotKey = (p: { date: string; typeId: number }) =>
   `${p.date}-${p.typeId}`;
+
+/** A meal prep slot (locked, skipped or pending), not a normal one. */
+export const isPrepSlot = (p: MealCardPlan): boolean => p.prep !== undefined;

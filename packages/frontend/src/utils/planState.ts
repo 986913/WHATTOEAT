@@ -1,6 +1,6 @@
-import { slotKey, type MealCardPlan } from '../types/plan';
+import { slotKey, type MealCardPlan } from "../types/plan";
 
-export type PlanStatus = 'draft' | 'planned' | 'edited';
+export type PlanStatus = "draft" | "planned" | "edited";
 
 const isEditable = (p: MealCardPlan, today: string) => p.date >= today;
 
@@ -8,9 +8,14 @@ const isEditable = (p: MealCardPlan, today: string) => p.date >= today;
 const hasMeal = (p: MealCardPlan) =>
   p.mealId != null && !p.noMatch && !p.isSkeleton;
 
-/** Whether anything from today on is saved. */
+/**
+ * Whether anything from today on is saved. Locked meal prep lunches don't
+ * count: they exist before the user saves a plan.
+ */
 export function hasSavedPlan(saved: MealCardPlan[], today: string): boolean {
-  return saved.some((p) => isEditable(p, today) && hasMeal(p));
+  return saved.some(
+    (p) => isEditable(p, today) && hasMeal(p) && p.prep !== "locked",
+  );
 }
 
 /** Editable slots whose meal differs from the saved one (none in a draft). */
@@ -37,8 +42,8 @@ export function getPlanStatus(
   saved: MealCardPlan[],
   today: string,
 ): PlanStatus {
-  if (!hasSavedPlan(saved, today)) return 'draft';
-  return getDirtyKeys(slots, saved, today).size > 0 ? 'edited' : 'planned';
+  if (!hasSavedPlan(saved, today)) return "draft";
+  return getDirtyKeys(slots, saved, today).size > 0 ? "edited" : "planned";
 }
 
 /**
