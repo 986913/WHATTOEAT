@@ -19,6 +19,10 @@ export class PlanEntity {
   @Column({ type: 'date' })
   date: string;
 
+  // true = confirmed prep slot; generate/regenerate/preference changes must not replace it
+  @Column({ type: 'boolean', default: false })
+  locked: boolean;
+
   /*
     @ManyToOne 多个plans对应一个用户：
       第一个参数： 告诉 TypeORM, 关联的是哪个实体（这里是 UserEntity)

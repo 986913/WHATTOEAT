@@ -32,6 +32,10 @@ export class MealEntity {
   @Column({ type: 'enum', enum: Cuisine, nullable: true })
   cuisine: Cuisine | null;
 
+  // admin-only meal prep pool flag; select:false keeps it out of every existing meal response
+  @Column({ name: 'meal_prep', type: 'boolean', default: false, select: false })
+  mealPrep: boolean;
+
   // null = public/system meal, set = private user-created meal
   @ManyToOne(() => UserEntity, { nullable: true, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'creator_id' })
