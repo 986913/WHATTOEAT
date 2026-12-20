@@ -145,19 +145,36 @@ test('reload drafts breakfast and dinner around saved locked lunches', async () 
   expect(slot('2026-12-18', 2).mealId).toBe(301);
 });
 
-test('saved week with a missing slot fills it from the preview', async () => {
-  const saved = fullWeek(THU).filter(
-    (r) => !(r.date === '2026-12-18' && r.type.id === 1),
-  );
-  serve(
-    saved,
-    prepPreview(['2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20']),
-  );
+test('saved admin week fills skipped breakfasts and stays planned', async () => {
+  const dates = ['2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'];
+  const saved = dates.flatMap((date, d) => [
+    { ...row(date, 2, 300 + d), locked: true },
+    row(date, 3, 400 + d),
+  ]);
+  serve(saved, prepPreview(dates));
   const { result } = await setup();
   const slot = result.current.slots.find(
     (p) => p.date === '2026-12-18' && p.typeId === 1,
   )!;
   expect(slot.prep).toBe('skipped');
+  expect(result.current.status).toBe('planned');
+  expect(result.current.dirtyKeys.size).toBe(0);
+});
+
+test('saved week with a missing slot stays empty and planned (no prep)', async () => {
+  const saved = fullWeek(THU).filter(
+    (r) => !(r.date === '2026-12-18' && r.type.id === 1),
+  );
+  serve(
+    saved,
+    draftFor(['2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20']),
+  );
+  const { result } = await setup();
+  const slot = result.current.slots.find(
+    (p) => p.date === '2026-12-18' && p.typeId === 1,
+  )!;
+  expect(slot.mealId).toBeNull();
+  expect(result.current.status).toBe('planned');
 });
 
 test('shuffling a locked lunch makes it a normal edited slot', async () => {

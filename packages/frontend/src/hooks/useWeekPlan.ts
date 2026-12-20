@@ -8,7 +8,7 @@ import {
   type SetStateAction,
 } from 'react';
 import axios from '../utils/axios';
-import { slotKey, type MealCardPlan } from '../types/plan';
+import { isPrepSlot, slotKey, type MealCardPlan } from '../types/plan';
 import {
   datesInRange,
   displayRange,
@@ -137,15 +137,27 @@ export function useWeekPlan(
       ).map(planRowToSlot);
       setSaved(rows);
       if (hasSavedPlan(rows, today)) {
-        // editable slots with nothing saved get a ready draft, shown as unsaved
+        // days from today on with nothing saved (locked prep lunches aside) get
+        // a ready draft, shown as unsaved; prep slots fill in wherever missing
         const savedKeys = new Set(rows.map(slotKey));
+        const empty = new Set(
+          dates.filter(
+            (d) =>
+              d >= today &&
+              !rows.some((p) => p.date === d && p.prep !== 'locked'),
+          ),
+        );
         const missing = expand(dates, []).filter(
           (p) => p.date >= today && !savedKeys.has(slotKey(p)),
         );
         const draft = missing.length > 0 ? await preview() : [];
         const filled = new Map(
           draft
-            .filter((p) => !savedKeys.has(slotKey(p)))
+            .filter(
+              (p) =>
+                !savedKeys.has(slotKey(p)) &&
+                (isPrepSlot(p) || empty.has(p.date)),
+            )
             .map((p) => [slotKey(p), p]),
         );
         setSlots(expand(dates, rows).map((p) => filled.get(slotKey(p)) ?? p));
