@@ -84,7 +84,7 @@ describe('ai.prompts', () => {
       ]) {
         expect(p).toContain('"cuisine"');
         expect(p).toContain(
-          'chinese, japanese, korean, thai, vietnamese, indian, middle_eastern, italian, mediterranean, mexican, american, other',
+          'chinese, japanese, korean, thai, vietnamese, indian, middle_eastern, italian, french, mediterranean, mexican, latin_american, american, other',
         );
       }
     });

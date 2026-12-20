@@ -19,6 +19,16 @@ describe('UpdatePreferencesDTO cuisines', () => {
       await errors({ cuisines: [{ cuisine: 'indian', level: 'never' }] }),
     ).toHaveLength(0));
 
+  it('accepts french and latin_american', async () =>
+    expect(
+      await errors({
+        cuisines: [
+          { cuisine: 'french', level: 'love' },
+          { cuisine: 'latin_american', level: 'never' },
+        ],
+      }),
+    ).toHaveLength(0));
+
   it('accepts a body without cuisines', async () =>
     expect(await errors({})).toHaveLength(0));
 
@@ -40,7 +50,7 @@ describe('UpdatePreferencesDTO cuisines', () => {
 
   it('rejects an unknown cuisine', async () =>
     expect(
-      (await errors({ cuisines: [{ cuisine: 'french', level: 'love' }] }))
+      (await errors({ cuisines: [{ cuisine: 'peruvian', level: 'love' }] }))
         .length,
     ).toBeGreaterThan(0));
 

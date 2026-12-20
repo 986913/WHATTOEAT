@@ -225,7 +225,7 @@ describe('PreferenceService', () => {
     expect((await build().service.getMine(1)).cuisines).toEqual([]);
   });
 
-  it('getOptions lists the 11 cuisines without other', () => {
+  it('getOptions lists the 13 cuisines without other', () => {
     const o = build().service.getOptions();
     expect(o.cuisines.map((c) => c.value)).toEqual([
       'chinese',
@@ -236,13 +236,20 @@ describe('PreferenceService', () => {
       'indian',
       'middle_eastern',
       'italian',
+      'french',
       'mediterranean',
       'mexican',
+      'latin_american',
       'american',
     ]);
     expect(o.cuisines[6]).toMatchObject({
       value: 'middle_eastern',
       label: 'Middle Eastern',
+    });
+    expect(o.cuisines[8]).toMatchObject({ value: 'french', label: 'French' });
+    expect(o.cuisines[11]).toMatchObject({
+      value: 'latin_american',
+      label: 'Latin American',
     });
   });
 

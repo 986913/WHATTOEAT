@@ -101,7 +101,11 @@ export const TAG_ORDER: FoodTag[] = [
   FoodTag.ALCOHOL,
 ];
 
-/** One cuisine per meal. `OTHER` is never listed in the preferences UI. */
+/**
+ * One cuisine per meal. `OTHER` is never listed in the preferences UI.
+ * Member order matches the DB enum, where new values are appended so the
+ * ALTER stays instant; CUISINE_ORDER is the display order.
+ */
 export enum Cuisine {
   CHINESE = 'chinese',
   JAPANESE = 'japanese',
@@ -115,6 +119,8 @@ export enum Cuisine {
   MEXICAN = 'mexican',
   AMERICAN = 'american',
   OTHER = 'other',
+  FRENCH = 'french',
+  LATIN_AMERICAN = 'latin_american',
 }
 
 /** Stored levels. "Okay" is the default and has no row. */
@@ -135,14 +141,31 @@ export const CUISINE_COPY: Record<Cuisine, { emoji: string; label: string }> = {
   [Cuisine.INDIAN]: { emoji: '🍛', label: 'Indian' },
   [Cuisine.MIDDLE_EASTERN]: { emoji: '🧆', label: 'Middle Eastern' },
   [Cuisine.ITALIAN]: { emoji: '🍝', label: 'Italian' },
+  [Cuisine.FRENCH]: { emoji: '🥐', label: 'French' },
   [Cuisine.MEDITERRANEAN]: { emoji: '🫒', label: 'Mediterranean' },
   [Cuisine.MEXICAN]: { emoji: '🌮', label: 'Mexican' },
+  [Cuisine.LATIN_AMERICAN]: { emoji: '🫓', label: 'Latin American' },
   [Cuisine.AMERICAN]: { emoji: '🍔', label: 'American' },
   [Cuisine.OTHER]: { emoji: '🍽️', label: 'Other' },
 };
 
 /** Display order: every value, `OTHER` last. */
-export const CUISINE_ORDER: Cuisine[] = Object.values(Cuisine);
+export const CUISINE_ORDER: Cuisine[] = [
+  Cuisine.CHINESE,
+  Cuisine.JAPANESE,
+  Cuisine.KOREAN,
+  Cuisine.THAI,
+  Cuisine.VIETNAMESE,
+  Cuisine.INDIAN,
+  Cuisine.MIDDLE_EASTERN,
+  Cuisine.ITALIAN,
+  Cuisine.FRENCH,
+  Cuisine.MEDITERRANEAN,
+  Cuisine.MEXICAN,
+  Cuisine.LATIN_AMERICAN,
+  Cuisine.AMERICAN,
+  Cuisine.OTHER,
+];
 
 /** The cuisines a user can rate (every one with at least one system meal). */
 export const LISTED_CUISINES: Cuisine[] = CUISINE_ORDER.filter(

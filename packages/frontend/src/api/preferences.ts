@@ -30,8 +30,10 @@ export type Cuisine =
   | 'indian'
   | 'middle_eastern'
   | 'italian'
+  | 'french'
   | 'mediterranean'
   | 'mexican'
+  | 'latin_american'
   | 'american'
   | 'other';
 

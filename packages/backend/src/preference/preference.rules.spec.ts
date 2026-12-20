@@ -1,4 +1,9 @@
-import { Cuisine, DietType, FoodTag } from './preference.constants';
+import {
+  CUISINE_ORDER,
+  Cuisine,
+  DietType,
+  FoodTag,
+} from './preference.constants';
 import {
   EMPTY_EXCLUSIONS,
   buildConstraintsSection,
@@ -107,6 +112,9 @@ describe('toCuisine', () => {
     ['MIDDLE_EASTERN', 'middle_eastern'],
     ['Middle Eastern', 'middle_eastern'],
     ['middle-eastern', 'middle_eastern'],
+    ['French', 'french'],
+    ['Latin American', 'latin_american'],
+    ['latin-american', 'latin_american'],
     ['Peruvian', 'other'],
     ['', null],
     ['   ', null],
@@ -203,4 +211,13 @@ Preferred cuisines (favor these, but keep some variety): Chinese, Italian`,
 - Never include: nuts
 - Never suggest these cuisines: Indian`,
     ));
+});
+
+describe('CUISINE_ORDER', () => {
+  it('lists every cuisine exactly once', () => {
+    expect([...CUISINE_ORDER].sort()).toEqual(Object.values(Cuisine).sort());
+  });
+
+  it('puts other last', () =>
+    expect(CUISINE_ORDER[CUISINE_ORDER.length - 1]).toBe(Cuisine.OTHER));
 });
