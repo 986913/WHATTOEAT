@@ -36,6 +36,7 @@ import { MealPrepService } from 'src/meal-prep/meal-prep.service';
 import { prepWeekdays, weekStartOf } from 'src/meal-prep/meal-prep.rules';
 
 const BREAKFAST_TYPE_ID = 1;
+const LUNCH_TYPE_ID = 2;
 
 export type SlotReplacement = {
   planId: number;
@@ -350,7 +351,12 @@ export class PlanService {
   // ================================
   // Weekly Preview (Draft Only)
   // ================================
-  async generateWeeklyPreview(userId: number, startDate?: string, days = 7) {
+  async generateWeeklyPreview(
+    userId: number,
+    startDate?: string,
+    days = 7,
+    isAdmin = false,
+  ) {
     const user = await this.userRepo.findOne({
       where: { id: userId },
     });
@@ -371,10 +377,20 @@ export class PlanService {
       );
     }
 
+    // Admin: Mon–Fri slots of an "on" prep week
+    const prepSlot = isAdmin
+      ? await this.resolvePrepSlots(userId, dates)
+      : () => null;
+
     // Build draft plans using pre-fetched data (0 DB queries)
     const draftPlans: DraftPlan[] = [];
     for (const date of dates) {
       for (const typeId of mealTypeIds) {
+        const prep = prepSlot(date, typeId);
+        if (prep) {
+          draftPlans.push(prep);
+          continue;
+        }
         const meals = mealsByType.get(typeId)!;
         if (meals.length === 0) {
           draftPlans.push({ date, typeId, mealId: null, noMatch: true });
@@ -391,6 +407,62 @@ export class PlanService {
       userId,
       draftPlans,
       total: draftPlans.length,
+    };
+  }
+
+  /**
+   * For the Mon–Fri dates of "on" prep weeks, the fixed slot to show instead
+   * of a random draft: breakfast skipped; lunch locked (saved prep row) or
+   * pending (no dish yet). Null = draft the slot normally.
+   */
+  private async resolvePrepSlots(
+    userId: number,
+    dates: string[],
+  ): Promise<(date: string, typeId: number) => DraftPlan | null> {
+    const isPrepWeekday = (date: string) =>
+      prepWeekdays(weekStartOf(date)).includes(date);
+    const weekStarts = [
+      ...new Set(dates.filter(isPrepWeekday).map(weekStartOf)),
+    ];
+    if (weekStarts.length === 0) return () => null;
+
+    const states = await this.mealPrepService.getStates(userId, weekStarts);
+    if (![...states.values()].some((s) => s.enabled)) return () => null;
+
+    const lockedPlans = await this.planRepo.find({
+      where: {
+        user: { id: userId },
+        locked: true,
+        date: Between(dates[0], dates[dates.length - 1]),
+      },
+      relations: { type: true, meal: { ingredients: true, creator: true } },
+    });
+    const lockedLunchByDate = new Map(
+      lockedPlans
+        .filter((p) => p.type.id === LUNCH_TYPE_ID)
+        .map((p) => [p.date, p]),
+    );
+
+    return (date, typeId) => {
+      if (!isPrepWeekday(date)) return null;
+      const state = states.get(weekStartOf(date));
+      if (!state?.enabled) return null;
+      if (typeId === BREAKFAST_TYPE_ID) {
+        return { date, typeId, mealId: null, prep: 'skipped' };
+      }
+      if (typeId !== LUNCH_TYPE_ID) return null;
+      const locked = lockedLunchByDate.get(date);
+      if (locked) {
+        return {
+          date,
+          ...this.toDraftPlan(locked.meal, typeId),
+          prep: 'locked',
+        };
+      }
+      if (state.meal === null) {
+        return { date, typeId, mealId: null, prep: 'pending' };
+      }
+      return null; // dish set, but this day was changed by hand
     };
   }
 

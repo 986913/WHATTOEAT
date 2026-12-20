@@ -97,6 +97,7 @@ export class PlanController {
       req.user.userID ?? dto.userId,
       dto.startDate,
       dto.days,
+      req.user.isAdmin === true,
     );
   }
 

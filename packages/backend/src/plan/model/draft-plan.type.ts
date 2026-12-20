@@ -9,4 +9,6 @@ export type DraftPlan = {
   mealImageUrl?: string;
   mealIngredients?: { id: number; name: string }[];
   isOwnMeal?: boolean;
+  /** meal prep slot state (admin only); absent = normal slot */
+  prep?: 'locked' | 'skipped' | 'pending';
 };

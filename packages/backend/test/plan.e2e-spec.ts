@@ -107,6 +107,7 @@ describe('PlanController (e2e)', () => {
         1,
         '2026-03-16',
         undefined,
+        true,
       );
     });
 
@@ -125,6 +126,31 @@ describe('PlanController (e2e)', () => {
         1,
         '2026-03-19',
         9,
+        true,
+      );
+    });
+
+    it('passes isAdmin=false for a non-admin', async () => {
+      mockJwtGuard.canActivate.mockImplementation((context) => {
+        const req = context.switchToHttp().getRequest();
+        req.user = { userID: 2, userNAME: 'u', roles: [], isAdmin: false };
+        return true;
+      });
+      mockPlanService.generateWeeklyPreview.mockResolvedValue({
+        draftPlans: [],
+        total: 0,
+      });
+
+      await request(app.getHttpServer())
+        .post('/api/v1/plans/weekly-preview')
+        .send({ startDate: '2026-03-19' })
+        .expect(201);
+
+      expect(mockPlanService.generateWeeklyPreview).toHaveBeenCalledWith(
+        2,
+        '2026-03-19',
+        undefined,
+        false,
       );
     });
 

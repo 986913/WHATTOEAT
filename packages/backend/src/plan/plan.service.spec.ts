@@ -6,9 +6,10 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { Between, DataSource, EntityManager } from 'typeorm';
 import { PlanService } from './plan.service';
 import { PlanEntity } from './entities/plan.entity';
+import { DraftPlan } from './model/draft-plan.type';
 import { MealEntity } from 'src/meal/entities/meal.entity';
 import { TypeEntity } from 'src/type/entities/type.entity';
 import { UserEntity } from 'src/user/entities/user.entity';
@@ -301,6 +302,234 @@ describe('PlanService', () => {
         '2026-01-06',
         '2026-01-07',
       ]);
+    });
+
+    describe('meal prep', () => {
+      const monday = '2026-12-21';
+      const week = [
+        '2026-12-21',
+        '2026-12-22',
+        '2026-12-23',
+        '2026-12-24',
+        '2026-12-25',
+        '2026-12-26',
+        '2026-12-27',
+      ];
+      const weekdays = week.slice(0, 5);
+      const weekend = week.slice(5);
+      const curry = makeMeal({
+        id: 50,
+        name: 'Curry',
+        ingredients: [{ id: 7, name: 'Rice' }] as any,
+        creator: makeUser({ id: 1 }),
+      });
+
+      /** One meal per type: id 10 + typeId, so every regular slot is predictable. */
+      const regular = (date: string, typeId: number): DraftPlan => ({
+        date,
+        typeId,
+        mealId: 10 + typeId,
+        mealName: 'Test Meal',
+        mealVideoUrl: 'http://video.url',
+        mealImageUrl: 'http://image.url',
+        mealIngredients: [],
+        isOwnMeal: false,
+      });
+      const slot = (plans: DraftPlan[], date: string, typeId: number) =>
+        plans.find((p) => p.date === date && p.typeId === typeId);
+      const lockedLunch = (date: string) =>
+        ({
+          id: 100,
+          date,
+          locked: true,
+          type: makeType({ id: 2, name: MealType.LUNCH }),
+          meal: curry,
+        }) as PlanEntity;
+
+      beforeEach(() => {
+        userRepo.findOne.mockResolvedValue(makeUser());
+        mealRepo.createQueryBuilder.mockImplementation(() => {
+          const qb = createMockQueryBuilder([]);
+          qb.where.mockImplementation(
+            (_sql: string, params: { typeId: number }) => {
+              qb.getMany.mockResolvedValue([
+                makeMeal({ id: 10 + params.typeId }),
+              ]);
+              return qb;
+            },
+          );
+          return qb;
+        });
+        planRepo.find.mockResolvedValue([]);
+      });
+
+      it('admin on-week preview skips Mon–Fri breakfast', async () => {
+        mealPrepService.getStates.mockResolvedValue(
+          new Map([[monday, { enabled: true, meal: null }]]),
+        );
+
+        const { draftPlans } = await service.generateWeeklyPreview(
+          1,
+          monday,
+          7,
+          true,
+        );
+
+        expect(draftPlans).toHaveLength(21);
+        for (const date of weekdays) {
+          expect(slot(draftPlans, date, 1)).toEqual({
+            date,
+            typeId: 1,
+            mealId: null,
+            prep: 'skipped',
+          });
+          expect(slot(draftPlans, date, 3)).toEqual(regular(date, 3));
+        }
+        for (const date of weekend) {
+          expect(slot(draftPlans, date, 1)).toEqual(regular(date, 1));
+        }
+        expect(mealPrepService.getStates).toHaveBeenCalledWith(1, [monday]);
+      });
+
+      it('admin preview returns locked lunches as locked slots', async () => {
+        mealPrepService.getStates.mockResolvedValue(
+          new Map([
+            [
+              monday,
+              {
+                enabled: true,
+                meal: {
+                  id: 50,
+                  name: 'Curry',
+                  imageUrl: '',
+                  videoUrl: '',
+                  cuisine: null,
+                },
+              },
+            ],
+          ]),
+        );
+        // Wednesday's lunch was changed by hand: no locked row
+        planRepo.find.mockResolvedValue(
+          weekdays.filter((d) => d !== '2026-12-23').map(lockedLunch),
+        );
+
+        const { draftPlans } = await service.generateWeeklyPreview(
+          1,
+          monday,
+          7,
+          true,
+        );
+
+        for (const date of weekdays.filter((d) => d !== '2026-12-23')) {
+          expect(slot(draftPlans, date, 2)).toEqual({
+            date,
+            typeId: 2,
+            mealId: 50,
+            mealName: 'Curry',
+            mealVideoUrl: 'http://video.url',
+            mealImageUrl: 'http://image.url',
+            mealIngredients: [{ id: 7, name: 'Rice' }],
+            isOwnMeal: true,
+            prep: 'locked',
+          });
+        }
+        expect(slot(draftPlans, '2026-12-23', 2)).toEqual(
+          regular('2026-12-23', 2),
+        );
+        expect(slot(draftPlans, '2026-12-26', 2)).toEqual(
+          regular('2026-12-26', 2),
+        );
+        expect(planRepo.find).toHaveBeenCalledWith({
+          where: {
+            user: { id: 1 },
+            locked: true,
+            date: Between(monday, '2026-12-27'),
+          },
+          relations: { type: true, meal: { ingredients: true, creator: true } },
+        });
+      });
+
+      it('admin preview returns pending lunches before a dish is chosen', async () => {
+        mealPrepService.getStates.mockResolvedValue(
+          new Map([[monday, { enabled: true, meal: null }]]),
+        );
+
+        const { draftPlans } = await service.generateWeeklyPreview(
+          1,
+          monday,
+          7,
+          true,
+        );
+
+        for (const date of weekdays) {
+          expect(slot(draftPlans, date, 2)).toEqual({
+            date,
+            typeId: 2,
+            mealId: null,
+            prep: 'pending',
+          });
+        }
+        for (const date of weekend) {
+          expect(slot(draftPlans, date, 2)).toEqual(regular(date, 2));
+        }
+      });
+
+      it('admin off-week preview is the regular preview', async () => {
+        mealPrepService.getStates.mockResolvedValue(
+          new Map([[monday, { enabled: false, meal: null }]]),
+        );
+
+        const { draftPlans } = await service.generateWeeklyPreview(
+          1,
+          monday,
+          7,
+          true,
+        );
+
+        expect(draftPlans).toEqual(
+          week.flatMap((date) => [1, 2, 3].map((t) => regular(date, t))),
+        );
+        expect(planRepo.find).not.toHaveBeenCalled();
+      });
+
+      it('Sunday in range is unaffected', async () => {
+        mealPrepService.getStates.mockResolvedValue(
+          new Map([[monday, { enabled: true, meal: null }]]),
+        );
+
+        const { draftPlans } = await service.generateWeeklyPreview(
+          1,
+          '2026-12-20',
+          8,
+          true,
+        );
+
+        expect(draftPlans).toHaveLength(24);
+        expect(draftPlans.filter((p) => p.date === '2026-12-20')).toEqual(
+          [1, 2, 3].map((t) => regular('2026-12-20', t)),
+        );
+        for (const date of weekdays) {
+          expect(slot(draftPlans, date, 1)?.prep).toBe('skipped');
+          expect(slot(draftPlans, date, 2)?.prep).toBe('pending');
+        }
+        expect(mealPrepService.getStates).toHaveBeenCalledWith(1, [monday]);
+      });
+
+      it('non-admin preview ignores meal_prep_weeks rows', async () => {
+        mealPrepService.getStates.mockResolvedValue(
+          new Map([[monday, { enabled: true, meal: null }]]),
+        );
+        planRepo.find.mockResolvedValue(weekdays.map(lockedLunch));
+
+        const { draftPlans } = await service.generateWeeklyPreview(1, monday);
+
+        expect(draftPlans).toEqual(
+          week.flatMap((date) => [1, 2, 3].map((t) => regular(date, t))),
+        );
+        expect(mealPrepService.getStates).not.toHaveBeenCalled();
+        expect(planRepo.find).not.toHaveBeenCalled();
+      });
     });
   });
 
