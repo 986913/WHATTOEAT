@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import MealPrepPanel from './MealPrepPanel';
 import * as api from '../api/mealPrep';
 
@@ -94,4 +94,24 @@ test('shows the empty-pool message when roll returns null', async () => {
   expect(
     await screen.findByText('No prep dishes match your preferences'),
   ).toBeInTheDocument();
+});
+
+test('a roll that resolves after a week change is not applied to the new week', async () => {
+  mocked.getPrepWeek.mockResolvedValue({ enabled: true, meal: null });
+  let resolveRoll!: (v: { meal: api.PrepMeal | null }) => void;
+  mocked.rollPrep.mockReturnValue(new Promise((r) => (resolveRoll = r)));
+  const props = {
+    weekStart: '2026-12-21',
+    today: '2026-12-20',
+    confirmOnEnable: false,
+    onChanged: jest.fn(),
+    onError: jest.fn(),
+  };
+  const { rerender } = render(<MealPrepPanel {...props} />);
+  fireEvent.click(await screen.findByRole('button', { name: '🎲 Roll' }));
+  rerender(<MealPrepPanel {...props} weekStart='2026-12-28' />);
+  expect(await screen.findByRole('button', { name: '🎲 Roll' })).toBeEnabled();
+  await act(async () => resolveRoll({ meal: dish(1, 'Chili') }));
+  expect(screen.queryByText('Chili')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Prep this' })).toBeNull();
 });

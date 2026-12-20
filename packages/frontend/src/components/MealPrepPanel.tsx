@@ -1,5 +1,5 @@
 import '../styles/components/MealPrepPanel.css';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   confirmPrep,
   getPrepWeek,
@@ -31,10 +31,14 @@ export default function MealPrepPanel({
   const [candidate, setCandidate] = useState<PrepMeal | null>(null);
   const [emptyPool, setEmptyPool] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** the week on screen: results of actions started for another week are dropped */
+  const weekRef = useRef(weekStart);
+  weekRef.current = weekStart;
 
   useEffect(() => {
     let cancelled = false;
     setPrep(null);
+    setBusy(false);
     setCandidate(null);
     setEmptyPool(false);
     getPrepWeek(weekStart)
@@ -53,14 +57,19 @@ export default function MealPrepPanel({
 
   if (!prep) return null;
 
-  const run = async (action: () => Promise<void>, failure: string) => {
+  const run = async (
+    action: (isCurrent: () => boolean) => Promise<void>,
+    failure: string,
+  ) => {
+    const started = weekStart;
+    const isCurrent = () => weekRef.current === started;
     setBusy(true);
     try {
-      await action();
+      await action(isCurrent);
     } catch {
-      onError(failure);
+      if (isCurrent()) onError(failure);
     } finally {
-      setBusy(false);
+      if (isCurrent()) setBusy(false);
     }
   };
 
@@ -82,17 +91,20 @@ export default function MealPrepPanel({
       )
     )
       return;
-    void run(async () => {
-      setPrep(await setPrepEnabled(weekStart, next, today));
+    void run(async (isCurrent) => {
+      const updated = await setPrepEnabled(weekStart, next, today);
+      onChanged();
+      if (!isCurrent()) return;
+      setPrep(updated);
       setCandidate(null);
       setEmptyPool(false);
-      onChanged();
     }, 'Failed to update meal prep');
   };
 
   const roll = () =>
-    run(async () => {
+    run(async (isCurrent) => {
       const { meal } = await rollPrep(weekStart, candidate?.id);
+      if (!isCurrent()) return;
       setEmptyPool(meal === null && !candidate);
       // an empty re-roll keeps the current candidate
       if (meal) setCandidate(meal);
@@ -100,10 +112,12 @@ export default function MealPrepPanel({
 
   const confirm = () =>
     candidate &&
-    run(async () => {
-      setPrep(await confirmPrep(weekStart, candidate.id, today));
-      setCandidate(null);
+    run(async (isCurrent) => {
+      const updated = await confirmPrep(weekStart, candidate.id, today);
       onChanged();
+      if (!isCurrent()) return;
+      setPrep(updated);
+      setCandidate(null);
     }, 'Failed to save your prep dish');
 
   const shown = candidate ?? prep.meal;
