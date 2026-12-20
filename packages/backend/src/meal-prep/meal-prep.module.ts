@@ -6,6 +6,7 @@ import { TypeEntity } from 'src/type/entities/type.entity';
 import { UserEntity } from 'src/user/entities/user.entity';
 import { PreferenceModule } from 'src/preference/preference.module';
 import { MealPrepWeekEntity } from './entities/meal-prep-week.entity';
+import { MealPrepController } from './meal-prep.controller';
 import { MealPrepService } from './meal-prep.service';
 
 @Module({
@@ -19,6 +20,7 @@ import { MealPrepService } from './meal-prep.service';
     ]),
     PreferenceModule,
   ],
+  controllers: [MealPrepController],
   providers: [MealPrepService],
   exports: [MealPrepService],
 })
