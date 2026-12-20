@@ -1,0 +1,270 @@
+{
+  "csv": "diverse_meals.csv",
+  "_note": "Batch 1, applied on prod 2026-12-19. Decisions: cuisine mapping and tags approved by the user; naan reuses naan bread. After the run, Chili con Carne was reclassified mexican -> american on prod by packages/backend/sql/2026-12-19-chili-con-carne-american.sql (user decision); this config keeps the original mapping so it still reproduces the committed SQL.",
+  "cuisines": [
+    "chinese",
+    "japanese",
+    "korean",
+    "thai",
+    "vietnamese",
+    "indian",
+    "middle_eastern",
+    "italian",
+    "mediterranean",
+    "mexican",
+    "american",
+    "other"
+  ],
+  "cuisineMap": {
+    "American": "american",
+    "Southern US": "american",
+    "Cajun": "american",
+    "Hawaiian": "american",
+    "Mexican": "mexican",
+    "Tex-Mex": "mexican",
+    "Italian": "italian",
+    "Italian-American": "italian",
+    "Indian": "indian",
+    "Thai": "thai",
+    "Japanese": "japanese",
+    "Vietnamese": "vietnamese",
+    "Middle Eastern": "middle_eastern",
+    "Spanish": "mediterranean",
+    "British": "other"
+  },
+  "aliases": {
+    "naan": "naan bread"
+  },
+  "newIngredients": {
+    "andouille sausage": [
+      "pork"
+    ],
+    "breakfast sausage": [
+      "pork"
+    ],
+    "canadian bacon": [
+      "pork"
+    ],
+    "beef sirloin": [
+      "beef"
+    ],
+    "flank steak": [
+      "beef"
+    ],
+    "ribeye steak": [
+      "beef"
+    ],
+    "ground lamb": [
+      "other_meat"
+    ],
+    "ahi tuna": [
+      "fish"
+    ],
+    "cod fillet": [
+      "fish"
+    ],
+    "fish sauce": [
+      "fish"
+    ],
+    "dashi": [
+      "fish"
+    ],
+    "worcestershire sauce": [
+      "fish"
+    ],
+    "bbq sauce": [
+      "fish"
+    ],
+    "mussels": [
+      "shellfish"
+    ],
+    "green curry paste": [
+      "shellfish"
+    ],
+    "caesar dressing": [
+      "fish",
+      "egg",
+      "dairy"
+    ],
+    "blue cheese": [
+      "dairy"
+    ],
+    "buttermilk": [
+      "dairy"
+    ],
+    "cotija cheese": [
+      "dairy"
+    ],
+    "fresh mozzarella": [
+      "dairy"
+    ],
+    "greek yogurt": [
+      "dairy"
+    ],
+    "heavy cream": [
+      "dairy"
+    ],
+    "mozzarella": [
+      "dairy"
+    ],
+    "parmesan": [
+      "dairy"
+    ],
+    "provolone": [
+      "dairy"
+    ],
+    "queso fresco": [
+      "dairy"
+    ],
+    "ricotta": [
+      "dairy"
+    ],
+    "coleslaw": [
+      "egg"
+    ],
+    "tartar sauce": [
+      "egg"
+    ],
+    "pine nuts": [
+      "nuts"
+    ],
+    "baguette": [
+      "gluten"
+    ],
+    "elbow macaroni": [
+      "gluten"
+    ],
+    "fettuccine": [
+      "gluten"
+    ],
+    "flour": [
+      "gluten"
+    ],
+    "flour tortillas": [
+      "gluten"
+    ],
+    "hoagie rolls": [
+      "gluten"
+    ],
+    "lasagna noodles": [
+      "gluten"
+    ],
+    "pita bread": [
+      "gluten"
+    ],
+    "rolled oats": [
+      "gluten"
+    ],
+    "biscuits": [
+      "gluten",
+      "dairy"
+    ],
+    "croutons": [
+      "gluten",
+      "dairy"
+    ],
+    "pie crust": [
+      "gluten",
+      "dairy"
+    ],
+    "granola": [
+      "gluten",
+      "nuts"
+    ],
+    "white wine": [
+      "alcohol"
+    ],
+    "mirin": [
+      "alcohol"
+    ],
+    "vanilla extract": [
+      "alcohol"
+    ],
+    "beer": [
+      "alcohol",
+      "gluten"
+    ],
+    "apple cider vinegar": [],
+    "arborio rice": [],
+    "baking powder": [],
+    "baking soda": [],
+    "balsamic glaze": [],
+    "balsamic vinegar": [],
+    "basil": [],
+    "blueberries": [],
+    "bomba rice": [],
+    "brown sugar": [],
+    "cajun seasoning": [],
+    "cherry tomatoes": [],
+    "chia seeds": [],
+    "chives": [],
+    "cinnamon": [],
+    "coconut milk": [],
+    "corn tortillas": [],
+    "daikon": [],
+    "dijon mustard": [],
+    "edamame": [],
+    "enchilada sauce": [],
+    "firm tofu": [],
+    "garam masala": [],
+    "garlic chives": [],
+    "grits": [],
+    "honey": [],
+    "kidney beans": [],
+    "lime": [],
+    "long grain rice": [],
+    "maple syrup": [],
+    "orange juice": [],
+    "palm sugar": [],
+    "rice noodles": [],
+    "saffron": [],
+    "salsa": [],
+    "strawberries": [],
+    "tahini": [],
+    "tamarind paste": [],
+    "thai basil": [],
+    "tomato paste": [],
+    "tortilla chips": []
+  },
+  "expected": {
+    "meals": 54,
+    "cuisineCounts": {
+      "american": 21,
+      "mexican": 11,
+      "italian": 7,
+      "indian": 3,
+      "middle_eastern": 3,
+      "thai": 2,
+      "japanese": 2,
+      "vietnamese": 2,
+      "mediterranean": 1,
+      "other": 2
+    }
+  },
+  "spotCheck": [
+    "Shakshuka",
+    "Chicken Quesadilla",
+    "Pad Thai",
+    "Butter Chicken"
+  ],
+  "headerBefore": [
+    "Adds 54 system meals (creator_id NULL) from seed/diverse_meals.csv: American, Tex-Mex,",
+    "Italian, Indian, Thai, Japanese, Vietnamese, Middle Eastern, ... for US users.",
+    "Generated from the CSV on 2026-12-19; edit the CSV and regenerate rather than hand-editing.",
+    "",
+    "ORDER IS MANDATORY (docs/superpowers/specs/2026-12-19-meal-cuisine-design.md, \"Rollout order\"):",
+    "run AFTER 2026-12-XX-add-meal-cuisine.sql (meals.cuisine must exist) and the cuisine backfill,",
+    "BEFORE the cuisine code deploy.",
+    ""
+  ],
+  "headerAfter": [
+    "",
+    "CSV -> DB notes: \"naan\" uses the existing \"naan bread\" (user decision); every other CSV",
+    "ingredient name matches prod exactly (case-insensitive) or is in the list below.",
+    "CSV Cuisine -> enum: American/Southern US/Cajun/Hawaiian -> american; Mexican/Tex-Mex ->",
+    "mexican; Italian/Italian-American -> italian; Spanish -> mediterranean; British -> other;",
+    "Indian/Thai/Japanese/Vietnamese/Middle Eastern -> same name.",
+    "",
+    "Images are hotlinked Wikimedia Commons thumbnails (CC-licensed, attribution may be needed)."
+  ]
+}
