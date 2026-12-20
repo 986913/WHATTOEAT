@@ -15,6 +15,10 @@
  * is neither existing nor declared new, a "new" ingredient that already exists, a meal name that
  * already exists, a bad type or tag, or counts that differ from the config's expectations.
  *
+ * Optional CSV column "Meal prep" (`yes` or empty): when the CSV has it, the meals are inserted
+ * with meals.meal_prep = 1 for `yes` and 0 otherwise, and a guard checks the flag. A CSV without
+ * the column produces exactly the SQL it did before the column existed.
+ *
  * The SQL itself is idempotent and runs in one transaction; see the header it writes.
  * (Batch 1's committed SQL predates the cuisine guard; regenerating it now adds that guard.)
  */
@@ -112,11 +116,19 @@ for (const row of parseCsv(readFileSync(csvPath, 'utf8'))) {
     if (!row[col].startsWith('https://') || row[col].includes("'")) errors.push(`bad ${col} (${name})`);
   }
   if (name in overrides) overridden.add(name);
+  // undefined: the CSV has no "Meal prep" column.
+  let mealPrep;
+  if ('Meal prep' in row) {
+    const v = row['Meal prep'].trim();
+    if (v !== '' && v !== 'yes') errors.push(`bad Meal prep ${JSON.stringify(row['Meal prep'])} (${name}): use yes or leave empty`);
+    mealPrep = v === 'yes';
+  }
   meals.push({
     name, cuisine: overrides[name] ?? config.cuisineMap[row['Cuisine']], types, ings,
-    img: row['Image URL'], url: row['YouTube URL'],
+    img: row['Image URL'], url: row['YouTube URL'], mealPrep,
   });
 }
+const hasPrep = meals.some((m) => m.mealPrep !== undefined);
 
 const unknownOverrides = Object.keys(overrides).filter((n) => !overridden.has(n));
 if (unknownOverrides.length) errors.push(`cuisineOverrides for meals not in the CSV: ${unknownOverrides.join(', ')}`);
@@ -147,8 +159,12 @@ const comment = (lines) => lines.map((l) => (l ? `-- ${l}` : '--')).join('\n');
 
 const ingRows = Object.entries(NEW).flatMap(([n, tags]) =>
   (tags.length ? tags : [null]).map((t) => `(${q(n)}, ${t ? q(t) : 'NULL'})`));
+// The meal_prep SQL appears only when the CSV has a "Meal prep" column, so older CSVs
+// regenerate byte-identical SQL.
+const prepCol = hasPrep ? ', meal_prep' : '';
 const mealRows = meals.map((m, i) =>
-  `(${i + 1}, ${q(m.name)}, ${q(m.cuisine)}, ${m.types.length}, ${m.ings.length},\n` +
+  `(${i + 1}, ${q(m.name)}, ${q(m.cuisine)}, ${m.types.length}, ${m.ings.length}` +
+  `${hasPrep ? `, ${m.mealPrep ? 1 : 0}` : ''},\n` +
   `   ${q(m.url)},\n   ${q(m.img)})`);
 const typeRows = meals.flatMap((m) => m.types.map((t) => `(${q(m.name)}, ${q(t)})`));
 const miRows = meals.flatMap((m) => m.ings.map((n) => `(${q(m.name)}, ${q(n)})`));
@@ -163,10 +179,12 @@ const whatItDoes = [
   "     admin's manual review is never overwritten.",
   `  2. Inserts the ${meals.length} meals with cuisine, skipping any name that already exists (TRIM, case- and`,
   '     accent-insensitive, any creator).',
+  ...(hasPrep ? ['     Each gets meals.meal_prep from the CSV "Meal prep" column (yes = 1, empty = 0).'] : []),
   '  3. Links types and ingredients ONLY for the meals inserted by this run (id above the',
   '     pre-insert max). Existing meals are never touched.',
   '  4. Guards abort the whole run if a new meal is missing a type or ingredient link, or did',
   '     not get its cuisine (e.g. the enum lacks the value and sql_mode is not strict).',
+  ...(hasPrep ? ['     Another guard checks every new meal got its meal_prep flag.'] : []),
   '     Run it so the first error stops the script (mysql client default, or mysql2 with',
   '     multipleStatements); never with `mysql --force`, which would go on to COMMIT.',
   'Safe to re-run: a second run changes nothing.',
@@ -187,7 +205,7 @@ CREATE TEMPORARY TABLE seed_meal (
   cuisine  VARCHAR(20)  NOT NULL,
   n_types  INT          NOT NULL,
   n_ings   INT          NOT NULL,
-  videoUrl TEXT         NOT NULL,
+${hasPrep ? '  meal_prep TINYINT     NOT NULL,\n' : ''}  videoUrl TEXT         NOT NULL,
   imageUrl TEXT         NOT NULL
 ) CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
@@ -213,7 +231,7 @@ INSERT INTO seed_ingredient (name, tag) VALUES
 ${values(ingRows, 4)}
 
 -- ------------------------------------------------------------------------------------- meals
-INSERT INTO seed_meal (ord, name, cuisine, n_types, n_ings, videoUrl, imageUrl) VALUES
+INSERT INTO seed_meal (ord, name, cuisine, n_types, n_ings${prepCol}, videoUrl, imageUrl) VALUES
 ${values(mealRows)}
 
 INSERT INTO seed_meal_type (meal, type) VALUES
@@ -246,8 +264,8 @@ WHERE i.reviewedAt IS NULL;
 -- 2. Meals, in CSV order.
 SET @max_meal_before = (SELECT COALESCE(MAX(id), 0) FROM meals);
 
-INSERT INTO meals (name, videoUrl, imageUrl, creator_id, cuisine)
-SELECT s.name, s.videoUrl, s.imageUrl, NULL, s.cuisine
+INSERT INTO meals (name, videoUrl, imageUrl, creator_id, cuisine${prepCol})
+SELECT s.name, s.videoUrl, s.imageUrl, NULL, s.cuisine${hasPrep ? ', s.meal_prep' : ''}
 FROM seed_meal s
 WHERE NOT EXISTS (SELECT 1 FROM meals m WHERE TRIM(m.name) = s.name)
 ORDER BY s.ord;
@@ -266,7 +284,7 @@ JOIN meals m ON m.name = s.meal AND m.creator_id IS NULL AND m.id > @max_meal_be
 JOIN ingredients i ON i.name = s.ingredient;
 
 -- 4. Guards: every seed ingredient exists and is reviewed; every new meal has all its links
---    and its cuisine.
+--    and its cuisine${hasPrep ? ' and meal_prep flag' : ''}.
 INSERT INTO seed_guard (what, ok)
 SELECT 'seed ingredients exist and are reviewed',
        NOT EXISTS (SELECT 1 FROM seed_ingredient s
@@ -287,7 +305,14 @@ SELECT 'new meals have the seed cuisine',
                    JOIN seed_meal s ON s.name = m.name
                    WHERE m.id > @max_meal_before AND m.creator_id IS NULL
                      AND (m.cuisine IS NULL OR m.cuisine <> s.cuisine));
-
+${hasPrep ? `
+INSERT INTO seed_guard (what, ok)
+SELECT 'new meals have the seed meal_prep flag',
+       NOT EXISTS (SELECT 1 FROM meals m
+                   JOIN seed_meal s ON s.name = m.name
+                   WHERE m.id > @max_meal_before AND m.creator_id IS NULL
+                     AND m.meal_prep <> s.meal_prep);
+` : ''}
 COMMIT;
 
 DROP TEMPORARY TABLE seed_ingredient, seed_meal, seed_meal_type, seed_meal_ingredient, seed_guard;
@@ -296,7 +321,7 @@ DROP TEMPORARY TABLE seed_ingredient, seed_meal, seed_meal_type, seed_meal_ingre
 -- ${nNew} new reviewed ingredients):
 -- SELECT cuisine, COUNT(*) FROM meals WHERE creator_id IS NULL GROUP BY cuisine;
 -- SELECT COUNT(*) FROM meals WHERE creator_id IS NULL;
--- SELECT m.name, m.cuisine, GROUP_CONCAT(DISTINCT t.name) types, COUNT(DISTINCT mi.ingredientsId) n_ings
+${hasPrep ? '-- SELECT COUNT(*) FROM meals WHERE creator_id IS NULL AND meal_prep = 1;\n' : ''}-- SELECT m.name, m.cuisine, GROUP_CONCAT(DISTINCT t.name) types, COUNT(DISTINCT mi.ingredientsId) n_ings
 --   FROM meals m JOIN meals_types mt ON mt.mealsId = m.id JOIN types t ON t.id = mt.typesId
 --   JOIN meals_ingredients mi ON mi.mealsId = m.id
 --   WHERE m.name IN (${spot}) GROUP BY m.id;
@@ -316,3 +341,4 @@ const tagRows = ingRows.filter((r) => !r.endsWith('NULL)')).length;
 console.log(`ok: ${meals.length} meals, ${nNew} new ingredients (${tagRows} tag rows), ` +
   `${usedExisting.size} existing reused, ${typeRows.length} type links, ${miRows.length} ingredient links`);
 console.log('cuisines:', JSON.stringify(counts));
+if (hasPrep) console.log(`meal prep: ${meals.filter((m) => m.mealPrep).length} of ${meals.length}`);
