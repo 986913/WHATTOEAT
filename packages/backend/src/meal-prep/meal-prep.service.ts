@@ -185,7 +185,7 @@ export class MealPrepService {
 
   /**
    * Off: drop the week's dish and its locked future lunches.
-   * On: drop the dish and the future breakfasts / unlocked lunches that a
+   * On (only when currently off; a no-op otherwise): drop the future breakfasts / unlocked lunches that a
    * prep week must not carry, so the week is re-planned as prep.
    */
   setEnabled(
@@ -197,6 +197,18 @@ export class MealPrepService {
     const today = resolveSyncToday(clientToday);
     return this.dataSource.transaction(async (manager) => {
       await this.lockUser(userId, manager);
+      if (enabled) {
+        // Already on (no row, or enabled=true): keep the dish and its locked
+        // lunches. Only an off week flips on.
+        const existing = await manager.findOne(MealPrepWeekEntity, {
+          where: { user: { id: userId }, weekStart },
+        });
+        if (!existing || existing.enabled) {
+          return (await this.getStates(userId, [weekStart], manager)).get(
+            weekStart,
+          )!;
+        }
+      }
       await this.upsertWeek(userId, weekStart, enabled, null, manager);
 
       const dates = this.futureDates(weekStart, today);

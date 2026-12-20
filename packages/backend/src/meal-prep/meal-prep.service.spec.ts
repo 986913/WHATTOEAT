@@ -136,6 +136,8 @@ describe('MealPrepService writes', () => {
   let deletes: { wheres: any[] }[];
   let manager: any;
   let found: any;
+  let weekRow: any;
+  let stateRows: any[];
   const dataSource = { transaction: jest.fn() };
 
   const prepMeal = (over: Partial<any> = {}) => ({
@@ -175,12 +177,14 @@ describe('MealPrepService writes', () => {
     saves = [];
     deletes = [];
     found = prepMeal();
+    weekRow = null;
+    stateRows = [];
     manager = {
       findOne: jest.fn(async (entity: any, opts: any) => {
         calls.push(`findOne:${entity.name}:${opts?.lock?.mode ?? ''}`);
         if (entity === UserEntity) return { id: 1 };
         if (entity === MealEntity) return found;
-        return null; // no existing week row
+        return weekRow; // existing week row, if any
       }),
       find: jest.fn().mockResolvedValue([]),
       create: jest.fn((_e: any, d: any) => d),
@@ -189,7 +193,7 @@ describe('MealPrepService writes', () => {
         return data;
       }),
       getRepository: jest.fn().mockReturnValue({
-        find: jest.fn().mockResolvedValue([]),
+        find: jest.fn(async () => stateRows),
       }),
       createQueryBuilder: jest.fn(() => {
         const rec = { wheres: [] as any[] };
@@ -313,6 +317,7 @@ describe('MealPrepService writes', () => {
   });
 
   it('enable removes breakfasts and unlocked lunches', async () => {
+    weekRow = { id: 3, enabled: false, meal: null };
     at('2026-12-23');
     await service.setEnabled(1, WEEK, true, '2026-12-23');
     const w = saves.find((s) => s.entity === MealPrepWeekEntity)!;
@@ -322,6 +327,24 @@ describe('MealPrepService writes', () => {
     expect(s).toContain('type_id = 2 AND locked = false');
     expect(s).toContain('2026-12-23');
     expect(s).not.toContain('2026-12-22');
+  });
+
+  it('enable is a no-op on an already-on week with a dish', async () => {
+    weekRow = { id: 3, enabled: true };
+    stateRows = [{ weekStart: WEEK, enabled: true, meal: prepMeal() }];
+    const r = await service.setEnabled(1, WEEK, true, TODAY);
+    expect(saves).toHaveLength(0);
+    expect(deletes).toHaveLength(0);
+    expect(r.enabled).toBe(true);
+    expect(r.meal?.id).toBe(7);
+    expect(calls[0]).toBe('findOne:UserEntity:pessimistic_write');
+  });
+
+  it('enable is a no-op when no row exists', async () => {
+    const r = await service.setEnabled(1, WEEK, true, TODAY);
+    expect(saves).toHaveLength(0);
+    expect(deletes).toHaveLength(0);
+    expect(r).toEqual({ enabled: true, meal: null });
   });
 
   it('skips the delete when no weekday is >= today', async () => {
