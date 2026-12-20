@@ -54,6 +54,8 @@ const renderForm = (
       onCreateIngredient={jest.fn()}
       cuisine={null}
       setCuisine={jest.fn()}
+      mealPrep={false}
+      setMealPrep={jest.fn()}
       {...extra}
     />,
   );

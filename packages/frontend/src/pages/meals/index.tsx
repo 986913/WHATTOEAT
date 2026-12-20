@@ -55,6 +55,7 @@ export default function Meals() {
   const [ingredientSearch, setIngredientSearch] = useState('');
   const [creatingIngredient, setCreatingIngredient] = useState(false);
   const [cuisine, setCuisine] = useState<Cuisine | null>(null);
+  const [mealPrep, setMealPrep] = useState(false);
 
   const isCreateFormValid =
     mealName.trim() !== '' &&
@@ -69,6 +70,7 @@ export default function Meals() {
   const [editMealVideoUrl, setEditMealVideoUrl] = useState('');
   const [editMealImageUrl, setEditMealImageUrl] = useState('');
   const [editCuisine, setEditCuisine] = useState<Cuisine | null>(null);
+  const [editMealPrep, setEditMealPrep] = useState(false);
   const [editTypes, setEditTypes] = useState<string[]>([]);
   const [editIngredientIds, setEditIngredientIds] = useState<number[]>([]);
   const [editIngredientSearch, setEditIngredientSearch] = useState('');
@@ -198,6 +200,7 @@ export default function Meals() {
         types: selectedTypes,
         ingredientIds: selectedIngredientIds,
         cuisine,
+        mealPrep,
       });
       setShowModal(false);
       success('Meal created successfully ✅');
@@ -208,6 +211,7 @@ export default function Meals() {
       setSelectedIngredientIds([]);
       setIngredientSearch('');
       setCuisine(null);
+      setMealPrep(false);
       fetchMeals(1, typeInputVal, appliedKeyword);
     } catch (err: any) {
       console.error(err);
@@ -230,6 +234,7 @@ export default function Meals() {
     setEditMealVideoUrl(meal.videoUrl || '');
     setEditMealImageUrl(meal.imageUrl || '');
     setEditCuisine(meal.cuisine ?? null);
+    setEditMealPrep(meal.mealPrep ?? false);
     setEditTypes(meal.types?.map((t: any) => t.name) || []);
     setEditIngredientIds(meal.ingredients?.map((i: any) => i.id) || []);
     setEditIngredientSearch('');
@@ -245,6 +250,7 @@ export default function Meals() {
         types: editTypes,
         ingredientIds: editIngredientIds,
         cuisine: editCuisine,
+        mealPrep: editMealPrep,
       });
       setShowEditModal(false);
       success('Meal updated successfully ✏️');
@@ -460,6 +466,8 @@ export default function Meals() {
         onCreateIngredient={handleCreateIngredient}
         cuisine={cuisine}
         setCuisine={setCuisine}
+        mealPrep={mealPrep}
+        setMealPrep={setMealPrep}
       />
 
       {/* ================= Edit Modal ================= */}
@@ -487,6 +495,8 @@ export default function Meals() {
         onCreateIngredient={handleCreateIngredientInEdit}
         cuisine={editCuisine}
         setCuisine={setEditCuisine}
+        mealPrep={editMealPrep}
+        setMealPrep={setEditMealPrep}
       />
 
       {/* ================= Delete Modal ================= */}

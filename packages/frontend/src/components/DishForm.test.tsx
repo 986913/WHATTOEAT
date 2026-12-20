@@ -134,6 +134,7 @@ test('submits the draft and resets in add mode', async () => {
     imageUrl: '',
     videoUrl: '',
     cuisine: null,
+    mealPrep: false,
   });
   expect(screen.getByLabelText('Dish name')).toHaveValue('');
 });
@@ -158,6 +159,7 @@ test('edit mode: Save changes is disabled until something changes', () => {
     imageUrl: '',
     videoUrl: '',
     cuisine: null,
+    mealPrep: false,
   };
   setup({ initial, submitLabel: 'Save changes', requireChange: true });
   const save = screen.getByRole('button', { name: 'Save changes' });
@@ -230,6 +232,7 @@ test('requireLinks: Add dish waits for the photo and video links too', async () 
     imageUrl: 'https://img.example.com/mapo.jpg',
     videoUrl: 'https://youtu.be/mapo',
     cuisine: null,
+    mealPrep: false,
   });
   // reset for the next dish, links still visible
   expect(screen.getByLabelText('Photo link')).toHaveValue('');
@@ -267,6 +270,7 @@ test('Not set submits null, and a cuisine change alone enables Save in edit mode
     imageUrl: '',
     videoUrl: '',
     cuisine: 'chinese',
+    mealPrep: false,
   };
   const { onSubmit } = setup({
     initial,
@@ -285,5 +289,54 @@ test('Not set submits null, and a cuisine change alone enables Save in edit mode
   });
   expect(onSubmit).toHaveBeenCalledWith(
     expect.objectContaining({ cuisine: null }),
+  );
+});
+
+test('hides the meal prep checkbox by default', () => {
+  setup();
+  expect(screen.queryByLabelText('Meal prep friendly')).toBeNull();
+});
+
+test('admins can tick meal prep and it is submitted', async () => {
+  const { onSubmit } = setup({ showMealPrep: true });
+  typeName('Chili');
+  fireEvent.click(screen.getByRole('button', { name: 'Dinner' }));
+  await addIngredient('tofu');
+  fireEvent.click(screen.getByLabelText('Meal prep friendly'));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Add dish' }));
+  });
+  expect(onSubmit).toHaveBeenCalledWith(
+    expect.objectContaining({ name: 'Chili', mealPrep: true }),
+  );
+});
+
+test('editing a dish loads its mealPrep', async () => {
+  const initial: DishDraft = {
+    name: 'Chili',
+    types: ['dinner'],
+    ingredients: [{ id: 1, name: 'tofu' }],
+    imageUrl: '',
+    videoUrl: '',
+    cuisine: null,
+    mealPrep: true,
+  };
+  const { onSubmit } = setup({
+    initial,
+    showMealPrep: true,
+    submitLabel: 'Save changes',
+    requireChange: true,
+  });
+  const box = screen.getByLabelText('Meal prep friendly');
+  expect(box).toBeChecked();
+  const save = screen.getByRole('button', { name: 'Save changes' });
+  expect(save).toBeDisabled();
+  fireEvent.click(box);
+  expect(save).toBeEnabled();
+  await act(async () => {
+    fireEvent.click(save);
+  });
+  expect(onSubmit).toHaveBeenCalledWith(
+    expect.objectContaining({ mealPrep: false }),
   );
 });

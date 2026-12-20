@@ -20,6 +20,8 @@ export type DishDraft = {
   videoUrl: string;
   /** null = not set */
   cuisine: Cuisine | null;
+  /** can be batch-cooked on Sunday (admin only) */
+  mealPrep: boolean;
 };
 
 export const EMPTY_DISH: DishDraft = {
@@ -29,6 +31,7 @@ export const EMPTY_DISH: DishDraft = {
   imageUrl: '',
   videoUrl: '',
   cuisine: null,
+  mealPrep: false,
 };
 
 const TYPES: { value: MealTypeName; label: string }[] = [
@@ -45,6 +48,7 @@ const same = (a: DishDraft, b: DishDraft) =>
   a.imageUrl === b.imageUrl &&
   a.videoUrl === b.videoUrl &&
   a.cuisine === b.cuisine &&
+  a.mealPrep === b.mealPrep &&
   [...a.types].sort().join() === [...b.types].sort().join() &&
   a.ingredients
     .map((i) => i.id)
@@ -74,6 +78,8 @@ interface DishFormProps {
   autoFocus?: boolean;
   /** add mode: photo and video links are shown up front and required */
   requireLinks?: boolean;
+  /** show the "Meal prep friendly" checkbox (admin only) */
+  showMealPrep?: boolean;
 }
 
 /** Name → when → ingredients, with photo and video links folded away. */
@@ -88,6 +94,7 @@ export default function DishForm({
   footer,
   autoFocus,
   requireLinks,
+  showMealPrep,
 }: DishFormProps) {
   const [draft, setDraft] = useState<DishDraft>(initial);
   const [query, setQuery] = useState('');
@@ -226,6 +233,17 @@ export default function DishForm({
           ))}
         </select>
       </label>
+
+      {showMealPrep && (
+        <label className='df-check'>
+          <input
+            type='checkbox'
+            checked={draft.mealPrep}
+            onChange={(e) => set({ mealPrep: e.target.checked })}
+          />
+          Meal prep friendly
+        </label>
+      )}
 
       <div className='df-field'>
         <span className='df-label'>Ingredients</span>

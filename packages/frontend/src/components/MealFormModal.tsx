@@ -38,6 +38,9 @@ interface MealFormModalProps {
   /** null = not set */
   cuisine: Cuisine | null;
   setCuisine: (v: Cuisine | null) => void;
+
+  mealPrep: boolean;
+  setMealPrep: (v: boolean) => void;
 }
 
 export default function MealFormModal({
@@ -64,6 +67,8 @@ export default function MealFormModal({
   onCreateIngredient,
   cuisine,
   setCuisine,
+  mealPrep,
+  setMealPrep,
 }: MealFormModalProps) {
   const options = usePreferencesStore((s) => s.options);
   const prefs = usePreferencesStore((s) => s.prefs);
@@ -142,6 +147,16 @@ export default function MealFormModal({
               ))}
             </Form.Select>
           </Form.Group>
+
+          <label className='d-block mb-3'>
+            <input
+              type='checkbox'
+              className='form-check-input me-2'
+              checked={mealPrep}
+              onChange={(e) => setMealPrep(e.target.checked)}
+            />
+            Meal prep friendly
+          </label>
 
           <Form.Label>Ingredients</Form.Label>
           {selectedIngredientIds.length === 0 && (

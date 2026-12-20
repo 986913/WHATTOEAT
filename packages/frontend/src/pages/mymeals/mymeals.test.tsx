@@ -9,6 +9,7 @@ import {
 import MyMeals from './index';
 import axios from '../../utils/axios';
 import { usePreferencesStore } from '../../store/usePreferencesStore';
+import { useCurrentUserStore } from '../../store/useCurrentUserStore';
 
 jest.mock('axios', () => ({
   __esModule: true,
@@ -78,7 +79,21 @@ const rows = () =>
     (r) => r.querySelector('.dish-row-name')?.textContent,
   );
 
-beforeEach(() => jest.resetAllMocks());
+const asAdmin = () =>
+  useCurrentUserStore.setState({
+    currentUser: {
+      id: 1,
+      username: 'u',
+      roles: [{ roleName: 'admin' }],
+    } as any,
+  });
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  useCurrentUserStore.setState({
+    currentUser: { id: 1, username: 'u', roles: [] } as any,
+  });
+});
 
 test('title, add form and the list', async () => {
   serve();
@@ -138,6 +153,9 @@ test('adding a dish posts it, puts it first and toasts', async () => {
     ingredientIds: [1],
     cuisine: null,
   });
+  // non-admins never send mealPrep, and never see the checkbox
+  expect(mocked.post.mock.calls[0][1]).not.toHaveProperty('mealPrep');
+  expect(screen.queryByLabelText('Meal prep friendly')).toBeNull();
   expect(rows()[0]).toBe('Tomato egg');
   expect(screen.getByText('Your dishes · 3')).toBeInTheDocument();
   expect(screen.getByRole('alert')).toHaveTextContent(
@@ -174,6 +192,7 @@ test('tapping a dish opens it for editing; Save changes sends PUT', async () => 
     ingredientIds: [1],
     cuisine: 'chinese',
   });
+  expect(mocked.put.mock.calls[0][1]).not.toHaveProperty('mealPrep');
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(rows()[0]).toBe('Mapo tofu (spicy)');
 });
@@ -306,4 +325,61 @@ test('sends cuisine when adding and editing a dish', async () => {
   expect(
     within(await screen.findByRole('dialog')).getByLabelText('Cuisine'),
   ).toHaveValue('');
+});
+
+test('admins can flag a new dish as meal prep friendly', async () => {
+  asAdmin();
+  serve();
+  render(<MyMeals />);
+  await screen.findByText('Your dishes · 2');
+  fireEvent.change(screen.getByLabelText('Dish name'), {
+    target: { value: 'Chili' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Dinner' }));
+  const ing = screen.getByLabelText('Add an ingredient');
+  fireEvent.change(ing, { target: { value: 'tofu' } });
+  await act(async () => {
+    fireEvent.keyDown(ing, { key: 'Enter' });
+  });
+  fireEvent.change(screen.getByLabelText('Photo link'), {
+    target: { value: 'https://x/chili.jpg' },
+  });
+  fireEvent.change(screen.getByLabelText('Video link'), {
+    target: { value: 'https://youtu.be/chili' },
+  });
+  fireEvent.click(screen.getByLabelText('Meal prep friendly'));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Add dish' }));
+  });
+  expect(mocked.post).toHaveBeenCalledWith(
+    '/meals/me',
+    expect.objectContaining({ name: 'Chili', mealPrep: true }),
+  );
+});
+
+test('admins see a saved dish as meal prep friendly and can untick it', async () => {
+  asAdmin();
+  serve([
+    { ...MEALS[0], mealPrep: true },
+    { ...MEALS[1], mealPrep: undefined } as any,
+  ]);
+  render(<MyMeals />);
+  fireEvent.click(await screen.findByRole('button', { name: /Mapo tofu/ }));
+  let drawer = await screen.findByRole('dialog');
+  const box = within(drawer).getByLabelText('Meal prep friendly');
+  expect(box).toBeChecked();
+  fireEvent.click(box);
+  await act(async () => {
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Save changes' }));
+  });
+  expect(mocked.put).toHaveBeenCalledWith(
+    '/meals/me/7',
+    expect.objectContaining({ mealPrep: false }),
+  );
+
+  // a dish that came back without the field loads as unticked
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  fireEvent.click(screen.getByRole('button', { name: /grandma noodles/ }));
+  drawer = await screen.findByRole('dialog');
+  expect(within(drawer).getByLabelText('Meal prep friendly')).not.toBeChecked();
 });

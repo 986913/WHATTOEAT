@@ -14,6 +14,7 @@ import Button from '../../components/ui/Button';
 import DishPhoto from '../../components/ui/DishPhoto';
 import PageTitle from '../../components/ui/PageTitle';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { useIsAdmin } from '../../hooks/useIsAdmin';
 import { useToast } from '../../hooks/useToast';
 import type { Cuisine } from '../../api/preferences';
 import { usePreferencesStore } from '../../store/usePreferencesStore';
@@ -27,6 +28,8 @@ type Dish = {
   types: { id?: number; name: MealTypeName }[];
   ingredients: Ingredient[];
   cuisine?: Cuisine | null;
+  /** only present for admins */
+  mealPrep?: boolean;
 };
 
 const TYPE_ORDER: MealTypeName[] = ['breakfast', 'lunch', 'dinner', 'snack'];
@@ -43,15 +46,18 @@ const toDraft = (d: Dish): DishDraft => ({
   imageUrl: d.imageUrl ?? '',
   videoUrl: d.videoUrl ?? '',
   cuisine: d.cuisine ?? null,
+  mealPrep: d.mealPrep ?? false,
 });
 
-const toBody = (d: DishDraft) => ({
+const toBody = (d: DishDraft, isAdmin: boolean) => ({
   name: d.name,
   videoUrl: d.videoUrl,
   imageUrl: d.imageUrl,
   types: d.types,
   ingredientIds: d.ingredients.map((i) => i.id),
   cuisine: d.cuisine,
+  // the server ignores it for non-admins; they never send the key
+  ...(isAdmin && { mealPrep: d.mealPrep }),
 });
 
 const fromDraft = (id: number, d: DishDraft): Dish => ({
@@ -62,12 +68,14 @@ const fromDraft = (id: number, d: DishDraft): Dish => ({
   types: d.types.map((name) => ({ name })),
   ingredients: d.ingredients,
   cuisine: d.cuisine,
+  mealPrep: d.mealPrep,
 });
 
 /** My dishes: add your own dish first; everything else is one tap away. */
 export default function MyMeals() {
   const { toast, success, error } = useToast();
   const isMobile = useIsMobile();
+  const isAdmin = useIsAdmin();
   const prefOptions = usePreferencesStore((s) => s.options);
   const cuisineOptions = prefOptions ? cuisineChoices(prefOptions) : [];
   const [dishes, setDishes] = useState<Dish[]>([]);
@@ -98,7 +106,7 @@ export default function MyMeals() {
 
   const add = async (d: DishDraft) => {
     try {
-      const res = await axios.post('/meals/me', toBody(d));
+      const res = await axios.post('/meals/me', toBody(d, isAdmin));
       setDishes((prev) => [fromDraft(res.data?.id, d), ...prev]);
       success("Added · it'll show up in your shuffles");
     } catch (err) {
@@ -112,7 +120,7 @@ export default function MyMeals() {
   const save = async (d: DishDraft) => {
     if (!open) return;
     try {
-      await axios.put(`/meals/me/${open.id}`, toBody(d));
+      await axios.put(`/meals/me/${open.id}`, toBody(d, isAdmin));
       setDishes((prev) =>
         prev.map((x) => (x.id === open.id ? fromDraft(open.id, d) : x)),
       );
@@ -155,6 +163,7 @@ export default function MyMeals() {
           createIngredient={createIngredient}
           submitLabel='Add dish'
           requireLinks
+          showMealPrep={isAdmin}
           onSubmit={add}
           autoFocus={loaded && dishes.length === 0}
         />
@@ -206,6 +215,7 @@ export default function MyMeals() {
               createIngredient={createIngredient}
               submitLabel='Save changes'
               requireChange
+              showMealPrep={isAdmin}
               onSubmit={save}
               footer={
                 <Button
