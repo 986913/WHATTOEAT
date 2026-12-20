@@ -41,7 +41,7 @@ jest.mock('../../utils/date', () => ({ localToday: () => '2026-12-17' }));
 jest.mock('../../api/preferences');
 jest.mock('../../utils/axios', () => ({
   __esModule: true,
-  default: { get: jest.fn(), post: jest.fn() },
+  default: { get: jest.fn(), post: jest.fn(), put: jest.fn() },
 }));
 
 const mockedApi = api as jest.Mocked<typeof api>;
@@ -520,4 +520,40 @@ test('Add to my dishes keeps the cuisine of a regenerated idea', async () => {
       expect.objectContaining({ name: 'Bibimbap', cuisine: 'korean' }),
     ]),
   );
+});
+
+const asAdmin = () =>
+  useCurrentUserStore.setState({
+    currentUser: {
+      id: 1,
+      username: 'u',
+      roles: [{ roleName: 'admin' }],
+    } as any,
+  });
+const prepCalls = () =>
+  mockedAxios.get.mock.calls.filter(([url]) =>
+    String(url).includes('/meal-prep'),
+  );
+
+test('admins see the meal prep panel', async () => {
+  asAdmin();
+  serve({ saved: savedWeek });
+  mockedAxios.get.mockImplementation(async (url: string) =>
+    url.startsWith('/meal-prep/')
+      ? { data: { enabled: true, meal: null } }
+      : { data: savedWeek },
+  );
+  renderPage();
+  expect(
+    await screen.findByRole('checkbox', { name: '🍱 Meal prep' }),
+  ).toBeInTheDocument();
+  expect(prepCalls()[0][0]).toBe('/meal-prep/weeks/2026-12-14');
+});
+
+test('non-admins never see it and never call /meal-prep', async () => {
+  serve({ saved: savedWeek });
+  renderPage();
+  await screen.findByText('✓ Planned');
+  expect(screen.queryByText('🍱 Meal prep')).toBeNull();
+  expect(prepCalls()).toHaveLength(0);
 });

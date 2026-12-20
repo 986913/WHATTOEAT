@@ -54,10 +54,17 @@ export default function MealTile({
     );
   }
 
-  const empty = plan.mealId === null && !plan.isAiSuggestion;
-  const emptyText = plan.noMatch
-    ? 'No dish fits your preferences'
-    : 'Not planned';
+  // skipped / pending prep slots read as empty tiles with their own text
+  const prepOpen = plan.prep === 'skipped' || plan.prep === 'pending';
+  const empty = prepOpen || (plan.mealId === null && !plan.isAiSuggestion);
+  const emptyText =
+    plan.prep === 'skipped'
+      ? '—'
+      : plan.prep === 'pending'
+        ? '🍱 Pick your prep dish'
+        : plan.noMatch
+          ? 'No dish fits your preferences'
+          : 'Not planned';
   // Dishes the user added: "Yours" (on the label line in a labelled row)
   const own =
     !empty && !plan.isSkeleton && !plan.isAiSuggestion && !!plan.isOwnMeal;
@@ -66,6 +73,11 @@ export default function MealTile({
     <span className='tile-caption'>New idea</span>
   ) : (
     own && !ownOnLabel && <span className='tile-caption'>Yours</span>
+  );
+  const prepBadge = plan.prep === 'locked' && (
+    <span className='tile-prep-badge' title='Meal prep'>
+      🍱
+    </span>
   );
   const body = (
     <>
@@ -110,6 +122,7 @@ export default function MealTile({
       ) : (
         <div className='tile-open'>{body}</div>
       )}
+      {prepBadge}
       {dirty && <span className='tile-dirty-dot' aria-label='Changed' />}
       {onShuffle && (
         <button

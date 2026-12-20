@@ -155,3 +155,23 @@ test('an AI suggestion says New idea, not Yours', () => {
   expect(screen.getByText('New idea')).toBeInTheDocument();
   expect(screen.queryByText(/Yours/)).toBeNull();
 });
+
+test('renders — for skipped', () => {
+  render(
+    <MealTile
+      plan={{ date: plan.date, typeId: 1, mealId: null, prep: 'skipped' }}
+      size='grid'
+    />,
+  );
+  expect(screen.getByText('—')).toBeInTheDocument();
+});
+
+test('renders the prep prompt for pending', () => {
+  render(
+    <MealTile
+      plan={{ date: plan.date, typeId: 2, mealId: null, prep: 'pending' }}
+      size='grid'
+    />,
+  );
+  expect(screen.getByText('🍱 Pick your prep dish')).toBeInTheDocument();
+});

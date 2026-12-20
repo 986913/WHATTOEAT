@@ -14,7 +14,9 @@ import Button from '../../components/ui/Button';
 import PageTitle from '../../components/ui/PageTitle';
 import PlanStamp from '../../components/ui/PlanStamp';
 import MealDetail from '../../components/ui/MealDetail';
+import MealPrepPanel from '../../components/MealPrepPanel';
 import { useToast } from '../../hooks/useToast';
+import { useIsAdmin } from '../../hooks/useIsAdmin';
 import { useHideMeal } from '../../hooks/useHideMeal';
 import { useWeekPlan } from '../../hooks/useWeekPlan';
 import { useSyncCountToast } from '../../hooks/useSyncCountToast';
@@ -28,7 +30,12 @@ import {
 } from '../../utils/mealPlan';
 import { saveAiIdea } from '../../api/meals';
 import { commitPayload, unresolvedSuggestions } from '../../utils/planState';
-import { datesInRange, formatRangeLabel, rangeTitle } from '../../utils/week';
+import {
+  datesInRange,
+  formatRangeLabel,
+  prepWeekStart,
+  rangeTitle,
+} from '../../utils/week';
 
 const plural = (n: number) => `${n} change${n === 1 ? '' : 's'}`;
 
@@ -38,6 +45,8 @@ export default function WeekPlans() {
   const week = useWeekPlan(today, { onError: error });
   const { slots, setSlots, status, dirtyKeys, editable } = week;
   useSyncCountToast(success);
+  const isAdmin = useIsAdmin();
+  const prepStart = isAdmin ? prepWeekStart(week.range) : null;
 
   const [searchParams, setSearchParams] = useSearchParams();
   const [showPlanAround, setShowPlanAround] = useState(
@@ -310,6 +319,16 @@ export default function WeekPlans() {
         }
         actions={actions}
       />
+
+      {prepStart && (
+        <MealPrepPanel
+          weekStart={prepStart}
+          today={today}
+          confirmOnEnable={status !== 'draft'}
+          onChanged={() => void week.reload()}
+          onError={error}
+        />
+      )}
 
       <WeekGrid
         dates={datesInRange(week.range)}
