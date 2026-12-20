@@ -16,6 +16,7 @@ import { MealType } from 'src/type/entities/type.entity';
 import { PreferenceService } from 'src/preference/preference.service';
 import { EMPTY_EXCLUSIONS } from 'src/preference/preference.rules';
 import { Cuisine } from 'src/preference/preference.constants';
+import { MealPrepService } from 'src/meal-prep/meal-prep.service';
 
 // ── helpers ──────────────────────────────────────────────
 function makeMeal(overrides: Partial<MealEntity> = {}): MealEntity {
@@ -93,6 +94,7 @@ describe('PlanService', () => {
   let dataSource: Record<string, jest.Mock>;
   let cacheManager: Record<string, jest.Mock>;
   let preferenceService: Record<string, jest.Mock>;
+  let mealPrepService: Record<string, jest.Mock>;
 
   beforeEach(async () => {
     planRepo = {
@@ -125,6 +127,9 @@ describe('PlanService', () => {
     preferenceService = {
       resolveExclusions: jest.fn().mockResolvedValue(EMPTY_EXCLUSIONS),
     };
+    mealPrepService = {
+      getStates: jest.fn(),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -136,6 +141,7 @@ describe('PlanService', () => {
         { provide: DataSource, useValue: dataSource },
         { provide: CACHE_MANAGER, useValue: cacheManager },
         { provide: PreferenceService, useValue: preferenceService },
+        { provide: MealPrepService, useValue: mealPrepService },
       ],
     }).compile();
 
@@ -507,6 +513,28 @@ describe('PlanService', () => {
       expect(planRepo.save).toHaveBeenCalledTimes(1);
     });
 
+    it('upsertSlot unlocks the slot it writes', async () => {
+      const meal = makeMeal({ id: 5, types: [breakfast] });
+      mealRepo.findOne.mockResolvedValue(meal);
+
+      planRepo.findOne.mockResolvedValueOnce({
+        id: 77,
+        date: dto.date,
+        locked: true,
+        meal: makeMeal({ id: 4 }),
+      });
+      await service.upsertSlot(1, dto);
+      expect(planRepo.save).toHaveBeenLastCalledWith(
+        expect.objectContaining({ id: 77, meal, locked: false }),
+      );
+
+      planRepo.findOne.mockResolvedValueOnce(null);
+      await service.upsertSlot(1, dto);
+      expect(planRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ date: dto.date, meal, locked: false }),
+      );
+    });
+
     it("404s for another user's private meal", async () => {
       mealRepo.findOne.mockResolvedValue(
         makeMeal({ id: 5, types: [breakfast], creator: makeUser({ id: 2 }) }),
@@ -643,6 +671,7 @@ describe('PlanService', () => {
         findOne: jest.fn().mockResolvedValue(user),
         find: jest
           .fn()
+          .mockResolvedValueOnce([]) // locked plans
           .mockResolvedValueOnce([breakfast]) // types
           .mockResolvedValueOnce([meal]), // meals
         createQueryBuilder: jest.fn(),
@@ -675,6 +704,7 @@ describe('PlanService', () => {
         findOne: jest.fn().mockResolvedValue(makeUser()),
         find: jest
           .fn()
+          .mockResolvedValueOnce([]) // locked plans
           .mockResolvedValueOnce([]) // no matching types
           .mockResolvedValueOnce([]), // no matching meals
         createQueryBuilder: jest.fn().mockReturnValue({
@@ -706,6 +736,7 @@ describe('PlanService', () => {
         findOne: jest.fn().mockResolvedValue(makeUser()),
         find: jest
           .fn()
+          .mockResolvedValueOnce([]) // locked plans
           .mockResolvedValueOnce([dinner]) // requested type = dinner
           .mockResolvedValueOnce([breakfastOnlyMeal]), // but meal only supports breakfast
         createQueryBuilder: jest.fn().mockReturnValue({
@@ -745,6 +776,7 @@ describe('PlanService', () => {
         findOne: jest.fn().mockResolvedValue(makeUser()),
         find: jest
           .fn()
+          .mockResolvedValueOnce([]) // locked plans
           .mockResolvedValueOnce([breakfast])
           .mockResolvedValueOnce([meal]),
         createQueryBuilder: jest
@@ -779,6 +811,7 @@ describe('PlanService', () => {
         findOne: jest.fn().mockResolvedValue(makeUser()),
         find: jest
           .fn()
+          .mockResolvedValueOnce([]) // locked plans
           .mockResolvedValueOnce([breakfast])
           .mockResolvedValueOnce([meal]),
         createQueryBuilder: jest
@@ -800,6 +833,211 @@ describe('PlanService', () => {
         'date BETWEEN :start AND :end',
         { start: '2026-03-16', end: '2026-03-22' },
       );
+    });
+
+    describe('meal prep lock', () => {
+      const breakfast = makeType({ id: 1, name: MealType.BREAKFAST });
+      const lunch = makeType({ id: 2, name: MealType.LUNCH });
+      const dinner = makeType({ id: 3, name: MealType.DINNER });
+      const monday = '2026-12-21';
+      const saturday = '2026-12-26';
+
+      /** find() answers by entity: locked plans, types, meals */
+      const setup = (opts: {
+        locked?: Partial<PlanEntity>[];
+        types: TypeEntity[];
+        meals: MealEntity[];
+      }) => {
+        const deleteQb = {
+          delete: jest.fn().mockReturnThis(),
+          from: jest.fn().mockReturnThis(),
+          where: jest.fn().mockReturnThis(),
+          andWhere: jest.fn().mockReturnThis(),
+          execute: jest.fn().mockResolvedValue({ affected: 0 }),
+        };
+        const manager = {
+          findOne: jest.fn().mockResolvedValue(makeUser()),
+          find: jest.fn(async (entity: unknown) => {
+            if (entity === PlanEntity) return opts.locked ?? [];
+            if (entity === TypeEntity) return opts.types;
+            return opts.meals;
+          }),
+          createQueryBuilder: jest
+            .fn()
+            .mockReturnValueOnce(deleteQb)
+            .mockReturnValueOnce(createMockQueryBuilder([])),
+          create: jest.fn((_, data) => data),
+          save: jest.fn().mockResolvedValue([]),
+          delete: jest.fn().mockResolvedValue({ affected: 1 }),
+        };
+        dataSource.transaction.mockImplementation(async (cb) => cb(manager));
+        return { manager, deleteQb };
+      };
+
+      const lockedLunch = (meal: MealEntity) =>
+        ({
+          id: 50,
+          date: monday,
+          locked: true,
+          type: lunch,
+          meal,
+        }) as Partial<PlanEntity>;
+
+      const created = (manager: { create: jest.Mock }) =>
+        manager.create.mock.calls.map(([, data]) => ({
+          date: data.date,
+          typeId: data.type.id,
+          mealId: data.meal.id,
+        }));
+
+      it('commit keeps a locked lunch the payload sends unchanged', async () => {
+        const prep = makeMeal({ id: 9, types: [lunch] });
+        const steak = makeMeal({ id: 4, types: [dinner] });
+        const { manager } = setup({
+          locked: [lockedLunch(prep)],
+          types: [dinner],
+          meals: [steak],
+        });
+
+        await service.commitWeeklyPlans(1, {
+          plans: [
+            { date: monday, typeId: 2, mealId: 9 },
+            { date: monday, typeId: 3, mealId: 4 },
+          ],
+        });
+
+        expect(manager.delete).not.toHaveBeenCalled();
+        expect(created(manager)).toEqual([
+          { date: monday, typeId: 3, mealId: 4 },
+        ]);
+      });
+
+      it('commit unlocks a locked lunch the payload changes', async () => {
+        const prep = makeMeal({ id: 9, types: [lunch] });
+        const salad = makeMeal({ id: 10, types: [lunch] });
+        const { manager } = setup({
+          locked: [lockedLunch(prep)],
+          types: [lunch],
+          meals: [salad],
+        });
+
+        await service.commitWeeklyPlans(1, {
+          plans: [{ date: monday, typeId: 2, mealId: 10 }],
+        });
+
+        expect(manager.delete).toHaveBeenCalledWith(PlanEntity, [50]);
+        expect(manager.create).toHaveBeenCalledWith(
+          PlanEntity,
+          expect.objectContaining({
+            date: monday,
+            type: lunch,
+            meal: salad,
+            locked: false,
+          }),
+        );
+        expect(manager.save).toHaveBeenCalledWith([
+          expect.objectContaining({ meal: salad, locked: false }),
+        ]);
+      });
+
+      it('commit keeps a locked lunch the payload omits', async () => {
+        const steak = makeMeal({ id: 4, types: [dinner] });
+        const { manager, deleteQb } = setup({
+          locked: [lockedLunch(makeMeal({ id: 9, types: [lunch] }))],
+          types: [dinner],
+          meals: [steak],
+        });
+
+        await service.commitWeeklyPlans(1, {
+          plans: [{ date: monday, typeId: 3, mealId: 4 }],
+        });
+
+        expect(deleteQb.andWhere).toHaveBeenCalledWith('locked = false');
+        expect(manager.delete).not.toHaveBeenCalled();
+      });
+
+      it('commit does not type-check an unchanged locked prep dish', async () => {
+        // a prep dish need not be tagged lunch
+        const prep = makeMeal({ id: 9, name: 'Chili', types: [dinner] });
+        const { manager } = setup({
+          locked: [lockedLunch(prep)],
+          types: [],
+          meals: [],
+        });
+
+        await expect(
+          service.commitWeeklyPlans(1, {
+            plans: [{ date: monday, typeId: 2, mealId: 9 }],
+          }),
+        ).resolves.toEqual(expect.objectContaining({ count: 0 }));
+        expect(manager.delete).not.toHaveBeenCalled();
+      });
+
+      it('admin commit drops Mon–Fri breakfasts of an on week', async () => {
+        const toast = makeMeal({ id: 1, types: [breakfast] });
+        const salad = makeMeal({ id: 10, types: [lunch] });
+        const { manager } = setup({
+          types: [breakfast, lunch],
+          meals: [toast, salad],
+        });
+        mealPrepService.getStates.mockResolvedValue(
+          new Map([[monday, { enabled: true, meal: null }]]),
+        );
+
+        await service.commitWeeklyPlans(
+          1,
+          {
+            plans: [
+              { date: monday, typeId: 1, mealId: 1 },
+              { date: monday, typeId: 2, mealId: 10 },
+              { date: saturday, typeId: 1, mealId: 1 },
+            ],
+          },
+          true,
+        );
+
+        expect(mealPrepService.getStates).toHaveBeenCalledWith(
+          1,
+          [monday],
+          manager,
+        );
+        expect(created(manager)).toEqual([
+          { date: monday, typeId: 2, mealId: 10 },
+          { date: saturday, typeId: 1, mealId: 1 },
+        ]);
+      });
+
+      it('admin commit keeps breakfasts of an off week', async () => {
+        const toast = makeMeal({ id: 1, types: [breakfast] });
+        const { manager } = setup({ types: [breakfast], meals: [toast] });
+        mealPrepService.getStates.mockResolvedValue(
+          new Map([[monday, { enabled: false, meal: null }]]),
+        );
+
+        await service.commitWeeklyPlans(
+          1,
+          { plans: [{ date: monday, typeId: 1, mealId: 1 }] },
+          true,
+        );
+
+        expect(created(manager)).toEqual([
+          { date: monday, typeId: 1, mealId: 1 },
+        ]);
+      });
+
+      it('non-admin commit keeps breakfasts', async () => {
+        const toast = makeMeal({ id: 1, types: [breakfast] });
+        const { manager } = setup({ types: [breakfast], meals: [toast] });
+
+        await service.commitWeeklyPlans(1, {
+          plans: [{ date: monday, typeId: 1, mealId: 1 }],
+        });
+
+        expect(mealPrepService.getStates).not.toHaveBeenCalled();
+        expect(created(manager)).toEqual([
+          { date: monday, typeId: 1, mealId: 1 },
+        ]);
+      });
     });
   });
 
@@ -989,6 +1227,14 @@ describe('PlanService', () => {
         previousMealId: 9,
         newMeal: { mealId: 8 },
       });
+    });
+
+    it('resync skips locked plans', async () => {
+      txPlanRepo.find.mockResolvedValue([]);
+
+      await service.replaceConflictingSavedPlans(1, exclusions, manager as any);
+
+      expect(txPlanRepo.find.mock.calls[0][0].where.locked).toBe(false);
     });
 
     it('ignores past plans', async () => {

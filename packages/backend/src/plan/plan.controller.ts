@@ -119,7 +119,11 @@ export class PlanController {
   // http://localhost:3001/api/v1/plans/weekly-commit   → (Bulk Insert) 批量写入数据库
   @Post('weekly-commit')
   commitWeeklyPlan(@Body() dto: WeeklyCommitDTO, @Req() req: AuthRequest) {
-    return this.planService.commitWeeklyPlans(req.user.userID, dto);
+    return this.planService.commitWeeklyPlans(
+      req.user.userID,
+      dto,
+      req.user.isAdmin === true,
+    );
   }
 
   // (通过 PathPara 删除一个plan) -- http://localhost:3001/api/v1/plans/[1]

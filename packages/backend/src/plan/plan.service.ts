@@ -12,6 +12,7 @@ import {
   DataSource,
   EntityManager,
   MoreThanOrEqual,
+  Between,
 } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PlanEntity } from './entities/plan.entity';
@@ -31,6 +32,10 @@ import {
 } from 'src/preference/preference.rules';
 import * as dayjs from 'dayjs';
 import { resolveSyncToday } from './sync-today';
+import { MealPrepService } from 'src/meal-prep/meal-prep.service';
+import { prepWeekdays, weekStartOf } from 'src/meal-prep/meal-prep.rules';
+
+const BREAKFAST_TYPE_ID = 1;
 
 export type SlotReplacement = {
   planId: number;
@@ -62,6 +67,7 @@ export class PlanService {
     @Inject(CACHE_MANAGER)
     private cacheManager: Cache,
     private preferenceService: PreferenceService,
+    private mealPrepService: MealPrepService,
   ) {}
 
   // ================================
@@ -460,8 +466,10 @@ export class PlanService {
     const existing = await this.planRepo.findOne({
       where: { date, user: { id: userId }, type: { id: type.id } },
     });
+    // A direct write to a slot makes it a normal plan (unlocks a prep lunch)
     if (existing) {
       existing.meal = meal;
+      existing.locked = false;
       await this.planRepo.save(existing);
     } else {
       await this.planRepo.save(
@@ -470,6 +478,7 @@ export class PlanService {
           user: { id: userId } as UserEntity,
           type,
           meal,
+          locked: false,
         }),
       );
     }
@@ -490,7 +499,12 @@ export class PlanService {
   ): Promise<SyncResult> {
     const today = resolveSyncToday(clientToday);
     const plans = await manager.getRepository(PlanEntity).find({
-      where: { user: { id: userId }, date: MoreThanOrEqual(today) },
+      // locked = confirmed prep lunch: never swapped by a preference change
+      where: {
+        user: { id: userId },
+        date: MoreThanOrEqual(today),
+        locked: false,
+      },
       relations: { meal: { ingredients: true }, type: true },
       order: { date: 'ASC', type: { id: 'ASC' } },
     });
@@ -551,7 +565,11 @@ export class PlanService {
     return { replacedPlans, removedPlans, replacements };
   }
 
-  async commitWeeklyPlans(userId: number, dto: WeeklyCommitDTO) {
+  async commitWeeklyPlans(
+    userId: number,
+    dto: WeeklyCommitDTO,
+    isAdmin = false,
+  ) {
     const { plans } = dto;
     if (!plans || plans.length === 0) {
       throw new BadRequestException('No weekly plans provided');
@@ -580,7 +598,63 @@ export class PlanService {
       const endDate = dates[dates.length - 1];
 
       /** =========================
-     * 3. Replace-week (delete old)
+     * 3. Resolve locked (prep) slots
+     ========================= */
+      const lockedPlans = await manager.find(PlanEntity, {
+        where: {
+          user: { id: userId },
+          locked: true,
+          date: Between(startDate, endDate),
+        },
+        relations: { type: true, meal: true },
+      });
+      const slotKey = (date: string, typeId: number) => `${date}|${typeId}`;
+      const lockedBySlot = new Map(
+        lockedPlans.map((p) => [slotKey(p.date, p.type.id), p]),
+      );
+      const unlockedIds: number[] = [];
+      let toInsert = plans.filter((p) => {
+        const locked = lockedBySlot.get(slotKey(p.date, p.typeId));
+        if (!locked) return true;
+        if (locked.meal.id === p.mealId) return false; // unchanged: keep row
+        unlockedIds.push(locked.id); // changed: becomes a normal plan
+        return true;
+      });
+
+      /** =========================
+     * 4. Admin: no Mon–Fri breakfast in an "on" prep week
+     ========================= */
+      if (isAdmin) {
+        const isPrepWeekday = (date: string) =>
+          prepWeekdays(weekStartOf(date)).includes(date);
+        const weekStarts = [
+          ...new Set(
+            toInsert
+              .filter(
+                (p) => p.typeId === BREAKFAST_TYPE_ID && isPrepWeekday(p.date),
+              )
+              .map((p) => weekStartOf(p.date)),
+          ),
+        ];
+        if (weekStarts.length > 0) {
+          const states = await this.mealPrepService.getStates(
+            userId,
+            weekStarts,
+            manager,
+          );
+          toInsert = toInsert.filter(
+            (p) =>
+              !(
+                p.typeId === BREAKFAST_TYPE_ID &&
+                isPrepWeekday(p.date) &&
+                states.get(weekStartOf(p.date))?.enabled
+              ),
+          );
+        }
+      }
+
+      /** =========================
+     * 5. Replace-week (delete old, keep locked)
      ========================= */
       await manager
         .createQueryBuilder()
@@ -591,32 +665,43 @@ export class PlanService {
           start: startDate,
           end: endDate,
         })
+        .andWhere('locked = false')
         .execute();
+      if (unlockedIds.length > 0) {
+        await manager.delete(PlanEntity, unlockedIds);
+      }
 
       /** =========================
-     * 4. Preload types & meals
+     * 6. Preload types & meals
      ========================= */
-      const typeIds = [...new Set(plans.map((p) => p.typeId))];
-      const mealIds = [...new Set(plans.map((p) => p.mealId))];
+      const typeIds = [...new Set(toInsert.map((p) => p.typeId))];
+      const mealIds = [...new Set(toInsert.map((p) => p.mealId))];
 
-      const types = await manager.find(TypeEntity, {
-        where: typeIds.map((id) => ({ id })),
-      });
+      // an empty where would match every row
+      const types =
+        typeIds.length > 0
+          ? await manager.find(TypeEntity, {
+              where: typeIds.map((id) => ({ id })),
+            })
+          : [];
 
-      const meals = await manager.find(MealEntity, {
-        where: mealIds.map((id) => ({ id })),
-        relations: { types: true },
-      });
+      const meals =
+        mealIds.length > 0
+          ? await manager.find(MealEntity, {
+              where: mealIds.map((id) => ({ id })),
+              relations: { types: true },
+            })
+          : [];
 
       const typeMap = new Map(types.map((t) => [t.id, t]));
       const mealMap = new Map(meals.map((m) => [m.id, m]));
 
       /** =========================
-     * 5. Build Plan entities
+     * 7. Build Plan entities
      ========================= */
       const entities: PlanEntity[] = [];
 
-      for (const p of plans) {
+      for (const p of toInsert) {
         const type = typeMap.get(p.typeId);
         const meal = mealMap.get(p.mealId);
 
@@ -640,17 +725,18 @@ export class PlanService {
             user,
             type,
             meal,
+            locked: false,
           }),
         );
       }
 
       /** =========================
-     * 6. Bulk save
+     * 8. Bulk save
      ========================= */
       await manager.save(entities);
 
       /** =========================
-     * 7. Fetch saved plans (for UI)
+     * 9. Fetch saved plans (for UI)
      ========================= */
       const savedPlans = await manager
         .createQueryBuilder(PlanEntity, 'plan')

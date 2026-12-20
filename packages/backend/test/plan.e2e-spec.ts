@@ -193,11 +193,39 @@ describe('PlanController (e2e)', () => {
         .expect(201);
 
       expect(res.body.count).toBe(3);
-      expect(mockPlanService.commitWeeklyPlans).toHaveBeenCalledWith(1, {
-        plans: expect.arrayContaining([
-          expect.objectContaining({ date: '2026-03-16', typeId: 1, mealId: 1 }),
-        ]),
+      expect(mockPlanService.commitWeeklyPlans).toHaveBeenCalledWith(
+        1,
+        {
+          plans: expect.arrayContaining([
+            expect.objectContaining({
+              date: '2026-03-16',
+              typeId: 1,
+              mealId: 1,
+            }),
+          ]),
+        },
+        true,
+      );
+    });
+
+    it('passes isAdmin=false for a non-admin', async () => {
+      mockJwtGuard.canActivate.mockImplementation((context) => {
+        const req = context.switchToHttp().getRequest();
+        req.user = { userID: 2, userNAME: 'u', roles: [], isAdmin: false };
+        return true;
       });
+      mockPlanService.commitWeeklyPlans.mockResolvedValue({ count: 1 });
+
+      await request(app.getHttpServer())
+        .post('/api/v1/plans/weekly-commit')
+        .send({ plans: [{ date: '2026-03-16', typeId: 1, mealId: 1 }] })
+        .expect(201);
+
+      expect(mockPlanService.commitWeeklyPlans).toHaveBeenCalledWith(
+        2,
+        expect.anything(),
+        false,
+      );
     });
 
     it('should return 400 when plans array is empty', async () => {
