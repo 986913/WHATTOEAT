@@ -7,6 +7,7 @@ import {
   IsArray,
   ArrayUnique,
   IsEnum,
+  IsBoolean,
   IsInt,
   ValidateIf,
 } from 'class-validator';
@@ -48,4 +49,9 @@ export class UpdateMealDTO {
   @IsOptional()
   @IsEnum(Cuisine)
   cuisine?: Cuisine | null;
+
+  // Admin-only marker: suitable for Sunday meal prep (ignored for non-admins)
+  @IsOptional()
+  @IsBoolean()
+  mealPrep?: boolean;
 }

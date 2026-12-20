@@ -41,12 +41,20 @@ export class UserMealController {
 
   @Get()
   getMyMeals(@Req() req: AuthRequest, @Query() query: GetMealsDTO) {
-    return this.mealService.findMyMeals(req.user.userID, query);
+    return this.mealService.findMyMeals(
+      req.user.userID,
+      query,
+      req.user.isAdmin,
+    );
   }
 
   @Post()
   createMyMeal(@Req() req: AuthRequest, @Body() dto: CreateMealDTO) {
-    return this.mealService.createUserMeal(req.user.userID, dto);
+    return this.mealService.createUserMeal(
+      req.user.userID,
+      dto,
+      req.user.isAdmin,
+    );
   }
 
   @Post('save-ai')
@@ -76,7 +84,12 @@ export class UserMealController {
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateMealDTO,
   ) {
-    return this.mealService.updateUserMeal(req.user.userID, id, dto);
+    return this.mealService.updateUserMeal(
+      req.user.userID,
+      id,
+      dto,
+      req.user.isAdmin,
+    );
   }
 
   @Delete('/:id')

@@ -7,6 +7,7 @@ import {
   IsArray,
   ArrayUnique,
   IsEnum,
+  IsBoolean,
   ArrayNotEmpty,
   IsInt,
   ValidateIf,
@@ -48,4 +49,9 @@ export class CreateMealDTO {
   @IsOptional()
   @IsEnum(Cuisine)
   cuisine?: Cuisine | null;
+
+  // Admin-only marker: suitable for Sunday meal prep (ignored for non-admins)
+  @IsOptional()
+  @IsBoolean()
+  mealPrep?: boolean;
 }

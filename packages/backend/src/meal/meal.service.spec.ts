@@ -636,4 +636,100 @@ describe('MealService', () => {
       expect(mealRepo.save).not.toHaveBeenCalled();
     });
   });
+
+  // ─────────────────────────────────────────────────
+  // mealPrep (admin-only marker)
+  // ─────────────────────────────────────────────────
+  describe('mealPrep', () => {
+    const body = {
+      name: 'Chicken Rice',
+      videoUrl: 'http://v',
+      imageUrl: 'http://i',
+      types: [MealType.LUNCH],
+      ingredientIds: [1],
+    };
+
+    beforeEach(() => {
+      typeRepo.find.mockResolvedValue([{ id: 2, name: MealType.LUNCH }]);
+      ingredientRepo.findBy.mockResolvedValue([{ id: 1, name: 'Rice' }]);
+      userRepo.findOne.mockResolvedValue({ id: 4, username: 'alice' });
+    });
+
+    it('create persists mealPrep', async () => {
+      await service.create({ ...body, mealPrep: true });
+      expect(mealRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ mealPrep: true }),
+      );
+    });
+
+    it('update sets and clears mealPrep, undefined leaves it alone', async () => {
+      const meal = { id: 1, name: 'X', mealPrep: false };
+      mealRepo.findOne.mockResolvedValue(meal);
+
+      await service.update(1, { mealPrep: true });
+      expect(meal.mealPrep).toBe(true);
+      await service.update(1, { name: 'Y' });
+      expect(meal.mealPrep).toBe(true);
+      await service.update(1, { mealPrep: false });
+      expect(meal.mealPrep).toBe(false);
+    });
+
+    it('createUserMeal keeps mealPrep for admins', async () => {
+      await service.createUserMeal(4, { ...body, mealPrep: true }, true);
+      expect(mealRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ mealPrep: true }),
+      );
+    });
+
+    it('createUserMeal drops mealPrep for non-admins', async () => {
+      await service.createUserMeal(4, { ...body, mealPrep: true });
+      expect(mealRepo.create).toHaveBeenCalledWith(
+        expect.not.objectContaining({ mealPrep: true }),
+      );
+    });
+
+    describe('updateUserMeal', () => {
+      const ownMeal = () => ({
+        id: 1,
+        name: 'Old',
+        creator: { id: 1 },
+        types: [],
+        ingredients: [],
+        mealPrep: false,
+      });
+
+      it('sets mealPrep for admins', async () => {
+        const meal = ownMeal();
+        mealRepo.findOne.mockResolvedValue(meal);
+        await service.updateUserMeal(1, 1, { mealPrep: true }, true);
+        expect(meal.mealPrep).toBe(true);
+      });
+
+      it('ignores mealPrep for non-admins', async () => {
+        const meal = ownMeal();
+        mealRepo.findOne.mockResolvedValue(meal);
+        await service.updateUserMeal(1, 1, { mealPrep: true });
+        expect(meal.mealPrep).toBe(false);
+      });
+    });
+
+    it('findMyMeals selects mealPrep only for admins', async () => {
+      const adminQb = createMockQueryBuilder();
+      mealRepo.createQueryBuilder.mockReturnValue(adminQb);
+      await service.findMyMeals(1, { page: 1 }, true);
+      expect(adminQb.addSelect).toHaveBeenCalledWith('meal.mealPrep');
+
+      const userQb = createMockQueryBuilder();
+      mealRepo.createQueryBuilder.mockReturnValue(userQb);
+      await service.findMyMeals(1, { page: 1 });
+      expect(userQb.addSelect).not.toHaveBeenCalled();
+    });
+
+    it('findAllMatch (admin list) always selects mealPrep', async () => {
+      const qb = createMockQueryBuilder();
+      mealRepo.createQueryBuilder.mockReturnValue(qb);
+      await service.findAllMatch({ page: 1 });
+      expect(qb.addSelect).toHaveBeenCalledWith('mealsTable.mealPrep');
+    });
+  });
 });

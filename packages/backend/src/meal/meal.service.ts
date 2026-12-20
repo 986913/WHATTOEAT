@@ -84,7 +84,8 @@ export class MealService {
       .leftJoinAndSelect('mealsTable.types', 'types')
       .leftJoinAndSelect('mealsTable.ingredients', 'ingredients')
       .leftJoin('mealsTable.creator', 'creator')
-      .addSelect(['creator.id', 'creator.username']);
+      .addSelect(['creator.id', 'creator.username'])
+      .addSelect('mealsTable.mealPrep'); // select: false on the column
     // 后面的.where会替换前面的.where, 所以要用.andWhere
     if (type) {
       queryBuilder.andWhere('types.name = :typeName', { typeName: type });
@@ -132,7 +133,15 @@ export class MealService {
   }
 
   async create(dto: CreateMealDTO) {
-    const { name, videoUrl, imageUrl, types, ingredientIds, cuisine } = dto;
+    const {
+      name,
+      videoUrl,
+      imageUrl,
+      types,
+      ingredientIds,
+      cuisine,
+      mealPrep,
+    } = dto;
 
     // 1. Types enum → entity
     const typeEntities = await this.typeRepo.find({
@@ -150,6 +159,7 @@ export class MealService {
       videoUrl,
       imageUrl,
       cuisine: cuisine ?? null,
+      ...(mealPrep !== undefined && { mealPrep }),
       types: typeEntities,
       ingredients: ingredientEntities,
     });
@@ -162,13 +172,22 @@ export class MealService {
   async update(mealId: number, dto: UpdateMealDTO) {
     const meal = await this.ensureMealExists(mealId);
 
-    const { name, videoUrl, imageUrl, types, ingredientIds, cuisine } = dto;
+    const {
+      name,
+      videoUrl,
+      imageUrl,
+      types,
+      ingredientIds,
+      cuisine,
+      mealPrep,
+    } = dto;
 
     // ===== update basic fields =====
     if (name !== undefined) meal.name = name;
     if (videoUrl !== undefined) meal.videoUrl = videoUrl;
     if (imageUrl !== undefined) meal.imageUrl = imageUrl;
     if (cuisine !== undefined) meal.cuisine = cuisine; // null clears it
+    if (mealPrep !== undefined) meal.mealPrep = mealPrep;
 
     // ===== update types =====
     if (types) {
@@ -204,7 +223,7 @@ export class MealService {
   // ================================
 
   /** Find only the user's own created meals with pagination */
-  async findMyMeals(userId: number, query: GetMealsDTO) {
+  async findMyMeals(userId: number, query: GetMealsDTO, isAdmin = false) {
     // 与 GetMealsDTO 共用, 但有意忽略 keyword (不在本次功能范围内)
     const { page = 1, limit = 10, type } = query;
 
@@ -213,6 +232,9 @@ export class MealService {
       .leftJoinAndSelect('meal.types', 'types')
       .leftJoinAndSelect('meal.ingredients', 'ingredients')
       .where('meal.creator_id = :userId', { userId });
+
+    // select: false on the column; only the admin sees the meal-prep marker
+    if (isAdmin) qb.addSelect('meal.mealPrep');
 
     if (type) {
       qb.andWhere('types.name = :typeName', { typeName: type });
@@ -232,8 +254,16 @@ export class MealService {
   }
 
   /** Create a meal owned by a user */
-  async createUserMeal(userId: number, dto: CreateMealDTO) {
-    const { name, videoUrl, imageUrl, types, ingredientIds, cuisine } = dto;
+  async createUserMeal(userId: number, dto: CreateMealDTO, isAdmin = false) {
+    const {
+      name,
+      videoUrl,
+      imageUrl,
+      types,
+      ingredientIds,
+      cuisine,
+      mealPrep,
+    } = dto;
 
     const user = await this.userRepo.findOne({ where: { id: userId } });
     if (!user) throw new NotFoundException('User not found');
@@ -251,6 +281,7 @@ export class MealService {
       videoUrl,
       imageUrl,
       cuisine: cuisine ?? null,
+      ...(isAdmin && mealPrep !== undefined && { mealPrep }),
       types: typeEntities,
       ingredients: ingredientEntities,
       creator: user,
@@ -265,7 +296,12 @@ export class MealService {
   }
 
   /** Update a meal only if the user owns it */
-  async updateUserMeal(userId: number, mealId: number, dto: UpdateMealDTO) {
+  async updateUserMeal(
+    userId: number,
+    mealId: number,
+    dto: UpdateMealDTO,
+    isAdmin = false,
+  ) {
     const meal = await this.mealRepo.findOne({
       where: { id: mealId },
       relations: { creator: true, types: true, ingredients: true },
@@ -275,11 +311,20 @@ export class MealService {
       throw new ForbiddenException('You can only edit your own meals');
     }
 
-    const { name, videoUrl, imageUrl, types, ingredientIds, cuisine } = dto;
+    const {
+      name,
+      videoUrl,
+      imageUrl,
+      types,
+      ingredientIds,
+      cuisine,
+      mealPrep,
+    } = dto;
     if (name !== undefined) meal.name = name;
     if (videoUrl !== undefined) meal.videoUrl = videoUrl;
     if (imageUrl !== undefined) meal.imageUrl = imageUrl;
     if (cuisine !== undefined) meal.cuisine = cuisine; // null clears it
+    if (isAdmin && mealPrep !== undefined) meal.mealPrep = mealPrep;
 
     if (types) {
       meal.types = await this.typeRepo.find({
