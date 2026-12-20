@@ -53,3 +53,9 @@ export function rangeTitle(today: string): 'This week' | 'Coming up' {
 export function prepWeekStart(range: DateRange): string | null {
   return datesInRange(range).find((d) => dayjs(d).day() === 1) ?? null;
 }
+
+/** The Monday on or before a date (Sunday belongs to the week before). */
+export function weekStartOf(date: string): string {
+  const d = dayjs(date);
+  return d.subtract((d.day() + 6) % 7, 'day').format(FMT);
+}

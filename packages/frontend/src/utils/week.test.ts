@@ -5,6 +5,7 @@ import {
   formatRangeLabel,
   rangeTitle,
   prepWeekStart,
+  weekStartOf,
 } from './week';
 
 test.each([
@@ -59,3 +60,10 @@ test('prepWeekStart is null when the range has no Monday', () =>
   expect(
     prepWeekStart({ start: '2026-12-22', end: '2026-12-24', days: 3 }),
   ).toBeNull());
+
+test.each([
+  ['2026-12-14', '2026-12-14'], // Mon
+  ['2026-12-17', '2026-12-14'], // Thu
+  ['2026-12-20', '2026-12-14'], // Sun belongs to the week that started Monday
+  ['2027-01-01', '2026-12-28'], // Fri, year boundary
+])('weekStartOf(%s)', (date, monday) => expect(weekStartOf(date)).toBe(monday));

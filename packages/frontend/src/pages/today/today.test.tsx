@@ -4,6 +4,7 @@ import Today from './index';
 import * as api from '../../api/preferences';
 import axios from '../../utils/axios';
 import { usePreferencesStore } from '../../store/usePreferencesStore';
+import { useCurrentUserStore } from '../../store/useCurrentUserStore';
 
 jest.mock('axios', () => ({
   __esModule: true,
@@ -89,6 +90,9 @@ const renderToday = (rows: unknown[], state?: unknown) => {
 
 beforeEach(() => {
   jest.resetAllMocks();
+  useCurrentUserStore.setState({
+    currentUser: { id: 1, username: 'u', roles: [] } as any,
+  });
   usePreferencesStore.setState({ options, prefs, loaded: true });
 });
 
@@ -202,4 +206,124 @@ test('a meal with a video shows a Video link that opens the preview', async () =
   expect(screen.getByText('preview https://youtu.be/x')).toBeInTheDocument();
   // only the meal that has a video gets the link
   expect(screen.getAllByRole('button', { name: 'Video' })).toHaveLength(1);
+});
+
+const asAdmin = () =>
+  useCurrentUserStore.setState({
+    currentUser: {
+      id: 1,
+      username: 'u',
+      roles: [{ roleName: 'admin' }],
+    } as any,
+  });
+const prepCalls = () =>
+  mockedAxios.get.mock.calls.filter(([url]) =>
+    String(url).includes('/meal-prep'),
+  );
+const renderPrepToday = (rows: unknown[], prepWeek: unknown) => {
+  mockedAxios.get.mockImplementation(async (url: string) =>
+    url.startsWith('/meal-prep/')
+      ? { data: prepWeek }
+      : { data: rows },
+  );
+  return render(
+    <MemoryRouter initialEntries={['/home/today']}>
+      <Routes>
+        <Route path='/home/today' element={<Today />} />
+        <Route path='/home/wkplans' element={<WeekProbe />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+};
+const lockedLunch = (date: string) => ({
+  ...row(date, 2, 99, 'Chili'),
+  locked: true,
+  meal: {
+    id: 99,
+    name: 'Chili',
+    ingredients: [],
+    videoUrl: 'https://v.test/chili',
+  },
+});
+
+test('admin prep weekday shows no-breakfast copy and the prep lunch', async () => {
+  asAdmin();
+  renderPrepToday(
+    [lockedLunch('2026-12-17'), row('2026-12-17', 3, 13, 'Greek salad')],
+    { enabled: true, meal: { id: 99, name: 'Chili' } },
+  );
+  expect(await screen.findByText('— No breakfast · meal prep')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Chili' })).toBeInTheDocument();
+  expect(screen.getByTitle('Meal prep')).toBeInTheDocument();
+  const recipe = screen.getByRole('link', { name: '🔗 Recipe' });
+  expect(recipe).toHaveAttribute('href', 'https://v.test/chili');
+  expect(recipe).toHaveAttribute('target', '_blank');
+  expect(recipe).toHaveAttribute('rel', 'noopener noreferrer');
+  expect(screen.queryByRole('button', { name: 'Video' })).toBeNull();
+  expect(prepCalls()[0][0]).toBe('/meal-prep/weeks/2026-12-14');
+});
+
+test('prep week with no lunch and no dish asks to pick one', async () => {
+  asAdmin();
+  renderPrepToday([row('2026-12-17', 3, 13, 'Greek salad')], {
+    enabled: true,
+    meal: null,
+  });
+  const pick = await screen.findByRole('link', {
+    name: /Pick your prep dish/,
+  });
+  expect(pick).toHaveAttribute('href', '/home/wkplans');
+  expect(screen.getByText('— No breakfast · meal prep')).toBeVisible();
+});
+
+test('a weekday with only a locked lunch still counts as not planned', async () => {
+  asAdmin();
+  renderPrepToday(
+    [
+      row('2026-12-17', 1, 11, 'Jam toast'),
+      row('2026-12-17', 3, 13, 'Greek salad'),
+      lockedLunch('2026-12-18'),
+    ],
+    { enabled: true, meal: { id: 99, name: 'Chili' } },
+  );
+  expect(
+    await screen.findByRole('link', {
+      name: 'Fri–Sun not planned · Plan them →',
+    }),
+  ).toBeInTheDocument();
+});
+
+test('a prep week that is off renders Today as usual', async () => {
+  asAdmin();
+  renderPrepToday(TODAY_ROWS, { enabled: false, meal: null });
+  expect(
+    await screen.findByRole('button', { name: 'Jam toast' }),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/No breakfast/)).toBeNull();
+});
+
+test('a failing /meal-prep call leaves Today working', async () => {
+  asAdmin();
+  mockedAxios.get.mockImplementation(async (url: string) => {
+    if (url.startsWith('/meal-prep/')) throw new Error('boom');
+    return { data: TODAY_ROWS };
+  });
+  render(
+    <MemoryRouter initialEntries={['/home/today']}>
+      <Routes>
+        <Route path='/home/today' element={<Today />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  expect(
+    await screen.findByRole('button', { name: 'Jam toast' }),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/No breakfast/)).toBeNull();
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('non-admin Today never calls /meal-prep', async () => {
+  renderToday(TODAY_ROWS);
+  await screen.findByRole('button', { name: 'Jam toast' });
+  expect(prepCalls()).toHaveLength(0);
 });

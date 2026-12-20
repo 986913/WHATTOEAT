@@ -13,12 +13,14 @@ import MealTile from '../../components/ui/MealTile';
 import MealDetail from '../../components/ui/MealDetail';
 import Button from '../../components/ui/Button';
 import { useToast } from '../../hooks/useToast';
+import { useIsAdmin } from '../../hooks/useIsAdmin';
 import { useHideMeal } from '../../hooks/useHideMeal';
 import { useSyncCountToast } from '../../hooks/useSyncCountToast';
+import { getPrepWeek } from '../../api/mealPrep';
 import { slotKey, type MealCardPlan } from '../../types/plan';
 import { localToday } from '../../utils/date';
 import { getMealType, planRowToSlot } from '../../utils/mealPlan';
-import { datesInRange, planRange } from '../../utils/week';
+import { datesInRange, planRange, weekStartOf } from '../../utils/week';
 
 const TYPES = [1, 2, 3];
 
@@ -36,25 +38,38 @@ export default function Today() {
   const today = localToday();
   const location = useLocation();
   const { toast, success, error } = useToast();
+  const isAdmin = useIsAdmin();
 
   const [slots, setSlots] = useState<MealCardPlan[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [prepOn, setPrepOn] = useState(false);
+  const [prepHasDish, setPrepHasDish] = useState(false);
+
+  // Meal prep only applies to an admin on a Mon–Fri; any failure means "off"
+  const prepDay = isAdmin && ![0, 6].includes(dayjs(today).day());
 
   const load = useCallback(async () => {
     try {
-      const res = await axios.get('/plans/me', {
-        params: { from: today, to: planRange(today).end, sort: 'ASC' },
-      });
+      const [res, prep] = await Promise.all([
+        axios.get('/plans/me', {
+          params: { from: today, to: planRange(today).end, sort: 'ASC' },
+        }),
+        prepDay
+          ? getPrepWeek(weekStartOf(today)).catch(() => null)
+          : Promise.resolve(null),
+      ]);
       setSlots((Array.isArray(res.data) ? res.data : []).map(planRowToSlot));
+      setPrepOn(prep?.enabled === true);
+      setPrepHasDish(prep?.meal != null);
     } catch {
       error("Couldn't load today's meals");
     } finally {
       setLoaded(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [today]);
+  }, [today, prepDay]);
 
   useEffect(() => {
     void load();
@@ -84,7 +99,15 @@ export default function Today() {
     .sort((a, b) => a.typeId - b.typeId);
   const later = datesInRange(planRange(today)).slice(1);
   const note = unplannedNote(
-    later.filter((d) => !slots.some((p) => p.date === d && p.mealId != null)),
+    later.filter(
+      (d) =>
+        !slots.some(
+          (p) =>
+            p.date === d &&
+            p.mealId != null &&
+            !(prepOn && p.prep === 'locked'),
+        ),
+    ),
   );
 
   const openSlot = openKey
@@ -115,20 +138,46 @@ export default function Today() {
               typeId,
               mealId: null,
             };
+          if (prepOn && typeId === 1) {
+            return (
+              <section key={typeId} className='td-meal'>
+                <div className='td-type'>{getMealType(typeId).label}</div>
+                <p className='td-ingredients'>— No breakfast · meal prep</p>
+              </section>
+            );
+          }
           const hasMeal = plan.mealId != null;
+          const prepPick = prepOn && typeId === 2 && !hasMeal && !prepHasDish;
+          const locked = hasMeal && plan.prep === 'locked';
           const ingredients = plan.mealIngredients?.map((i) => i.name) ?? [];
           return (
             <section key={typeId} className='td-meal'>
               <div className='td-type'>{getMealType(typeId).label}</div>
-              <MealTile
-                plan={plan}
-                size='large'
-                onOpen={hasMeal ? () => setOpenKey(slotKey(plan)) : undefined}
-              />
+              {prepPick ? (
+                <Link to='/home/wkplans'>
+                  <MealTile plan={{ ...plan, prep: 'pending' }} size='large' />
+                </Link>
+              ) : (
+                <MealTile
+                  plan={plan}
+                  size='large'
+                  onOpen={hasMeal ? () => setOpenKey(slotKey(plan)) : undefined}
+                />
+              )}
               {hasMeal && ingredients.length > 0 && (
                 <p className='td-ingredients'>{ingredients.join(' · ')}</p>
               )}
-              {hasMeal && plan.mealVideoUrl && (
+              {locked && plan.mealVideoUrl && (
+                <a
+                  className='td-plan-link'
+                  href={plan.mealVideoUrl}
+                  target='_blank'
+                  rel='noopener noreferrer'
+                >
+                  🔗 Recipe
+                </a>
+              )}
+              {hasMeal && !locked && plan.mealVideoUrl && (
                 <Button
                   variant='quiet'
                   className='td-video'
@@ -137,7 +186,7 @@ export default function Today() {
                   <i className='fa-solid fa-play' aria-hidden='true' /> Video
                 </Button>
               )}
-              {!hasMeal && (
+              {!hasMeal && !prepPick && (
                 <Link className='td-plan-link' to='/home/wkplans'>
                   Plan it →
                 </Link>
