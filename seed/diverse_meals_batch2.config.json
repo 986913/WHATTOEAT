@@ -1,0 +1,314 @@
+{
+  "csv": "diverse_meals_batch2.csv",
+  "_note": "Batch 2. Decisions by the user 2026-12-19: add the cuisines french and latin_american; tags as listed (baked beans, kimchi, dark chocolate untagged; cuban bread gluten only); the four aliases below.",
+  "cuisines": [
+    "chinese",
+    "japanese",
+    "korean",
+    "thai",
+    "vietnamese",
+    "indian",
+    "middle_eastern",
+    "italian",
+    "mediterranean",
+    "mexican",
+    "american",
+    "other",
+    "french",
+    "latin_american"
+  ],
+  "cuisineMap": {
+    "American": "american",
+    "Southern US": "american",
+    "Cajun": "american",
+    "Hawaiian": "american",
+    "Mexican": "mexican",
+    "Tex-Mex": "mexican",
+    "Italian": "italian",
+    "Italian-American": "italian",
+    "Indian": "indian",
+    "Thai": "thai",
+    "Japanese": "japanese",
+    "Vietnamese": "vietnamese",
+    "Middle Eastern": "middle_eastern",
+    "Spanish": "mediterranean",
+    "British": "other",
+    "Korean": "korean",
+    "French": "french",
+    "Greek": "mediterranean",
+    "Turkish": "middle_eastern",
+    "Lebanese": "middle_eastern",
+    "Moroccan": "middle_eastern",
+    "Cuban": "latin_american",
+    "Latin American": "latin_american",
+    "Peruvian": "latin_american",
+    "Argentine": "latin_american",
+    "Brazilian": "latin_american",
+    "Jamaican": "latin_american",
+    "Austrian": "other",
+    "Polish": "other",
+    "Russian": "other",
+    "Hungarian": "other",
+    "Swedish": "other",
+    "German": "other",
+    "Indonesian": "other",
+    "Filipino": "other",
+    "Ethiopian": "other"
+  },
+  "cuisineOverrides": {
+    "Chicken Satay with Peanut Sauce": "thai",
+    "Soft Pretzels": "american",
+    "Acai Bowl": "american"
+  },
+  "_cuisineOverridesNote": "Per-dish judgement over the CSV label (2026-12-19): satay is a staple of US Thai restaurants (the video is Jet Tila's); this soft pretzel is the US ballpark kind with yellow mustard; the acai bowl is the US granola/banana breakfast bowl.",
+  "aliases": {
+    "beef ribeye": "ribeye steak",
+    "gochujang": "Sunchang Gochujang",
+    "ground pork": "mincred pork",
+    "beef": "beef sirloin"
+  },
+  "newIngredients": {
+    "guanciale": [
+      "pork"
+    ],
+    "ham": [
+      "pork"
+    ],
+    "lard": [
+      "pork"
+    ],
+    "roast pork": [
+      "pork"
+    ],
+    "spam": [
+      "pork"
+    ],
+    "beef chuck": [
+      "beef"
+    ],
+    "corned beef": [
+      "beef"
+    ],
+    "chicken drumsticks": [
+      "poultry"
+    ],
+    "ground chicken": [
+      "poultry"
+    ],
+    "whole chicken": [
+      "poultry"
+    ],
+    "tuna": [
+      "fish"
+    ],
+    "lobster meat": [
+      "shellfish"
+    ],
+    "massaman curry paste": [
+      "shellfish"
+    ],
+    "sambal": [
+      "shellfish"
+    ],
+    "yakisoba sauce": [
+      "fish",
+      "gluten"
+    ],
+    "american cheese": [
+      "dairy"
+    ],
+    "gruyere cheese": [
+      "dairy"
+    ],
+    "mozzarella string cheese": [
+      "dairy"
+    ],
+    "paneer": [
+      "dairy"
+    ],
+    "pecorino romano": [
+      "dairy"
+    ],
+    "swiss cheese": [
+      "dairy"
+    ],
+    "tzatziki": [
+      "dairy"
+    ],
+    "kewpie mayo": [
+      "egg"
+    ],
+    "walnuts": [
+      "nuts"
+    ],
+    "nutella": [
+      "nuts",
+      "dairy"
+    ],
+    "mole paste": [
+      "nuts",
+      "gluten"
+    ],
+    "bulgur": [
+      "gluten"
+    ],
+    "couscous": [
+      "gluten"
+    ],
+    "cuban bread": [
+      "gluten"
+    ],
+    "dark soy sauce": [
+      "gluten"
+    ],
+    "empanada dough": [
+      "gluten"
+    ],
+    "hot dog buns": [
+      "gluten"
+    ],
+    "kecap manis": [
+      "gluten"
+    ],
+    "miso paste": [
+      "gluten"
+    ],
+    "penne": [
+      "gluten"
+    ],
+    "phyllo dough": [
+      "gluten"
+    ],
+    "ramen noodles": [
+      "gluten"
+    ],
+    "rye bread": [
+      "gluten"
+    ],
+    "small pasta": [
+      "gluten"
+    ],
+    "yakisoba noodles": [
+      "gluten"
+    ],
+    "ziti": [
+      "gluten"
+    ],
+    "egg noodles": [
+      "gluten",
+      "egg"
+    ],
+    "marsala wine": [
+      "alcohol"
+    ],
+    "red wine": [
+      "alcohol"
+    ],
+    "vodka": [
+      "alcohol"
+    ],
+    "aji amarillo": [],
+    "allspice": [],
+    "artichoke hearts": [],
+    "asian pear": [],
+    "baked beans": [],
+    "banana": [],
+    "berbere spice": [],
+    "capers": [],
+    "caraway seeds": [],
+    "chinese broccoli": [],
+    "coarse salt": [],
+    "coconut flakes": [],
+    "coriander": [],
+    "corn husks": [],
+    "curry powder": [],
+    "dark chocolate": [],
+    "dill": [],
+    "frozen acai": [],
+    "galangal": [],
+    "green chiles": [],
+    "green olives": [],
+    "hominy": [],
+    "hot sauce": [],
+    "kaffir lime leaves": [],
+    "ketchup": [],
+    "kimchi": [],
+    "lemongrass": [],
+    "masa harina": [],
+    "nutmeg": [],
+    "onion powder": [],
+    "pearl onions": [],
+    "pickled ginger": [],
+    "pickles": [],
+    "powdered sugar": [],
+    "preserved lemon": [],
+    "radish": [],
+    "red lentils": [],
+    "red onion": [],
+    "sage": [],
+    "sauerkraut": [],
+    "sazon": [],
+    "scotch bonnet pepper": [],
+    "shallots": [],
+    "sweet paprika": [],
+    "sweet potato glass noodles": [],
+    "thai chili": [],
+    "wide rice noodles": [],
+    "yeast": [],
+    "yellow lentils": [],
+    "yellow mustard": [],
+    "zucchini": []
+  },
+  "expected": {
+    "meals": 100,
+    "cuisineCounts": {
+      "american": 24,
+      "italian": 10,
+      "mexican": 10,
+      "middle_eastern": 7,
+      "latin_american": 7,
+      "french": 7,
+      "japanese": 6,
+      "indian": 5,
+      "mediterranean": 5,
+      "thai": 5,
+      "korean": 4,
+      "vietnamese": 1,
+      "other": 9
+    }
+  },
+  "spotCheck": [
+    "Chicken Satay with Peanut Sauce",
+    "Bacon, Egg & Cheese Sandwich",
+    "Jalapeño Poppers",
+    "Japchae",
+    "Coq au Vin",
+    "Lomo Saltado"
+  ],
+  "headerBefore": [
+    "Adds 100 system meals (creator_id NULL) from seed/diverse_meals_batch2.csv (batch 2): French,",
+    "Latin American, Greek, Korean, more American, Italian, Japanese, ... for US users.",
+    "Generated by seed/generate-seed-sql.mjs from seed/diverse_meals_batch2.config.json; edit those",
+    "and regenerate rather than hand-editing.",
+    "",
+    "ORDER IS MANDATORY: run AFTER the SQL that appends 'french' and 'latin_american' to the",
+    "meals.cuisine enum (the inserts write those values; without them the run fails and rolls back),",
+    "and BEFORE the code deploy that lists French and Latin American, so neither shows up empty.",
+    "Same pattern as batch 1 (2026-12-19-add-diverse-system-meals.sql).",
+    ""
+  ],
+  "headerAfter": [
+    "",
+    "CSV -> DB notes (user decisions 2026-12-19): \"beef ribeye\" uses the existing \"ribeye steak\",",
+    "\"gochujang\" uses \"Sunchang Gochujang\", \"ground pork\" uses \"mincred pork\" (prod's spelling),",
+    "Japchae's generic \"beef\" becomes \"beef sirloin\". Untagged by decision: baked beans, kimchi,",
+    "dark chocolate; cuban bread is gluten only.",
+    "CSV Cuisine -> enum: batch 1's rules, plus French -> french; Cuban/Latin American/Peruvian/",
+    "Argentine/Brazilian/Jamaican -> latin_american; Greek -> mediterranean; Turkish/Lebanese/",
+    "Moroccan -> middle_eastern; Korean -> korean; Austrian/Polish/Russian/Hungarian/Swedish/German/",
+    "Indonesian/Filipino/Ethiopian -> other.",
+    "Per-dish overrides: Chicken Satay with Peanut Sauce -> thai; Soft Pretzels and Acai Bowl -> american.",
+    "",
+    "Images are hotlinked Wikimedia Commons thumbnails (CC-licensed, attribution may be needed)."
+  ]
+}
