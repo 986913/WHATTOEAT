@@ -7,6 +7,7 @@ import {
   IsInt,
   IsString,
   MaxLength,
+  IsBoolean,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 
@@ -38,4 +39,13 @@ export class GetMealsDTO {
   @IsString()
   @MaxLength(50)
   keyword?: string;
+
+  // 只看 meal prep friendly 的 meal (admin 的 All Meals 页面勾选框); 不传 = 不过滤
+  // query string 里是文本: 不能用 @Type(() => Boolean), 那样 "false" 会变成 true
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  mealPrep?: boolean;
 }

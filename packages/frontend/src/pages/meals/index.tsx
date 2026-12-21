@@ -24,6 +24,8 @@ export default function Meals() {
   // 翻页/刷新用 appliedKeyword, 避免没提交的半截关键字在翻页时被偷偷带上
   const [keywordInputVal, setKeywordInputVal] = useState('');
   const [appliedKeyword, setAppliedKeyword] = useState('');
+  // 勾选 = 只看 meal prep friendly 的 meal; 勾选框改了立刻生效, 不用点 Search
+  const [mealPrepOnly, setMealPrepOnly] = useState(false);
 
   // ================= Data =================
   const [meals, setMeals] = useState<any[]>([]);
@@ -37,7 +39,8 @@ export default function Meals() {
   const isFilterDirty =
     Boolean(typeInputVal) ||
     keywordInputVal.trim() !== '' ||
-    appliedKeyword !== '';
+    appliedKeyword !== '' ||
+    mealPrepOnly;
 
   // ================= Ingredient Options =================
   const [ingredientOptions, setIngredientOptions] = useState<any[]>([]);
@@ -88,11 +91,17 @@ export default function Meals() {
   /* ===================================================== */
   /* ================= Fetch Meals ======================== */
   /* ===================================================== */
-  const fetchMeals = async (page: number, type?: string, keyword?: string) => {
+  const fetchMeals = async (
+    page: number,
+    type?: string,
+    keyword?: string,
+    mealPrep = false,
+  ) => {
     const params: any = { page, limit };
     if (type) params.type = type;
     const kw = keyword?.trim();
     if (kw) params.keyword = kw;
+    if (mealPrep) params.mealPrep = true;
 
     try {
       const res = await axios.get('/meals', { params });
@@ -134,7 +143,7 @@ export default function Meals() {
   };
 
   useEffect(() => {
-    fetchMeals(currentPage, typeInputVal, appliedKeyword);
+    fetchMeals(currentPage, typeInputVal, appliedKeyword, mealPrepOnly);
     // eslint-disable-next-line
   }, [currentPage]);
 
@@ -150,7 +159,17 @@ export default function Meals() {
     setAppliedKeyword(kw);
     setCurrentPage(1);
     // 显式调用: 若已在第 1 页, setCurrentPage(1) 不会触发 effect
-    fetchMeals(1, typeInputVal, kw);
+    fetchMeals(1, typeInputVal, kw, mealPrepOnly);
+  };
+
+  const handleMealPrepToggle = (checked: boolean) => {
+    setMealPrepOnly(checked);
+    // 不在第 1 页时, setCurrentPage(1) 会触发 effect 去拉; 已在第 1 页时才需要显式拉
+    if (currentPage === 1) {
+      fetchMeals(1, typeInputVal, appliedKeyword, checked);
+    } else {
+      setCurrentPage(1);
+    }
   };
 
   /* ===================================================== */
@@ -212,7 +231,7 @@ export default function Meals() {
       setIngredientSearch('');
       setCuisine(null);
       setMealPrep(false);
-      fetchMeals(1, typeInputVal, appliedKeyword);
+      fetchMeals(1, typeInputVal, appliedKeyword, mealPrepOnly);
     } catch (err: any) {
       console.error(err);
       const msg =
@@ -254,7 +273,7 @@ export default function Meals() {
       });
       setShowEditModal(false);
       success('Meal updated successfully ✏️');
-      fetchMeals(currentPage, typeInputVal, appliedKeyword);
+      fetchMeals(currentPage, typeInputVal, appliedKeyword, mealPrepOnly);
     } catch (err: any) {
       const msg =
         err.response?.data?.mysqlErrMsg || err?.response?.data?.errorMessage;
@@ -280,7 +299,7 @@ export default function Meals() {
       await axios.delete(`/meals/${selectedMeal.id}`);
       setShowDeleteModal(false);
       success('Meal deleted successfully 🗑️');
-      fetchMeals(currentPage, typeInputVal, appliedKeyword);
+      fetchMeals(currentPage, typeInputVal, appliedKeyword, mealPrepOnly);
     } catch (err: any) {
       const msg =
         err.response?.data?.mysqlErrMsg || err?.response?.data?.errorMessage;
@@ -342,6 +361,15 @@ export default function Meals() {
             ))}
           </select>
 
+          <label className='filter-checkbox'>
+            <input
+              type='checkbox'
+              checked={mealPrepOnly}
+              onChange={(e) => handleMealPrepToggle(e.target.checked)}
+            />
+            Meal prep friendly
+          </label>
+
           <button
             className={`btn-search ${isFilterDirty ? 'active' : 'disabled'}`}
             disabled={!isFilterDirty}
@@ -358,6 +386,7 @@ export default function Meals() {
             setTypeInputVal(undefined);
             setKeywordInputVal('');
             setAppliedKeyword('');
+            setMealPrepOnly(false);
             setCurrentPage(1);
             fetchMeals(1);
           }}
@@ -385,7 +414,7 @@ export default function Meals() {
           {meals.length === 0 && (
             <tr>
               <td colSpan={8} className='text-center text-muted'>
-                {typeInputVal || appliedKeyword
+                {typeInputVal || appliedKeyword || mealPrepOnly
                   ? 'No meals match your search'
                   : 'No meals yet'}
               </td>

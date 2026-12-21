@@ -15,6 +15,15 @@
   gap: 10px;
 }
 
+.filter-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
 .btn-clear.disabled,
 .btn-search.disabled {
   background: var(--rule);

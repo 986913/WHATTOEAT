@@ -77,7 +77,7 @@ export class MealService {
   }
 
   async findAllMatch(query: GetMealsDTO): Promise<any> {
-    const { page = 1, limit = 10, type, keyword } = query;
+    const { page = 1, limit = 10, type, keyword, mealPrep } = query;
 
     const queryBuilder = this.mealRepo
       .createQueryBuilder('mealsTable')
@@ -97,6 +97,10 @@ export class MealService {
       queryBuilder.andWhere('mealsTable.name LIKE :kw', {
         kw: `%${escapeLike(kw)}%`,
       });
+    }
+    // false 与不传一样: 不过滤 (勾选框只有"只看 meal prep"这一种过滤)
+    if (mealPrep === true) {
+      queryBuilder.andWhere('mealsTable.mealPrep = :mealPrep', { mealPrep });
     }
 
     const [data, total] = await queryBuilder

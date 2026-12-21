@@ -306,6 +306,32 @@ describe('MealService', () => {
         kw: '%rice%',
       });
     });
+    it('should keep only meal prep friendly meals when mealPrep is true', async () => {
+      const qb = createMockQueryBuilder([]);
+      mealRepo.createQueryBuilder.mockReturnValue(qb);
+
+      await service.findAllMatch({ page: 1, mealPrep: true });
+
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        'mealsTable.mealPrep = :mealPrep',
+        { mealPrep: true },
+      );
+    });
+
+    it.each([undefined, false])(
+      'should not filter on meal prep when mealPrep is %p',
+      async (mealPrep) => {
+        const qb = createMockQueryBuilder([]);
+        mealRepo.createQueryBuilder.mockReturnValue(qb);
+
+        await service.findAllMatch({ page: 1, mealPrep });
+
+        expect(qb.andWhere).not.toHaveBeenCalledWith(
+          'mealsTable.mealPrep = :mealPrep',
+          expect.anything(),
+        );
+      },
+    );
   });
 
   // ─────────────────────────────────────────────────
