@@ -900,7 +900,6 @@ describe('PlanService', () => {
         findOne: jest.fn().mockResolvedValue(user),
         find: jest
           .fn()
-          .mockResolvedValueOnce([]) // locked plans
           .mockResolvedValueOnce([breakfast]) // types
           .mockResolvedValueOnce([meal]), // meals
         createQueryBuilder: jest.fn(),
@@ -933,7 +932,6 @@ describe('PlanService', () => {
         findOne: jest.fn().mockResolvedValue(makeUser()),
         find: jest
           .fn()
-          .mockResolvedValueOnce([]) // locked plans
           .mockResolvedValueOnce([]) // no matching types
           .mockResolvedValueOnce([]), // no matching meals
         createQueryBuilder: jest.fn().mockReturnValue({
@@ -965,7 +963,6 @@ describe('PlanService', () => {
         findOne: jest.fn().mockResolvedValue(makeUser()),
         find: jest
           .fn()
-          .mockResolvedValueOnce([]) // locked plans
           .mockResolvedValueOnce([dinner]) // requested type = dinner
           .mockResolvedValueOnce([breakfastOnlyMeal]), // but meal only supports breakfast
         createQueryBuilder: jest.fn().mockReturnValue({
@@ -1005,7 +1002,6 @@ describe('PlanService', () => {
         findOne: jest.fn().mockResolvedValue(makeUser()),
         find: jest
           .fn()
-          .mockResolvedValueOnce([]) // locked plans
           .mockResolvedValueOnce([breakfast])
           .mockResolvedValueOnce([meal]),
         createQueryBuilder: jest
@@ -1040,7 +1036,6 @@ describe('PlanService', () => {
         findOne: jest.fn().mockResolvedValue(makeUser()),
         find: jest
           .fn()
-          .mockResolvedValueOnce([]) // locked plans
           .mockResolvedValueOnce([breakfast])
           .mockResolvedValueOnce([meal]),
         createQueryBuilder: jest
@@ -1128,12 +1123,16 @@ describe('PlanService', () => {
           meals: [steak],
         });
 
-        await service.commitWeeklyPlans(1, {
-          plans: [
-            { date: monday, typeId: 2, mealId: 9 },
-            { date: monday, typeId: 3, mealId: 4 },
-          ],
-        });
+        await service.commitWeeklyPlans(
+          1,
+          {
+            plans: [
+              { date: monday, typeId: 2, mealId: 9 },
+              { date: monday, typeId: 3, mealId: 4 },
+            ],
+          },
+          true,
+        );
 
         expect(manager.delete).not.toHaveBeenCalled();
         expect(created(manager)).toEqual([
@@ -1150,9 +1149,11 @@ describe('PlanService', () => {
           meals: [salad],
         });
 
-        await service.commitWeeklyPlans(1, {
-          plans: [{ date: monday, typeId: 2, mealId: 10 }],
-        });
+        await service.commitWeeklyPlans(
+          1,
+          { plans: [{ date: monday, typeId: 2, mealId: 10 }] },
+          true,
+        );
 
         expect(manager.delete).toHaveBeenCalledWith(PlanEntity, [50]);
         expect(manager.create).toHaveBeenCalledWith(
@@ -1177,9 +1178,11 @@ describe('PlanService', () => {
           meals: [steak],
         });
 
-        await service.commitWeeklyPlans(1, {
-          plans: [{ date: monday, typeId: 3, mealId: 4 }],
-        });
+        await service.commitWeeklyPlans(
+          1,
+          { plans: [{ date: monday, typeId: 3, mealId: 4 }] },
+          true,
+        );
 
         expect(deleteQb.andWhere).toHaveBeenCalledWith('locked = false');
         expect(manager.delete).not.toHaveBeenCalled();
@@ -1195,9 +1198,11 @@ describe('PlanService', () => {
         });
 
         await expect(
-          service.commitWeeklyPlans(1, {
-            plans: [{ date: monday, typeId: 2, mealId: 9 }],
-          }),
+          service.commitWeeklyPlans(
+            1,
+            { plans: [{ date: monday, typeId: 2, mealId: 9 }] },
+            true,
+          ),
         ).resolves.toEqual(expect.objectContaining({ count: 0 }));
         expect(manager.delete).not.toHaveBeenCalled();
       });
@@ -1266,6 +1271,21 @@ describe('PlanService', () => {
         expect(created(manager)).toEqual([
           { date: monday, typeId: 1, mealId: 1 },
         ]);
+      });
+
+      it('non-admin commit does not look up locked plans', async () => {
+        const toast = makeMeal({ id: 1, types: [breakfast] });
+        const { manager } = setup({ types: [breakfast], meals: [toast] });
+
+        await service.commitWeeklyPlans(1, {
+          plans: [{ date: monday, typeId: 1, mealId: 1 }],
+        });
+
+        expect(manager.find).not.toHaveBeenCalledWith(
+          PlanEntity,
+          expect.anything(),
+        );
+        expect(manager.delete).not.toHaveBeenCalled();
       });
     });
   });

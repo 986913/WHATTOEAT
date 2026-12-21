@@ -670,16 +670,18 @@ export class PlanService {
       const endDate = dates[dates.length - 1];
 
       /** =========================
-     * 3. Resolve locked (prep) slots
+     * 3. Resolve locked (prep) slots (only admins have them)
      ========================= */
-      const lockedPlans = await manager.find(PlanEntity, {
-        where: {
-          user: { id: userId },
-          locked: true,
-          date: Between(startDate, endDate),
-        },
-        relations: { type: true, meal: true },
-      });
+      const lockedPlans = isAdmin
+        ? await manager.find(PlanEntity, {
+            where: {
+              user: { id: userId },
+              locked: true,
+              date: Between(startDate, endDate),
+            },
+            relations: { type: true, meal: true },
+          })
+        : [];
       const slotKey = (date: string, typeId: number) => `${date}|${typeId}`;
       const lockedBySlot = new Map(
         lockedPlans.map((p) => [slotKey(p.date, p.type.id), p]),
