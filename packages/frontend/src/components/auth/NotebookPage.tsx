@@ -11,7 +11,14 @@ function Photo({ n, src, caption }: { n: 1 | 2; src: string; caption: string }) 
     <div className={`nb-photo nb-photo--${n}`}>
       <div className='nb-tape' />
       <div className='nb-photo-img'>
-        <img src={src} alt='' />
+        {/* if it fails, hide the browser's broken-image glyph; the beige frame stays */}
+        <img
+          src={src}
+          alt=''
+          onError={(e) => {
+            e.currentTarget.style.visibility = 'hidden';
+          }}
+        />
       </div>
       <div className='nb-photo-cap'>{caption}</div>
     </div>

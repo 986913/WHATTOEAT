@@ -195,7 +195,7 @@
   position: absolute;
   z-index: 4;
   left: 262px;
-  bottom: 96px;
+  bottom: max(96px, 34%);
   width: 44px;
   height: 44px;
   padding: 6px;
@@ -242,7 +242,7 @@
 
 .nb-rolled {
   left: 316px;
-  bottom: 118px;
+  bottom: calc(max(96px, 34%) + 22px);
 }
 
 .nb-stamp {
@@ -282,8 +282,9 @@
 
 .nb-page--signup .nb-die {
   left: auto;
-  right: 90px;
-  bottom: 90px;
+  right: 150px;
+  bottom: auto;
+  top: 290px;
 }
 
 /* recover: a quiet page with a coffee ring */

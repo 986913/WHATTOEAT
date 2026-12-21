@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import NotebookPage from './NotebookPage';
 
 test('decoration is hidden from screen readers', () => {
@@ -34,4 +34,11 @@ test('recover is the quiet page', () => {
   render(<NotebookPage variant='recover' />);
   expect(screen.getByText('happens to the best of us')).toBeInTheDocument();
   expect(document.querySelectorAll('img')).toHaveLength(0);
+});
+
+test('a photo that fails to load hides itself, leaving the beige frame', () => {
+  render(<NotebookPage variant='signin' today='2026-12-21' />);
+  const img = document.querySelector('img[src="/auth/ramen.webp"]')!;
+  fireEvent.error(img);
+  expect(img).toHaveStyle({ visibility: 'hidden' });
 });
