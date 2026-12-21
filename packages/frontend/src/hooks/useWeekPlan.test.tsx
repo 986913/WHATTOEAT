@@ -51,12 +51,13 @@ const serve = (saved: unknown[], preview: unknown[] = []) => {
   });
 };
 
-const setup = async (today = THU) => {
+const setup = async (today = THU, isAdmin = false) => {
   const onError = jest.fn();
-  const hook = renderHook(() => useWeekPlan(today, { onError }));
+  const hook = renderHook(() => useWeekPlan(today, { onError, isAdmin }));
   await waitFor(() => expect(hook.result.current.loading).toBe(false));
   return { ...hook, onError };
 };
+const setupAdmin = () => setup(THU, true);
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -135,7 +136,7 @@ test('reload drafts breakfast and dinner around saved locked lunches', async () 
     dates.map((date, d) => ({ ...row(date, 2, 300 + d), locked: true })),
     prepPreview(dates),
   );
-  const { result } = await setup();
+  const { result } = await setupAdmin();
   const slot = (date: string, typeId: number) =>
     result.current.slots.find((p) => p.date === date && p.typeId === typeId)!;
   expect(result.current.status).toBe('draft');
@@ -152,7 +153,7 @@ test('saved admin week fills skipped breakfasts and stays planned', async () => 
     row(date, 3, 400 + d),
   ]);
   serve(saved, prepPreview(dates));
-  const { result } = await setup();
+  const { result } = await setupAdmin();
   const slot = result.current.slots.find(
     (p) => p.date === '2026-12-18' && p.typeId === 1,
   )!;
@@ -161,7 +162,7 @@ test('saved admin week fills skipped breakfasts and stays planned', async () => 
   expect(result.current.dirtyKeys.size).toBe(0);
 });
 
-test('saved week with a missing slot stays empty and planned (no prep)', async () => {
+test('non-admin: a saved week with a missing slot stays empty and planned, no preview', async () => {
   const saved = fullWeek(THU).filter(
     (r) => !(r.date === '2026-12-18' && r.type.id === 1),
   );
@@ -175,6 +176,82 @@ test('saved week with a missing slot stays empty and planned (no prep)', async (
   )!;
   expect(slot.mealId).toBeNull();
   expect(result.current.status).toBe('planned');
+  expect(mockedAxios.post).not.toHaveBeenCalled();
+});
+
+/** saved dinners Thu–Sun and a saved weekend; Thu/Fri breakfast + lunch hold nothing */
+const dinnersAndWeekend = () =>
+  fullWeek(THU).filter(
+    (r) =>
+      r.date >= THU &&
+      (r.type.id === 3 || r.date === '2026-12-19' || r.date === '2026-12-20'),
+  );
+
+test('admin: a week just turned off re-drafts Mon–Fri breakfast and lunch, unsaved', async () => {
+  serve(
+    dinnersAndWeekend(),
+    draftFor(['2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20']),
+  );
+  const { result } = await setupAdmin();
+  for (const key of ['2026-12-17-1', '2026-12-17-2', '2026-12-18-1', '2026-12-18-2']) {
+    const p = result.current.slots.find(
+      (s) => `${s.date}-${s.typeId}` === key,
+    )!;
+    expect(p.mealName).toMatch(/^Draft/);
+    expect(p.prep).toBeUndefined();
+  }
+  // saved slots keep their saved meal
+  expect(slotAt(result, '2026-12-17', 3).mealName).toBe('Meal 112');
+  expect(result.current.status).toBe('edited');
+  expect(result.current.dirtyKeys).toEqual(
+    new Set(['2026-12-17-1', '2026-12-17-2', '2026-12-18-1', '2026-12-18-2']),
+  );
+});
+
+test('admin: an on week with no dish fills skipped breakfasts and pending lunches, planned', async () => {
+  const preview = [
+    ...['2026-12-17', '2026-12-18'].flatMap((date, d) => [
+      { date, typeId: 1, mealId: null, prep: 'skipped' },
+      { date, typeId: 2, mealId: null, prep: 'pending' },
+      { date, typeId: 3, mealId: 500 + d, mealName: `Dinner ${d}` },
+    ]),
+    ...draftFor(['2026-12-19', '2026-12-20']),
+  ];
+  serve(dinnersAndWeekend(), preview);
+  const { result } = await setupAdmin();
+  expect(slotAt(result, '2026-12-17', 1).prep).toBe('skipped');
+  expect(slotAt(result, '2026-12-18', 2).prep).toBe('pending');
+  // saved dinners are not replaced by the preview's
+  expect(slotAt(result, '2026-12-17', 3).mealName).toBe('Meal 112');
+  expect(result.current.status).toBe('planned');
+  expect(result.current.dirtyKeys.size).toBe(0);
+});
+
+test('admin role arriving after the first load: the admin load wins', async () => {
+  let releaseFirst!: () => void;
+  serve(
+    dinnersAndWeekend(),
+    draftFor(['2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20']),
+  );
+  mockedAxios.get.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        releaseFirst = () => resolve({ data: dinnersAndWeekend() });
+      }),
+  );
+  const onError = jest.fn();
+  const { result, rerender } = renderHook(
+    ({ isAdmin }) => useWeekPlan(THU, { onError, isAdmin }),
+    { initialProps: { isAdmin: false } },
+  );
+  rerender({ isAdmin: true });
+  await waitFor(() =>
+    expect(slotAt(result, '2026-12-17', 1).mealName).toMatch(/^Draft/),
+  );
+  // the non-admin load resolves last and must not undo the admin fill
+  await act(async () => releaseFirst());
+  expect(slotAt(result, '2026-12-17', 1).mealName).toMatch(/^Draft/);
+  expect(result.current.loading).toBe(false);
 });
 
 test('shuffling a locked lunch makes it a normal edited slot', async () => {
@@ -476,6 +553,118 @@ test("save sends each idea's cuisine, and null when the AI gave none", async () 
     expect.arrayContaining([
       expect.objectContaining({ name: 'Pho', cuisine: 'vietnamese' }),
       expect.objectContaining({ name: 'Congee', cuisine: null }),
+    ]),
+  );
+});
+
+const key = (p: { date: string; typeId: number }) => `${p.date}-${p.typeId}`;
+
+test('discard keeps prep slots the saved snapshot has no row for', async () => {
+  const dates = ['2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'];
+  serve(
+    dates.flatMap((date, d) => [
+      { ...row(date, 2, 300 + d), locked: true },
+      row(date, 3, 400 + d),
+    ]),
+    prepPreview(dates),
+  );
+  const { result } = await setupAdmin();
+  await act(() => result.current.shuffle(slotAt(result, '2026-12-17', 3)));
+  expect(result.current.status).toBe('edited');
+  act(() => result.current.discard());
+  expect(result.current.status).toBe('planned');
+  expect(slotAt(result, '2026-12-18', 1).prep).toBe('skipped');
+  expect(slotAt(result, '2026-12-17', 3).mealId).toBe(400);
+});
+
+test('refreshPrepWeek after confirm in a draft week keeps the shuffled dinner', async () => {
+  const pending = ['2026-12-17', '2026-12-18'].flatMap((date, d) => [
+    { date, typeId: 1, mealId: null, prep: 'skipped' },
+    { date, typeId: 2, mealId: null, prep: 'pending' },
+    { date, typeId: 3, mealId: 500 + d, mealName: `Dinner ${d}` },
+  ]);
+  serve([], [...pending, ...draftFor(['2026-12-19', '2026-12-20'])]);
+  const { result } = await setupAdmin();
+  await act(() => result.current.shuffle(slotAt(result, '2026-12-17', 3)));
+  const before = result.current.slots;
+
+  // the server confirmed dish 77; a new preview would re-roll everything else
+  const locked = ['2026-12-17', '2026-12-18'].map((date) => ({
+    ...row(date, 2, 77),
+    locked: true,
+  }));
+  serve(
+    locked,
+    ['2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'].flatMap((date) => [
+      { date, typeId: 1, mealId: null, prep: 'skipped' },
+      { date, typeId: 2, mealId: 77, mealName: 'Meal 77', prep: 'locked' },
+      { date, typeId: 3, mealId: 800, mealName: 'Rerolled' },
+    ]),
+  );
+  await act(() => result.current.refreshPrepWeek('2026-12-14'));
+
+  expect(slotAt(result, '2026-12-17', 3)).toMatchObject({
+    mealId: 999,
+    mealName: 'Swapped',
+  });
+  for (const date of ['2026-12-17', '2026-12-18']) {
+    expect(slotAt(result, date, 2)).toMatchObject({ mealId: 77, prep: 'locked' });
+    expect(slotAt(result, date, 1).prep).toBe('skipped');
+  }
+  // only Thu/Fri breakfast + lunch changed
+  const changed = result.current.slots
+    .filter((p, i) => p !== before[i])
+    .map(key)
+    .sort();
+  expect(changed).toEqual([
+    '2026-12-17-1',
+    '2026-12-17-2',
+    '2026-12-18-1',
+    '2026-12-18-2',
+  ]);
+  expect(result.current.status).toBe('draft');
+});
+
+test('refreshPrepWeek after turn-off re-drafts Mon–Fri breakfast and lunch only', async () => {
+  const dates = ['2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'];
+  const lockedLunches = ['2026-12-17', '2026-12-18'].map((date) => ({
+    ...row(date, 2, 77),
+    locked: true,
+  }));
+  serve([...dinnersAndWeekend(), ...lockedLunches], prepPreview(dates));
+  const { result } = await setupAdmin();
+  expect(result.current.status).toBe('planned');
+  await act(() => result.current.shuffle(slotAt(result, '2026-12-19', 3)));
+  const before = result.current.slots;
+
+  // turned off: the locked lunches are gone; the preview drafts normal meals
+  serve(dinnersAndWeekend(), draftFor(dates));
+  await act(() => result.current.refreshPrepWeek('2026-12-14'));
+
+  for (const date of ['2026-12-17', '2026-12-18'])
+    for (const typeId of [1, 2]) {
+      expect(slotAt(result, date, typeId).mealName).toMatch(/^Draft/);
+      expect(slotAt(result, date, typeId).prep).toBeUndefined();
+    }
+  const changed = result.current.slots
+    .filter((p, i) => p !== before[i])
+    .map(key)
+    .sort();
+  expect(changed).toEqual([
+    '2026-12-17-1',
+    '2026-12-17-2',
+    '2026-12-18-1',
+    '2026-12-18-2',
+  ]);
+  expect(slotAt(result, '2026-12-19', 3).mealId).toBe(999);
+  expect(result.current.status).toBe('edited');
+  expect(result.current.dirtyKeys).toEqual(
+    new Set([
+      '2026-12-17-1',
+      '2026-12-17-2',
+      '2026-12-18-1',
+      '2026-12-18-2',
+      '2026-12-19-3',
     ]),
   );
 });

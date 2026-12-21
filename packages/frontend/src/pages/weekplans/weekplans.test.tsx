@@ -557,3 +557,68 @@ test('non-admins never see it and never call /meal-prep', async () => {
   expect(screen.queryByText('🍱 Meal prep')).toBeNull();
   expect(prepCalls()).toHaveLength(0);
 });
+
+test('confirming a prep dish keeps the unsaved draft around it', async () => {
+  asAdmin();
+  const curry = {
+    id: 77,
+    name: 'Curry',
+    imageUrl: '',
+    videoUrl: 'https://v.test/77',
+    cuisine: null,
+  };
+  const onWeek = (lunch: (date: string) => object) => [
+    ...['2026-12-17', '2026-12-18'].flatMap((date) => [
+      { date, typeId: 1, mealId: null, prep: 'skipped' },
+      lunch(date),
+      { date, typeId: 3, mealId: 600, mealName: `Dinner ${date.slice(8)}` },
+    ]),
+    ...draftWeek.filter((p) => p.date >= '2026-12-19'),
+  ];
+  let saved: unknown[] = [];
+  let preview = onWeek((date) => ({ date, typeId: 2, mealId: null, prep: 'pending' }));
+  mockedAxios.get.mockImplementation(async (url: string) =>
+    url.startsWith('/meal-prep/')
+      ? { data: { enabled: true, meal: null } }
+      : { data: saved },
+  );
+  mockedAxios.post.mockImplementation(async (url: string) => {
+    if (url === '/plans/weekly-preview') return { data: { draftPlans: preview } };
+    if (url === '/plans/replace-meal')
+      return { data: { mealId: 999, mealName: 'Swapped' } };
+    if (url === '/meal-prep/roll') return { data: { meal: curry } };
+    return { data: {} };
+  });
+  mockedAxios.put.mockImplementation(async () => {
+    // the server locks Thu/Fri lunches; a fresh preview would re-roll dinners
+    saved = ['2026-12-17', '2026-12-18'].map((date) => ({
+      date,
+      type: { id: 2 },
+      meal: { id: 77, name: 'Curry', ingredients: [] },
+      locked: true,
+    }));
+    preview = onWeek((date) => ({
+      date,
+      typeId: 2,
+      mealId: 77,
+      mealName: 'Curry',
+      prep: 'locked',
+    })).map((p) =>
+      (p as { typeId: number }).typeId === 3 ? { ...p, mealName: 'Rerolled' } : p,
+    );
+    return { data: { enabled: true, meal: curry } };
+  });
+
+  renderPage();
+  fireEvent.click(await screen.findByRole('button', { name: 'Shuffle Dinner 17' }));
+  expect(await screen.findByRole('button', { name: 'Swapped' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: '🎲 Roll' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Prep this' }));
+
+  await waitFor(() =>
+    expect(screen.getAllByRole('button', { name: 'Curry' })).toHaveLength(2),
+  );
+  expect(screen.getByRole('button', { name: 'Swapped' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Dinner 18' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Rerolled' })).toBeNull();
+});

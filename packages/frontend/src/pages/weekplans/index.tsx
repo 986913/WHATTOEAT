@@ -42,10 +42,10 @@ const plural = (n: number) => `${n} change${n === 1 ? '' : 's'}`;
 export default function WeekPlans() {
   const today = localToday();
   const { toast, success, error } = useToast();
-  const week = useWeekPlan(today, { onError: error });
+  const isAdmin = useIsAdmin();
+  const week = useWeekPlan(today, { onError: error, isAdmin });
   const { slots, setSlots, status, dirtyKeys, editable } = week;
   useSyncCountToast(success);
-  const isAdmin = useIsAdmin();
   const prepStart = isAdmin ? prepWeekStart(week.range) : null;
 
   const [searchParams, setSearchParams] = useSearchParams();
@@ -325,7 +325,7 @@ export default function WeekPlans() {
           weekStart={prepStart}
           today={today}
           confirmOnEnable={status !== 'draft'}
-          onChanged={() => void week.reload()}
+          onChanged={() => void week.refreshPrepWeek(prepStart)}
           onError={error}
         />
       )}

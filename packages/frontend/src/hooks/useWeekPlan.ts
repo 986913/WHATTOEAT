@@ -7,6 +7,7 @@ import {
   type Dispatch,
   type SetStateAction,
 } from 'react';
+import dayjs from 'dayjs';
 import axios from '../utils/axios';
 import { isPrepSlot, slotKey, type MealCardPlan } from '../types/plan';
 import {
@@ -79,6 +80,11 @@ export type WeekPlan = {
   saving: boolean;
   busyKeys: Set<string>;
   reload: () => Promise<void>;
+  /**
+   * After a meal prep change on the server: reloads only that week's Mon–Fri
+   * breakfast and lunch from today on, leaving every other slot as it is.
+   */
+  refreshPrepWeek: (weekStart: string) => Promise<void>;
   reshuffleAll: () => Promise<void>;
   shuffle: (slot: MealCardPlan) => Promise<void>;
   /** adds the week's new AI ideas to My dishes, then commits the week */
@@ -104,8 +110,9 @@ const expand = (dates: string[], saved: MealCardPlan[]): MealCardPlan[] => {
  */
 export function useWeekPlan(
   today: string,
-  opts: { onError: (msg: string) => void },
+  opts: { onError: (msg: string) => void; isAdmin?: boolean },
 ): WeekPlan {
+  const isAdmin = opts.isAdmin ?? false;
   const range = useMemo(() => displayRange(today), [today]);
   const editable = useMemo(() => planRange(today), [today]);
   const dates = useMemo(() => datesInRange(range), [range]);
@@ -117,6 +124,8 @@ export function useWeekPlan(
   const [busyKeys, setBusyKeys] = useState<Set<string>>(new Set());
   const onError = useRef(opts.onError);
   onError.current = opts.onError;
+  /** the latest reload: an older one that resolves later is dropped */
+  const loadSeq = useRef(0);
 
   const preview = useCallback(async (): Promise<MealCardPlan[]> => {
     const res = await axios.post('/plans/weekly-preview', {
@@ -126,55 +135,101 @@ export function useWeekPlan(
     return res.data.draftPlans || [];
   }, [editable]);
 
+  const fetchSaved = useCallback(async (): Promise<MealCardPlan[]> => {
+    const res = await axios.get('/plans/me', {
+      params: { from: range.start, to: range.end, sort: 'ASC' },
+    });
+    return (Array.isArray(res.data) ? res.data : []).map(planRowToSlot);
+  }, [range]);
+
   const reload = useCallback(async () => {
+    const seq = ++loadSeq.current;
+    const isLatest = () => seq === loadSeq.current;
     setLoading(true);
     try {
-      const res = await axios.get('/plans/me', {
-        params: { from: range.start, to: range.end, sort: 'ASC' },
-      });
-      const rows: MealCardPlan[] = (
-        Array.isArray(res.data) ? res.data : []
-      ).map(planRowToSlot);
-      setSaved(rows);
+      const rows = await fetchSaved();
+      let next: MealCardPlan[];
       if (hasSavedPlan(rows, today)) {
-        // days from today on with nothing saved (locked prep lunches aside) get
-        // a ready draft, shown as unsaved; prep slots fill in wherever missing
+        // Slots from today on that get a ready draft, shown as unsaved.
+        // Non-admins: whole days with nothing saved. Admins: every slot with
+        // nothing saved (prep slots, or breakfast and lunch of a week just
+        // turned off)
+        const savedDates = new Set(rows.map((p) => p.date));
         const savedKeys = new Set(rows.map(slotKey));
-        const empty = new Set(
-          dates.filter(
-            (d) =>
-              d >= today &&
-              !rows.some((p) => p.date === d && p.prep !== 'locked'),
-          ),
-        );
-        const missing = expand(dates, []).filter(
-          (p) => p.date >= today && !savedKeys.has(slotKey(p)),
-        );
-        const draft = missing.length > 0 ? await preview() : [];
-        const filled = new Map(
-          draft
+        const toFill = new Set(
+          expand(dates, [])
             .filter(
               (p) =>
-                !savedKeys.has(slotKey(p)) &&
-                (isPrepSlot(p) || empty.has(p.date)),
+                p.date >= today &&
+                (isAdmin
+                  ? !savedKeys.has(slotKey(p))
+                  : !savedDates.has(p.date)),
             )
-            .map((p) => [slotKey(p), p]),
+            .map(slotKey),
         );
-        setSlots(expand(dates, rows).map((p) => filled.get(slotKey(p)) ?? p));
+        const draft = toFill.size > 0 ? await preview() : [];
+        const filled = new Map(
+          draft.filter((p) => toFill.has(slotKey(p))).map((p) => [slotKey(p), p]),
+        );
+        next = expand(dates, rows).map((p) => filled.get(slotKey(p)) ?? p);
       } else {
         const past = expand(dates, rows).filter((p) => p.date < today);
-        setSlots([...past, ...(await preview())]);
+        next = [...past, ...(await preview())];
       }
+      if (!isLatest()) return;
+      setSaved(rows);
+      setSlots(next);
     } catch {
-      onError.current('Failed to load your week');
+      if (isLatest()) onError.current('Failed to load your week');
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
-  }, [dates, preview, range, today]);
+  }, [dates, fetchSaved, isAdmin, preview, today]);
 
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  const refreshPrepWeek = useCallback(
+    async (weekStart: string) => {
+      const keys = new Set(
+        [0, 1, 2, 3, 4]
+          .map((i) => dayjs(weekStart).add(i, 'day').format('YYYY-MM-DD'))
+          .filter((d) => d >= today && dates.includes(d))
+          .flatMap((date) => [1, 2].map((typeId) => slotKey({ date, typeId }))),
+      );
+      if (keys.size === 0) return;
+      const seq = loadSeq.current;
+      try {
+        const [rows, draft] = await Promise.all([fetchSaved(), preview()]);
+        // a full reload started meanwhile has the newer state
+        if (seq !== loadSeq.current) return;
+        const savedAt = new Map(
+          rows.filter((p) => keys.has(slotKey(p))).map((p) => [slotKey(p), p]),
+        );
+        const draftAt = new Map(
+          draft.filter((p) => keys.has(slotKey(p))).map((p) => [slotKey(p), p]),
+        );
+        setSaved((prev) => [
+          ...prev.filter((p) => !keys.has(slotKey(p))),
+          ...Array.from(savedAt.values()),
+        ]);
+        setSlots((prev) =>
+          prev.map((p) => {
+            const key = slotKey(p);
+            if (!keys.has(key)) return p;
+            return (
+              savedAt.get(key) ??
+              draftAt.get(key) ?? { date: p.date, typeId: p.typeId, mealId: null }
+            );
+          }),
+        );
+      } catch {
+        onError.current('Failed to load your week');
+      }
+    },
+    [dates, fetchSaved, preview, today],
+  );
 
   const reshuffleAll = useCallback(async () => {
     try {
@@ -282,7 +337,16 @@ export function useWeekPlan(
   );
 
   const discard = useCallback(() => {
-    setSlots(expand(dates, saved));
+    // prep slots (skipped, pending) have no saved row: they stay
+    const savedKeys = new Set(saved.map(slotKey));
+    setSlots((prev) => {
+      const prep = new Map(
+        prev
+          .filter((p) => isPrepSlot(p) && !savedKeys.has(slotKey(p)))
+          .map((p) => [slotKey(p), p]),
+      );
+      return expand(dates, saved).map((p) => prep.get(slotKey(p)) ?? p);
+    });
   }, [dates, saved]);
 
   const status = useMemo(
@@ -306,6 +370,7 @@ export function useWeekPlan(
     saving,
     busyKeys,
     reload,
+    refreshPrepWeek,
     reshuffleAll,
     shuffle,
     save,
