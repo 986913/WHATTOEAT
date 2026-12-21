@@ -100,10 +100,14 @@ export function useHideMeal({
     const mealId = plan.mealId;
     const key = `${plan.date}-${plan.typeId}`;
     const wasSaved = isSaved;
-    // Every draft slot showing this meal, the clicked one first
+    // Every draft slot showing this meal, the clicked one first. Locked prep
+    // lunches stay: hiding is automatic, and the server keeps them too
     const draftPrev = wasSaved
       ? []
-      : [plan, ...plans.filter((p) => p.mealId === mealId && !sameSlot(p, plan))];
+      : [
+          plan,
+          ...plans.filter((p) => p.mealId === mealId && !sameSlot(p, plan)),
+        ].filter((p) => p.prep !== 'locked');
     setHiding(key, true);
     try {
       let res;
