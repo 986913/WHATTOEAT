@@ -58,6 +58,8 @@
 
 /* ---------- the index card ---------- */
 .auth-card {
+  /* --pencil is 3.8:1 on the card; functional text needs AA (4.5:1) */
+  --card-pencil: #6f675f;
   position: relative;
   width: 100%;
   max-width: 360px;
@@ -102,7 +104,7 @@
 
 .auth-subtitle {
   font-size: 14px;
-  color: var(--pencil);
+  color: var(--card-pencil);
   margin: 4px 0 0;
 }
 
@@ -118,8 +120,10 @@
 }
 
 .auth-error-note {
-  max-width: 130px;
-  text-align: right;
+  position: static;
+  width: fit-content;
+  margin: 6px 0 0 auto;
+  transform: rotate(-2deg);
 }
 
 /* ---------- fields "written on the card" ---------- */
@@ -129,7 +133,7 @@
   font-weight: 500;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--pencil);
+  color: var(--card-pencil);
 }
 
 .auth-card .form-control {
@@ -144,8 +148,8 @@
 }
 
 .auth-card .form-control::placeholder {
-  color: var(--pencil);
-  opacity: 0.7;
+  color: var(--card-pencil);
+  opacity: 1;
 }
 
 .auth-card .form-control:focus {
@@ -175,6 +179,11 @@
   background: var(--accent);
   border-color: var(--accent);
   filter: brightness(0.92);
+}
+
+.auth-card .btn-primary:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 /* disabled primary is grey, not faded orange (UI redesign decision) */
@@ -240,7 +249,12 @@
 
 .auth-forgot-password a,
 .auth-switch a {
-  color: var(--pencil);
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  margin: -12px 0;
+  vertical-align: middle;
+  color: var(--card-pencil);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -257,14 +271,14 @@
 .auth-switch {
   text-align: center;
   font-size: 14px;
-  color: var(--pencil);
+  color: var(--card-pencil);
 }
 
 .auth-divider {
   display: flex;
   align-items: center;
   margin-bottom: var(--space-3);
-  color: var(--pencil);
+  color: var(--card-pencil);
   font-size: 13px;
 }
 

@@ -331,6 +331,28 @@
   96% { rotate: 6deg; }
 }
 
+/* ---------- narrow spread (900–1150px): smaller photos kept clear of the list ---------- */
+@media (min-width: 900px) and (max-width: 1150px) {
+  .nb-photo--1 {
+    right: 16px;
+    top: 18px;
+  }
+
+  .nb-photo--2 {
+    right: 30px;
+    top: 150px;
+  }
+
+  .nb-photo-img {
+    width: 96px;
+    height: 82px;
+  }
+
+  .nb-photo-cap {
+    font-size: 16px;
+  }
+}
+
 /* ---------- phone: the page becomes a strip above the card ---------- */
 @media (max-width: 899.98px) {
   .nb-page {
