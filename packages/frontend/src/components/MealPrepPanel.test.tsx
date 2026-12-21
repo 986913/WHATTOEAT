@@ -115,3 +115,15 @@ test('a roll that resolves after a week change is not applied to the new week', 
   expect(screen.queryByText('Chili')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Prep this' })).toBeNull();
 });
+
+test('Roll again on a confirmed week excludes the confirmed dish', async () => {
+  mocked.getPrepWeek.mockResolvedValue({
+    enabled: true,
+    meal: dish(7, 'Braise'),
+  });
+  mocked.rollPrep.mockResolvedValue({ meal: dish(8, 'Stew') });
+  renderPanel();
+  fireEvent.click(await screen.findByRole('button', { name: 'Roll again' }));
+  expect(await screen.findByText('Stew')).toBeInTheDocument();
+  expect(mocked.rollPrep).toHaveBeenLastCalledWith('2026-12-21', 7);
+});

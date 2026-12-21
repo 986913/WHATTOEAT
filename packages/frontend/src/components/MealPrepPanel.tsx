@@ -103,7 +103,10 @@ export default function MealPrepPanel({
 
   const roll = () =>
     run(async (isCurrent) => {
-      const { meal } = await rollPrep(weekStart, candidate?.id);
+      const { meal } = await rollPrep(
+        weekStart,
+        candidate?.id ?? prep.meal?.id,
+      );
       if (!isCurrent()) return;
       setEmptyPool(meal === null && !candidate);
       // an empty re-roll keeps the current candidate
