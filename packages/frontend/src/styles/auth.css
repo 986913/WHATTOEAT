@@ -1,115 +1,257 @@
-/* Auth pages — the kitchen-notebook frame: paper page, one surface card. */
-.auth-page {
+/* ===========================
+   Auth pages — a kitchen notebook open on a desk.
+   Left page: NotebookPage (notebook.css). Right page: the form as a
+   3×5 recipe index card. Functional text stays in --font-ui.
+=========================== */
+.auth-desk {
   min-height: 100vh;
-  background: var(--paper);
+  padding: 34px 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #e9e2d6 var(--paper-grain);
   color: var(--ink);
   font-family: var(--font-ui);
 }
 
-.auth-center {
-  min-height: 100vh;
+.auth-spread {
+  position: relative;
+  width: 100%;
+  max-width: 1280px;
+  min-height: calc(100vh - 68px);
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  background: var(--paper) var(--paper-grain);
+  border-radius: 4px;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.6) inset,
+    0 2px 3px rgba(31, 27, 22, 0.1),
+    0 18px 40px -12px rgba(31, 27, 22, 0.28);
+}
+
+/* the spine: a soft gutter shadow between the two pages */
+.auth-spread::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 53.5%;
+  width: 60px;
+  transform: translateX(-50%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(31, 27, 22, 0.07) 45%,
+    rgba(31, 27, 22, 0.13) 50%,
+    rgba(31, 27, 22, 0.07) 55%,
+    transparent
+  );
+  pointer-events: none;
+}
+
+.auth-right {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--space-5) var(--space-4);
+  padding: 34px 46px 34px 56px;
 }
 
+/* ---------- the index card ---------- */
 .auth-card {
+  position: relative;
   width: 100%;
-  max-width: 380px;
-  padding: var(--space-6) var(--space-5);
-  background: var(--surface);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-2);
+  max-width: 360px;
+  padding: 24px 28px 22px;
+  background: #fffefb repeating-linear-gradient(transparent 0 31px, rgba(120, 140, 170, 0.16) 31px 32px);
+  transform: rotate(0.8deg);
+  box-shadow: 0 1px 2px rgba(31, 27, 22, 0.12), 0 14px 30px -10px rgba(31, 27, 22, 0.28);
+  animation: auth-drop 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s both;
 }
 
+.auth-tape {
+  position: absolute;
+  left: 50%;
+  top: -12px;
+  width: 92px;
+  height: 22px;
+  transform: translateX(-50%) rotate(2.5deg);
+  background: linear-gradient(rgba(236, 222, 186, 0.78), rgba(226, 210, 170, 0.78));
+  box-shadow: 0 1px 1px rgba(31, 27, 22, 0.06);
+}
+
+/* the header covers the blue lines and ends on the card's red rule */
 .auth-header {
-  text-align: center;
-  margin-bottom: var(--space-5);
+  position: relative;
+  margin: -24px -28px 6px;
+  padding: 24px 28px 12px;
+  background: #fffefb;
+  border-bottom: 1.5px solid rgba(181, 72, 42, 0.55);
+}
+
+.auth-header .wordmark {
+  color: var(--pencil);
 }
 
 .auth-title {
   font-family: var(--font-display);
-  font-size: 24px;
+  font-size: 34px;
   font-weight: 500;
-  margin: var(--space-4) 0 var(--space-1);
+  line-height: 1.1;
+  margin: 4px 0 0;
 }
 
 .auth-subtitle {
   font-size: 14px;
   color: var(--pencil);
-  margin: 0;
+  margin: 4px 0 0;
 }
 
+.auth-margin-note {
+  position: absolute;
+  right: 22px;
+  top: 30px;
+  font-family: var(--font-hand);
+  font-size: 21px;
+  line-height: 1.05;
+  color: var(--accent);
+  transform: rotate(-4deg);
+}
+
+.auth-error-note {
+  max-width: 130px;
+  text-align: right;
+}
+
+/* ---------- fields "written on the card" ---------- */
 .auth-card .form-label {
-  font-size: 13px;
+  margin: 14px 0 0;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--pencil);
-  margin-bottom: var(--space-1);
 }
 
 .auth-card .form-control {
-  background: var(--surface);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-1);
+  min-height: 40px;
+  padding: 8px 0 5px;
+  border: 0;
+  border-bottom: 1.5px solid var(--ink);
+  border-radius: 0;
+  background: transparent;
   color: var(--ink);
+  font-size: 15px;
+}
+
+.auth-card .form-control::placeholder {
+  color: var(--pencil);
+  opacity: 0.7;
 }
 
 .auth-card .form-control:focus {
-  border-color: var(--ink);
-  box-shadow: none;
-  outline: 1px solid var(--ink);
+  outline: none;
+  background: transparent;
+  border-bottom: 2px solid var(--accent);
+  box-shadow: 0 6px 0 -4px rgba(181, 72, 42, 0.18);
 }
 
+.auth-card--error .form-control {
+  border-bottom-color: var(--accent);
+}
+
+/* ---------- buttons ---------- */
 .auth-card .btn-primary {
+  min-height: 42px;
   background: var(--accent);
   border-color: var(--accent);
-  border-radius: var(--radius-1);
+  border-radius: 5px;
   font-weight: 500;
+  box-shadow: 0 2px 0 #8f3720;
 }
 
 .auth-card .btn-primary:hover,
 .auth-card .btn-primary:focus,
-.auth-card .btn-primary:active,
-.auth-card .btn-primary:disabled {
+.auth-card .btn-primary:active {
   background: var(--accent);
   border-color: var(--accent);
   filter: brightness(0.92);
 }
 
+/* disabled primary is grey, not faded orange (UI redesign decision) */
+.auth-card .btn-primary:disabled {
+  background: var(--rule);
+  border-color: var(--rule);
+  color: var(--pencil);
+  box-shadow: none;
+  filter: none;
+}
+
+.google-btn.btn {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  font-weight: 500;
+  background: #fffefb;
+  border: 1.5px solid var(--ink);
+  border-radius: 5px;
+  color: var(--ink);
+}
+
+.google-btn.btn:hover,
+.google-btn.btn:focus,
+.google-btn.btn:active {
+  background: var(--paper);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.google-icon {
+  flex-shrink: 0;
+}
+
+/* ---------- messages, links, divider ---------- */
 .auth-error {
   border: 1px solid var(--accent);
   color: var(--accent);
+  background: #fffefb;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-1);
-  margin-bottom: var(--space-4);
+  margin: 14px 0 0;
   font-size: 14px;
 }
 
 .auth-success {
   border: 1px solid var(--rule);
   color: var(--ink);
+  background: #fffefb;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-1);
-  margin-bottom: var(--space-4);
+  margin: 14px 0 0;
   font-size: 14px;
 }
 
 .auth-forgot-password {
   text-align: right;
   font-size: 13px;
+  margin-top: 8px;
 }
 
-.auth-forgot-password span,
-.auth-switch span {
+.auth-forgot-password a,
+.auth-switch a {
   color: var(--pencil);
   text-decoration: underline;
   text-underline-offset: 2px;
-  cursor: pointer;
 }
 
-.auth-forgot-password span:hover,
-.auth-switch span:hover {
+.auth-switch a {
   color: var(--ink);
+}
+
+.auth-forgot-password a:hover,
+.auth-switch a:hover {
+  color: var(--accent);
 }
 
 .auth-switch {
@@ -121,7 +263,7 @@
 .auth-divider {
   display: flex;
   align-items: center;
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-3);
   color: var(--pencil);
   font-size: 13px;
 }
@@ -137,26 +279,65 @@
   padding: 0 var(--space-3);
 }
 
-.google-btn.btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  font-weight: 500;
-  background: transparent;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-1);
-  color: var(--ink);
+@keyframes auth-drop {
+  from { opacity: 0; translate: 0 -18px; }
+  to { opacity: 1; translate: 0 0; }
 }
 
-.google-btn.btn:hover,
-.google-btn.btn:focus,
-.google-btn.btn:active {
-  background: var(--paper);
-  border-color: var(--ink);
-  color: var(--ink);
+/* ---------- phone: one column, the left page is a strip on top ---------- */
+@media (max-width: 899.98px) {
+  .auth-desk {
+    display: block;
+    padding: 0;
+    background: var(--paper) var(--paper-grain);
+  }
+
+  .auth-spread {
+    display: block;
+    min-height: 100vh;
+    background: transparent;
+    box-shadow: none;
+    border-radius: 0;
+  }
+
+  .auth-spread::after {
+    display: none;
+  }
+
+  .auth-right {
+    display: block;
+    padding: 0 14px 28px;
+  }
+
+  .auth-card {
+    max-width: none;
+    padding: 18px 20px 16px;
+    transform: none;
+    animation: none;
+  }
+
+  .auth-header {
+    margin: -18px -20px 6px;
+    padding: 18px 20px 10px;
+  }
+
+  .auth-title {
+    font-size: 27px;
+  }
+
+  .auth-margin-note {
+    right: 18px;
+    top: 22px;
+    font-size: 19px;
+  }
+
+  .auth-card .btn-primary {
+    min-height: 44px;
+  }
 }
 
-.google-icon {
-  flex-shrink: 0;
+@media (prefers-reduced-motion: reduce) {
+  .auth-card {
+    animation: none;
+  }
 }

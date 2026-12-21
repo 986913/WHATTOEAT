@@ -2,7 +2,7 @@ import axios from '../utils/axios';
 import { isAxiosError } from 'axios';
 import React, { useState } from 'react';
 import { Form, Button } from 'react-bootstrap';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import '../styles/auth.css';
 import { API_BASE_URL } from '../config/api';
 import AuthLayout from '../components/AuthLayout';
@@ -75,12 +75,20 @@ export default function Signup() {
   };
 
   return (
-    <AuthLayout>
-      <AuthCard title='Create Account' subtitle='Plan the week. Cook today.'>
+    <AuthLayout variant='signup'>
+      <AuthCard
+        title='Create Account'
+        subtitle='Plan the week. Cook today.'
+        hasError={!!errorMsg}
+      >
         <Form onSubmit={handleSubmit}>
-          {errorMsg && <div className='auth-error'>{errorMsg}</div>}
+          {errorMsg && (
+            <div className='auth-error' role='alert'>
+              {errorMsg}
+            </div>
+          )}
 
-          <Form.Group className='mb-3'>
+          <Form.Group controlId='signup-username'>
             <Form.Label>Username</Form.Label>
 
             <Form.Control
@@ -89,7 +97,7 @@ export default function Signup() {
             />
           </Form.Group>
 
-          <Form.Group className='mb-3'>
+          <Form.Group controlId='signup-email'>
             <Form.Label>Email</Form.Label>
 
             <Form.Control
@@ -100,7 +108,7 @@ export default function Signup() {
             />
           </Form.Group>
 
-          <Form.Group className='mb-3'>
+          <Form.Group controlId='signup-password'>
             <Form.Label>Password</Form.Label>
 
             <Form.Control
@@ -110,7 +118,7 @@ export default function Signup() {
             />
           </Form.Group>
 
-          <Form.Group className='mb-4'>
+          <Form.Group className='mb-4' controlId='signup-confirm'>
             <Form.Label>Confirm Password</Form.Label>
 
             <Form.Control
@@ -121,7 +129,7 @@ export default function Signup() {
           </Form.Group>
 
           <Button type='submit' className='w-100 mb-3' disabled={loading}>
-            {loading ? 'Creating...' : 'Create account'}
+            {loading ? 'Creating...' : 'Start my first week'}
           </Button>
 
           <div className='auth-divider'>
@@ -141,7 +149,7 @@ export default function Signup() {
 
           <div className='auth-switch'>
             Already have an account?{' '}
-            <span onClick={() => navigate('/signin')}>Sign in</span>
+            <Link to='/signin'>Sign in</Link>
           </div>
         </Form>
       </AuthCard>

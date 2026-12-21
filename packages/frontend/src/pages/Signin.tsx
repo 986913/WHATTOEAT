@@ -2,7 +2,7 @@ import axios from '../utils/axios';
 import { isAxiosError } from 'axios';
 import React, { useState } from 'react';
 import { Form, Button } from 'react-bootstrap';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import '../styles/auth.css';
 import { API_BASE_URL } from '../config/api';
 import AuthLayout from '../components/AuthLayout';
@@ -53,12 +53,20 @@ export default function Signin() {
   };
 
   return (
-    <AuthLayout>
-      <AuthCard title='Sign in' subtitle='Plan the week. Cook today.'>
+    <AuthLayout variant='signin'>
+      <AuthCard
+        title='Sign in'
+        marginNote='welcome back ☺'
+        hasError={!!errorMsg}
+      >
         <Form onSubmit={handleSubmit}>
-          {errorMsg && <div className='auth-error'>{errorMsg}</div>}
+          {errorMsg && (
+            <div className='auth-error' role='alert'>
+              {errorMsg}
+            </div>
+          )}
 
-          <Form.Group className='mb-3'>
+          <Form.Group controlId='signin-username'>
             <Form.Label>Username</Form.Label>
 
             <Form.Control
@@ -68,7 +76,7 @@ export default function Signin() {
             />
           </Form.Group>
 
-          <Form.Group className='mb-3'>
+          <Form.Group controlId='signin-password'>
             <Form.Label>Password</Form.Label>
 
             <Form.Control
@@ -79,9 +87,7 @@ export default function Signin() {
           </Form.Group>
 
           <div className='auth-forgot-password mb-3'>
-            <span onClick={() => navigate('/forgot-password')}>
-              Forgot password?
-            </span>
+            <Link to='/forgot-password'>Forgot password?</Link>
           </div>
 
           <Button type='submit' className='w-100 mb-3' disabled={loading}>
@@ -104,8 +110,7 @@ export default function Signin() {
           </Button>
 
           <div className='auth-switch'>
-            Don't have an account?{' '}
-            <span onClick={() => navigate('/signup')}>Sign up</span>
+            New here? <Link to='/signup'>Start your first week</Link>
           </div>
         </Form>
       </AuthCard>

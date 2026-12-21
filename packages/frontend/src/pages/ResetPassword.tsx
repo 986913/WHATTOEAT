@@ -2,7 +2,7 @@ import axios from '../utils/axios';
 import { isAxiosError } from 'axios';
 import React, { useState } from 'react';
 import { Form, Button } from 'react-bootstrap';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import '../styles/auth.css';
 import AuthLayout from '../components/AuthLayout';
 import AuthCard from '../components/AuthCard';
@@ -20,7 +20,7 @@ export default function ResetPassword() {
 
   if (!token) {
     return (
-      <AuthLayout>
+      <AuthLayout variant='recover'>
         <AuthCard title='Invalid Link' subtitle='This password reset link is invalid or has expired'>
           <Button className='w-100' onClick={() => navigate('/forgot-password')}>
             Request a new reset link
@@ -70,16 +70,24 @@ export default function ResetPassword() {
   };
 
   return (
-    <AuthLayout>
-      <AuthCard title='Reset Password' subtitle='Enter your new password'>
+    <AuthLayout variant='recover'>
+      <AuthCard
+        title='Reset Password'
+        subtitle='Enter your new password'
+        hasError={!!errorMsg}
+      >
         <Form onSubmit={handleSubmit}>
-          {errorMsg && <div className='auth-error'>{errorMsg}</div>}
+          {errorMsg && (
+            <div className='auth-error' role='alert'>
+              {errorMsg}
+            </div>
+          )}
 
           {successMsg && (
             <div className='auth-success'>{successMsg}</div>
           )}
 
-          <Form.Group className='mb-3'>
+          <Form.Group controlId='reset-password'>
             <Form.Label>New Password</Form.Label>
             <Form.Control
               type='password'
@@ -90,7 +98,7 @@ export default function ResetPassword() {
             />
           </Form.Group>
 
-          <Form.Group className='mb-4'>
+          <Form.Group className='mb-4' controlId='reset-confirm'>
             <Form.Label>Confirm Password</Form.Label>
             <Form.Control
               type='password'
@@ -106,7 +114,7 @@ export default function ResetPassword() {
 
           <div className='auth-switch'>
             Remember your password?{' '}
-            <span onClick={() => navigate('/signin')}>Sign in</span>
+            <Link to='/signin'>Sign in</Link>
           </div>
         </Form>
       </AuthCard>

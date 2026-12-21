@@ -2,7 +2,7 @@ import axios from '../utils/axios';
 import { isAxiosError } from 'axios';
 import React, { useState } from 'react';
 import { Form, Button } from 'react-bootstrap';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import '../styles/auth.css';
 import AuthLayout from '../components/AuthLayout';
 import AuthCard from '../components/AuthCard';
@@ -49,16 +49,24 @@ export default function ForgotPassword() {
   };
 
   return (
-    <AuthLayout>
-      <AuthCard title='Forgot Password' subtitle='Enter your username to reset your password'>
+    <AuthLayout variant='recover'>
+      <AuthCard
+        title='Forgot Password'
+        subtitle='Enter your username to reset your password'
+        hasError={!!errorMsg}
+      >
         <Form onSubmit={handleSubmit}>
-          {errorMsg && <div className='auth-error'>{errorMsg}</div>}
+          {errorMsg && (
+            <div className='auth-error' role='alert'>
+              {errorMsg}
+            </div>
+          )}
 
           {successMsg && (
             <div className='auth-success'>{successMsg}</div>
           )}
 
-          <Form.Group className='mb-4'>
+          <Form.Group className='mb-4' controlId='forgot-username'>
             <Form.Label>Username</Form.Label>
             <Form.Control
               autoFocus
@@ -74,7 +82,7 @@ export default function ForgotPassword() {
 
           <div className='auth-switch'>
             Remember your password?{' '}
-            <span onClick={() => navigate('/signin')}>Sign in</span>
+            <Link to='/signin'>Sign in</Link>
           </div>
         </Form>
       </AuthCard>
