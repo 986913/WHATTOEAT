@@ -1,6 +1,6 @@
 {
   "csv": "meal_prep.csv",
-  "_note": "Meal prep pool (2026-12-20). 14 new system meals flagged meal_prep = 1 via the CSV's \"Meal prep\" column. The user chose the 14 dishes at the Task 12 checkpoint. Ingredient tags and aliases are proposals awaiting the user's review.",
+  "_note": "Meal prep pool (2026-12-20). 14 new system meals flagged meal_prep = 1 via the CSV's \"Meal prep\" column. The user chose the 14 dishes at the Task 12 checkpoint. Ingredient tags and aliases were approved by the user on 2026-12-20.",
   "cuisines": [
     "chinese",
     "japanese",

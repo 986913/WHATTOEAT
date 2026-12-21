@@ -1,11 +1,15 @@
 -- Expand step for the admin-only "meal prep" feature.
--- Spec: docs/superpowers/specs/ (meal prep design); plan: docs/superpowers/plans/2026-12-20-meal-prep.md.
+-- Spec: docs/superpowers/specs/2026-12-19-meal-prep-design.md; plan: docs/superpowers/plans/2026-12-20-meal-prep.md.
 --
 -- ORDER IS MANDATORY: run this on RDS and verify it BEFORE merging/pushing to main.
 -- A push to main triggers the ECS deploy (.github/workflows/deploy.yml). The new code
 -- reads plans.locked and meals.meal_prep and queries meal_prep_weeks; if it reaches prod
 -- before this file, those queries fail with "Unknown column" / "Table doesn't exist".
 -- Old code ignores all three, so running this early is safe.
+--
+-- Full prod order: 1 RDS snapshot → 2 THIS FILE (+ verify) → 3 2026-12-20-tag-meal-prep-system-meals.sql
+-- and 2026-12-20-add-meal-prep-system-meals.sql, in either order (regenerate the insert file
+-- against prod's real ingredient and meal names first, and diff) → 4 merge + push to main (deploys).
 --
 -- Prod has db.mysql.sync=false and no migration runner (backlog TD1.2), so this file is
 -- applied by hand. CREATE TABLE is intentionally NOT "IF NOT EXISTS" so an accidental

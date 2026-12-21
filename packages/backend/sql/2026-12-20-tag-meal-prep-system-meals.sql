@@ -1,8 +1,7 @@
 -- Tags existing system meals as meal-prep friendly (meals.meal_prep = 1) for the admin-only
 -- "meal prep" feature: the admin cooks one dish on Sunday and reheats it for Mon–Fri lunch at
 -- work, so each week's prep dish is rolled from meals with meal_prep = 1.
--- Plan: docs/superpowers/plans/2026-12-20-meal-prep.md (Task 12). The list and the reason for
--- each dish: .superpowers/sdd/2026-12-20-meal-prep/task-12-proposal.md.
+-- Plan: docs/superpowers/plans/2026-12-20-meal-prep.md (Task 12).
 --
 -- Rule for a tag: a lunch or dinner main that keeps 4–5 days in the fridge, reheats well in a
 -- work microwave (or is fine cold) and can be batch-cooked in one go: curries, stews, braises,
