@@ -59,3 +59,11 @@ export function weekStartOf(date: string): string {
   const d = dayjs(date);
   return d.subtract((d.day() + 6) % 7, 'day').format(FMT);
 }
+
+/** The Mon–Sun week holding `today`, for the sign-in notebook: "dec 21 – 27", or "dec 28 – jan 3". */
+export function notebookWeekLabel(today: string): string {
+  const s = dayjs(weekStartOf(today));
+  const e = s.add(6, 'day');
+  const end = e.month() === s.month() ? e.format('D') : e.format('MMM D');
+  return `${s.format('MMM D')} – ${end}`.toLowerCase();
+}

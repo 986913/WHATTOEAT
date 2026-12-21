@@ -6,6 +6,7 @@ import {
   rangeTitle,
   prepWeekStart,
   weekStartOf,
+  notebookWeekLabel,
 } from './week';
 
 test.each([
@@ -67,3 +68,12 @@ test.each([
   ['2026-12-20', '2026-12-14'], // Sun belongs to the week that started Monday
   ['2027-01-01', '2026-12-28'], // Fri, year boundary
 ])('weekStartOf(%s)', (date, monday) => expect(weekStartOf(date)).toBe(monday));
+
+test('notebookWeekLabel is the Mon–Sun week, lower case', () => {
+  expect(notebookWeekLabel('2026-12-21')).toBe('dec 21 – 27'); // Monday
+  expect(notebookWeekLabel('2026-12-27')).toBe('dec 21 – 27'); // Sunday stays in its week
+});
+
+test('notebookWeekLabel crosses months', () => {
+  expect(notebookWeekLabel('2026-12-30')).toBe('dec 28 – jan 3');
+});
