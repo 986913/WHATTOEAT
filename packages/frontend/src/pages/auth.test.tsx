@@ -93,3 +93,50 @@ test('forgot password uses the quiet page', () => {
   const { container } = inRouter(<ForgotPassword />);
   expect(container.querySelector('.nb-page--recover')).not.toBeNull();
 });
+
+test('the same validation error twice is announced again', () => {
+  inRouter(<Signin />);
+  const submit = screen.getByRole('button', { name: 'Sign in' });
+  fireEvent.click(submit);
+  const first = screen.getByRole('alert');
+  expect(first).toHaveTextContent('Username and password are required');
+  fireEvent.click(submit);
+  const second = screen.getByRole('alert');
+  expect(second).toHaveTextContent('Username and password are required');
+  // a fresh alert node is what makes screen readers speak it again
+  expect(second).not.toBe(first);
+});
+
+test('the try-again note clears on the next submit', async () => {
+  (axios.post as jest.Mock)
+    .mockRejectedValueOnce(new Error('nope'))
+    .mockReturnValueOnce(new Promise(() => {}));
+  inRouter(<Signin />);
+  fireEvent.change(screen.getByLabelText('Username'), {
+    target: { value: 'a' },
+  });
+  fireEvent.change(screen.getByLabelText('Password'), {
+    target: { value: 'b' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  expect(
+    await screen.findByText('hmm, not quite — try again?'),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  expect(screen.queryByText('hmm, not quite — try again?')).toBeNull();
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('forgot password success is announced', async () => {
+  (axios.post as jest.Mock).mockResolvedValueOnce({
+    data: { message: 'Check your inbox' },
+  });
+  inRouter(<ForgotPassword />);
+  fireEvent.change(screen.getByLabelText('Username'), {
+    target: { value: 'a' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Reset Password' }));
+  expect(await screen.findByRole('status')).toHaveTextContent(
+    'Check your inbox',
+  );
+});

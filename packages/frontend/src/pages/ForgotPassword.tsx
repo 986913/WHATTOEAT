@@ -6,22 +6,23 @@ import { Link, useNavigate } from 'react-router-dom';
 import '../styles/auth.css';
 import AuthLayout from '../components/AuthLayout';
 import AuthCard from '../components/AuthCard';
+import { useAuthError } from '../hooks/useAuthError';
 
 export default function ForgotPassword() {
   const navigate = useNavigate();
 
   const [username, setUsername] = useState('');
-  const [errorMsg, setErrorMsg] = useState('');
+  const { errorMsg, errorId, showError, clearError } = useAuthError();
   const [successMsg, setSuccessMsg] = useState('');
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMsg('');
+    clearError();
     setSuccessMsg('');
 
     if (!username.trim()) {
-      setErrorMsg('Username is required');
+      showError('Username is required');
       return;
     }
 
@@ -42,7 +43,7 @@ export default function ForgotPassword() {
       if (isAxiosError(err)) {
         msg = err.response?.data?.errorMessage || err.message;
       }
-      setErrorMsg(msg);
+      showError(msg);
     } finally {
       setLoading(false);
     }
@@ -57,13 +58,15 @@ export default function ForgotPassword() {
       >
         <Form onSubmit={handleSubmit}>
           {errorMsg && (
-            <div className='auth-error' role='alert'>
+            <div key={errorId} className='auth-error' role='alert'>
               {errorMsg}
             </div>
           )}
 
           {successMsg && (
-            <div className='auth-success'>{successMsg}</div>
+            <div className='auth-success' role='status'>
+              {successMsg}
+            </div>
           )}
 
           <Form.Group className='mb-4' controlId='forgot-username'>

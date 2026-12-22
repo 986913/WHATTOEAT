@@ -7,6 +7,7 @@ import '../styles/auth.css';
 import { API_BASE_URL } from '../config/api';
 import AuthLayout from '../components/AuthLayout';
 import AuthCard from '../components/AuthCard';
+import { useAuthError } from '../hooks/useAuthError';
 import { GoogleIcon } from '../components/GoogleIcon';
 
 export default function Signup() {
@@ -17,31 +18,31 @@ export default function Signup() {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
 
-  const [errorMsg, setErrorMsg] = useState('');
+  const { errorMsg, errorId, showError, clearError } = useAuthError();
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    setErrorMsg('');
+    clearError();
 
     if (!username.trim()) {
-      setErrorMsg('Username required');
+      showError('Username required');
       return;
     }
 
     if (!email.trim() || !/\S+@\S+\.\S+/.test(email)) {
-      setErrorMsg('A valid email is required');
+      showError('A valid email is required');
       return;
     }
 
     if (password.length < 3) {
-      setErrorMsg('Password must be at least 3 characters');
+      showError('Password must be at least 3 characters');
       return;
     }
 
     if (confirm !== password) {
-      setErrorMsg('Passwords do not match');
+      showError('Passwords do not match');
       return;
     }
 
@@ -68,7 +69,7 @@ export default function Signup() {
         msg = err.response?.data?.errorMessage || err.message;
       }
 
-      setErrorMsg(msg);
+      showError(msg);
     } finally {
       setLoading(false);
     }
@@ -83,7 +84,7 @@ export default function Signup() {
       >
         <Form onSubmit={handleSubmit}>
           {errorMsg && (
-            <div className='auth-error' role='alert'>
+            <div key={errorId} className='auth-error' role='alert'>
               {errorMsg}
             </div>
           )}

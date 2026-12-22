@@ -6,6 +6,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import '../styles/auth.css';
 import AuthLayout from '../components/AuthLayout';
 import AuthCard from '../components/AuthCard';
+import { useAuthError } from '../hooks/useAuthError';
 
 export default function ResetPassword() {
   const navigate = useNavigate();
@@ -14,7 +15,7 @@ export default function ResetPassword() {
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [errorMsg, setErrorMsg] = useState('');
+  const { errorMsg, errorId, showError, clearError } = useAuthError();
   const [successMsg, setSuccessMsg] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -32,21 +33,21 @@ export default function ResetPassword() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMsg('');
+    clearError();
     setSuccessMsg('');
 
     if (!password.trim() || !confirmPassword.trim()) {
-      setErrorMsg('Both fields are required');
+      showError('Both fields are required');
       return;
     }
 
     if (password.length < 3 || password.length > 20) {
-      setErrorMsg('Password must be between 3 and 20 characters');
+      showError('Password must be between 3 and 20 characters');
       return;
     }
 
     if (password !== confirmPassword) {
-      setErrorMsg('Passwords do not match');
+      showError('Passwords do not match');
       return;
     }
 
@@ -63,7 +64,7 @@ export default function ResetPassword() {
       if (isAxiosError(err)) {
         msg = err.response?.data?.message || err.response?.data?.errorMessage || err.message;
       }
-      setErrorMsg(msg);
+      showError(msg);
     } finally {
       setLoading(false);
     }
@@ -78,13 +79,15 @@ export default function ResetPassword() {
       >
         <Form onSubmit={handleSubmit}>
           {errorMsg && (
-            <div className='auth-error' role='alert'>
+            <div key={errorId} className='auth-error' role='alert'>
               {errorMsg}
             </div>
           )}
 
           {successMsg && (
-            <div className='auth-success'>{successMsg}</div>
+            <div className='auth-success' role='status'>
+              {successMsg}
+            </div>
           )}
 
           <Form.Group controlId='reset-password'>

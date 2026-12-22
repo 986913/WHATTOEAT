@@ -7,6 +7,7 @@ import '../styles/auth.css';
 import { API_BASE_URL } from '../config/api';
 import AuthLayout from '../components/AuthLayout';
 import AuthCard from '../components/AuthCard';
+import { useAuthError } from '../hooks/useAuthError';
 import { GoogleIcon } from '../components/GoogleIcon';
 
 export default function Signin() {
@@ -15,16 +16,16 @@ export default function Signin() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
 
-  const [errorMsg, setErrorMsg] = useState('');
+  const { errorMsg, errorId, showError, clearError } = useAuthError();
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    setErrorMsg('');
+    clearError();
 
     if (!username.trim() || !password.trim()) {
-      setErrorMsg('Username and password are required');
+      showError('Username and password are required');
       return;
     }
 
@@ -46,7 +47,7 @@ export default function Signin() {
         msg = err.response?.data?.errorMessage || err.message;
       }
 
-      setErrorMsg(msg);
+      showError(msg);
     } finally {
       setLoading(false);
     }
@@ -61,7 +62,7 @@ export default function Signin() {
       >
         <Form onSubmit={handleSubmit}>
           {errorMsg && (
-            <div className='auth-error' role='alert'>
+            <div key={errorId} className='auth-error' role='alert'>
               {errorMsg}
             </div>
           )}

@@ -79,6 +79,8 @@
   transform: translateX(-50%) rotate(2.5deg);
   background: linear-gradient(rgba(236, 222, 186, 0.78), rgba(226, 210, 170, 0.78));
   box-shadow: 0 1px 1px rgba(31, 27, 22, 0.06);
+  /* above .auth-header, which is positioned and paints later */
+  z-index: 1;
 }
 
 /* the header covers the blue lines and ends on the card's red rule */
@@ -157,6 +159,12 @@
   background: transparent;
   border-bottom: 2px solid var(--accent);
   box-shadow: 0 6px 0 -4px rgba(181, 72, 42, 0.18);
+}
+
+/* a highlighter wash on the field being written in; it is what still
+   marks focus when every field has the red error underline */
+.auth-card .form-control:focus {
+  background: rgba(181, 72, 42, 0.06);
 }
 
 .auth-card--error .form-control {

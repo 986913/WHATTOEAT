@@ -5,8 +5,6 @@
    annotations only; tilts stay within ±4° (the stamp is the exception).
 =========================== */
 :root {
-  /* fine paper grain, shared with the desk in auth.css */
-  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .3 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --nb-line: rgba(120, 140, 170, 0.2);
   --nb-margin: rgba(181, 72, 42, 0.28);
 }
@@ -488,6 +486,16 @@
   .nb-quiet {
     top: 34px;
     font-size: 22px;
+  }
+}
+
+/* narrow phones: a smaller sticky note, clear of the week's date */
+@media (max-width: 359.98px) {
+  .nb-sticky {
+    right: 10px;
+    width: 104px;
+    padding: 9px 10px 12px;
+    font-size: 15.5px;
   }
 }
 
